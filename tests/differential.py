@@ -123,11 +123,15 @@ def attacked(board, king):
     return False
 
 
-def endgame_fen(rng, most=8, largest_clock=99):
-    """A few random pieces, which gives promotions, checks, mates and stalemates."""
+def endgame_fen(rng, most=8, largest_clock=99, table=None):
+    """A few random pieces, which gives promotions, checks, mates and stalemates.
+    With a name like "KQvKR", exactly these pieces for either side."""
     while True:
         board = [""] * 64
         pieces = ["K", "k"] + rng.choices("PPPNBRQpppnbrq", k=rng.randint(1, most))
+        if table:
+            strong, weak = rng.sample(table.split("v"), 2)
+            pieces = list(strong.upper() + weak.lower())
         for piece, s in zip(pieces, rng.sample(range(64), len(pieces))):
             board[s] = piece
         side = rng.choice("wb")
@@ -465,7 +469,11 @@ def test_syzygy(args):
     if not args.syzygy:
         return "nothing done without --syzygy PATH"
     tables = pathlib.Path(args.syzygy).resolve()
-    assert list(tables.glob("*.rtbw")) and list(tables.glob("*.rtbz")), f"no tables in {tables}"
+    names = sorted(file.stem for file in tables.glob("*.rtbw"))
+    assert names and list(tables.glob("*.rtbz")), f"no tables in {tables}"
+    # Large tables are rare in a random choice of pieces
+    largest = max(map(len, names))
+    names = [name for name in names if len(name) == largest]
 
     def work(seed, count, wdl_only):
         rng = random.Random(seed)
@@ -478,8 +486,9 @@ def test_syzygy(args):
         ]
         pair = Pair(args, options)
         for _ in range(count):
-            # Up to one piece more than in the tables
-            pos = position(endgame_fen(rng, 3, rng.choice([0, 99])), [])
+            # Up to 5 pieces, or those of one of the largest tables
+            table = rng.choice([None, rng.choice(names)])
+            pos = position(endgame_fen(rng, 3, rng.choice([0, 99]), table), [])
             pair.compare([pos, "d"])
             if rng.random() < 0.3:
                 go = f"go depth {rng.randint(1, 12)}"
@@ -491,7 +500,7 @@ def test_syzygy(args):
         for file in tables.glob("*.rtbw"):
             shutil.copy(file, directory)
         run = lambda seed, count: work(seed, count, directory)
-        return f"{chunks(args, run, args.count or 2000)} positions"
+        return f"{chunks(args, run, args.count or 2000)} positions, {largest - 1} pieces"
 
 
 PARTS = {
