@@ -109,7 +109,8 @@ To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and 
 | --- | --- |
 | Windows 11, x86-64, GCC (MinGW-w64) | Tested |
 | Linux, x86-64, GCC | Tested |
-| Windows and Linux, x86-64, Clang | Not verified. The source compiles without warnings, but no Clang build has been linked and run. |
+| Linux, x86-64, Clang | Tested only by the GitHub workflow |
+| Windows, x86-64, Clang | Not working in MSYS2 CLANG64, where linking fails because `libatomic` is missing |
 | macOS, Android, ARM, RISC-V, WebAssembly, MSVC, 32-bit and others | Upstream supports them. Not tested here. |
 
 [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) has the details.

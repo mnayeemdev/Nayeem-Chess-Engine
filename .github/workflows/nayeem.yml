@@ -76,7 +76,9 @@ jobs:
       # The most recent commit with a "Bench: <nodes>" line gives the reference
       - name: Find the reference bench
         run: |
-          benchref=$(git log -100 --format=%B | grep -m 1 -oxE '[[:space:]]*[Bb]ench[ :]+[1-9][0-9]{5,7}[[:space:]]*' | tr -dc 0-9)
+          # Not a pipe from git: grep stops reading early, which fails with pipefail
+          messages=$(git log -100 --format=%B)
+          benchref=$(grep -m 1 -oxE '[[:space:]]*[Bb]ench[ :]+[1-9][0-9]{5,7}[[:space:]]*' <<< "$messages" | tr -dc 0-9)
           echo "Reference bench: $benchref"
           test -n "$benchref"
           echo "benchref=$benchref" >> "$GITHUB_ENV"

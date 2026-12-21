@@ -45,8 +45,7 @@ DLLs other than those of Windows.
 
 A build with Clang 23 on Windows (`x86-64-avx2`, `-Werror`) **did not complete**. All
 source files compiled without warnings, but linking failed with `unable to find library
--latomic`, which the MSYS2 CLANG64 environment does not provide. No Clang build of Nayeem
-has been run.
+-latomic`, which the MSYS2 CLANG64 environment does not provide.
 
 ## Functional tests
 
@@ -127,6 +126,16 @@ The interval includes zero. The two engines search identically, so the deviation
 chance. The match shows that Nayeem plays complete games reliably. It is **not** evidence
 of a gain in strength.
 
+## GitHub workflow
+
+`.github/workflows/nayeem.yml` builds and tests Nayeem on Linux with GCC and Clang and on
+Windows with GCC, and runs both sanitizers. Its results are the checks of the pull request
+and are not part of this report, which covers local runs only. The plain `x86-64` build and
+the Linux Clang build are tested only there.
+
+The first run failed in the step that finds the reference bench, because of a shell error
+in the workflow and not in the engine. It was corrected.
+
 ## Not validated
 
 - Use inside Fritz or another GUI. Only the UCI protocol was tested.
@@ -136,10 +145,6 @@ of a gain in strength.
 - Syzygy tables beyond the small set used by the upstream tests.
 - The excluded search changes of 2016. They were not ported, so there was nothing to
   measure. See the [audit](LEGACY_CUSTOMIZATION_AUDIT.md).
-- The GitHub workflow `.github/workflows/nayeem.yml`. **It has never run.** GitHub started no
-  run when the pull request was opened, updated and reopened, although Actions is enabled
-  for the repository. The cause is not known. Most of its steps were run locally as listed
-  above. The plain `x86-64` build and the Clang job were not.
 
 ## Reproducing the results
 
