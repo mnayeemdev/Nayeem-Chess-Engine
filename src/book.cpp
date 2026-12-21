@@ -20,7 +20,7 @@
 /*
   The hashing scheme and random numbers in this file come from the opening book
   code in PolyGlot by Fabien Letouzey, available under the GNU General Public
-  License, by way of the book support in Stockfish up to version 6 and in
+  License, by way of the book support in Stockfish up to version 5 and in
   Nayeem 5.1.
 */
 

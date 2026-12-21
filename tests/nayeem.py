@@ -7,6 +7,7 @@ The upstream suites (perft.sh, reprosearch.sh, instrumented.py) cover the parts
 shared with Stockfish in more depth.
 """
 
+import hashlib
 import os
 import pathlib
 import queue
@@ -403,6 +404,15 @@ class TestBook(unittest.TestCase):
         self.assertEqual(output[-1], "bestmove " + move)
         self.assertFalse(any(line.startswith("info depth") for line in output), "searched")
 
+    def test_random_numbers(self):
+        # The published keys use only a part of the table, and polyglot_key() reads it
+        # from the source. The checksum is that of the table in Stockfish 5.
+        table = b"".join(number.to_bytes(8, "big") for number in polyglot_randoms())
+        self.assertEqual(
+            hashlib.sha256(table).hexdigest(),
+            "9aee840377ba74c9a7fe8e254958ad312aa15766257d18823f866b070cbcc9e8",
+        )
+
     def test_published_keys(self):
         # Hash keys from the PolyGlot book format specification,
         # http://hgm.nubati.net/book_format.html, each with a legal move.
@@ -606,7 +616,9 @@ class TestBook(unittest.TestCase):
                         file.write(content)
                 engine, output = self.engine()
                 with engine:
-                    self.assertTrue(any("Could not open book file" in line for line in output))
+                    # Not the message for the default book, which is missing as well
+                    message = f"info string Could not open book file {self.path},"
+                    self.assertTrue(any(line.startswith(message) for line in output), output)
                     engine.send("position startpos", "go depth 5")
                     self.assertSearched(engine.until("bestmove"))
                     self.assertEqual(engine.quit(), 0)
