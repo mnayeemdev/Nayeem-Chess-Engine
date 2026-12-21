@@ -61,12 +61,12 @@ endif
 
 ### Executable name
 ifeq ($(target_windows),yes)
-	EXE = stockfish.exe
+	EXE = nayeem.exe
 else ifneq (,$(findstring wasm,$(ARCH)))
 	TARGET_KERNEL := Emscripten
-	EXE = stockfish.js
+	EXE = nayeem.js
 else
-	EXE = stockfish
+	EXE = nayeem
 endif
 
 ### Installation dir definitions
@@ -980,7 +980,7 @@ endif
 
 help:
 	@echo "" && \
-	echo "To compile stockfish, type: " && \
+	echo "To compile Nayeem Chess Engine, type: " && \
 	echo "" && \
 	echo "make -j target [ARCH=arch] [COMP=compiler] [COMPCXX=cxx]" && \
 	echo "" && \
@@ -1112,7 +1112,7 @@ macos-lipo:
 ifeq ($(TARGET_KERNEL),Darwin)
 # Apple uses ld64 which doesn't have --save-temps
   LTO_OBJ_SUFFIX := .lto.o
-  SAVE_TEMPS := -Wl,-object_path_lto,stockfish.lto.o
+  SAVE_TEMPS := -Wl,-object_path_lto,$(basename $(EXE))$(LTO_OBJ_SUFFIX)
 else ifeq ($(comp), clang)
   LTO_OBJ_SUFFIX := .lto.o
   ifeq ($(target_windows),yes)
@@ -1180,20 +1180,20 @@ clean: objclean profileclean universalclean
 
 # clean binaries and objects
 objclean:
-	@rm -f stockfish stockfish.exe \
-	  $(foreach ext,cmd cmd.tmp,$(addsuffix .$(ext),.stockfish .stockfish.exe .stockfish.js)) \
-	  $(foreach ext,cmd cmd.tmp,$(addprefix $(TEMP_DIR)/.,$(addsuffix .$(ext),$(OBJS) stockfish stockfish.exe stockfish.js))) \
+	@rm -f nayeem nayeem.exe \
+	  $(foreach ext,cmd cmd.tmp,$(addsuffix .$(ext),.nayeem .nayeem.exe .nayeem.js)) \
+	  $(foreach ext,cmd cmd.tmp,$(addprefix $(TEMP_DIR)/.,$(addsuffix .$(ext),$(OBJS) nayeem nayeem.exe nayeem.js))) \
 	  $(foreach dir,. syzygy nnue nnue/features,$(addprefix $(dir)/,*.o .*.o.cmd .*.o.cmd.tmp))
 
 # clean auxiliary profiling files
 profileclean:
 	@rm -rf profdir
-	@rm -f $(TEMP_DIR)/PGOBENCH.out $(TEMP_DIR)/stockfish.profdata $(call link_scratch,$(TEMP_DIR)/stockfish)
+	@rm -f $(TEMP_DIR)/PGOBENCH.out $(TEMP_DIR)/stockfish.profdata $(call link_scratch,$(TEMP_DIR)/nayeem)
 	@rm -f bench.txt *.gcda *.gcno ./syzygy/*.gcda ./nnue/*.gcda ./nnue/features/*.gcda *.s PGOBENCH.out
 	@rm -f stockfish.profdata *.profraw
-	@rm -f stockfish.*args*
-	@rm -f stockfish.*lt*
-	@rm -f stockfish.res
+	@rm -f nayeem.*args*
+	@rm -f nayeem.*lt*
+	@rm -f nayeem.res
 	@rm -f ./-lstdc++.res
 
 universalclean:
@@ -1297,7 +1297,7 @@ define newline
 endef
 
 # A *.cmd file is a small Makefile stub which keeps the (escaped) command that
-# is used to build the target (either *.o or stockfish executable).
+# is used to build the target (either *.o or nayeem executable).
 
 escape_cmd = \
   $(subst $(newline),$$(newline),\
