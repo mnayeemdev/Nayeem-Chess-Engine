@@ -1,0 +1,139 @@
+# Build and smoke tests for Nayeem Chess Engine.
+#
+# This replaces the Stockfish workflows, which publish releases and rely on the
+# infrastructure of the official repository. Nothing here publishes anything:
+# the token is read-only and no secrets are used.
+
+name: Nayeem
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux GCC
+            os: ubuntu-24.04
+            comp: gcc
+            compcxx: g++
+            shell: bash
+          - name: Linux Clang
+            os: ubuntu-24.04
+            comp: clang
+            compcxx: clang++
+            shell: bash
+          - name: Windows MinGW-w64 GCC
+            os: windows-2022
+            comp: mingw
+            compcxx: g++
+            shell: msys2 {0}
+    env:
+      COMP: ${{ matrix.comp }}
+      COMPCXX: ${{ matrix.compcxx }}
+      CXXFLAGS: -Werror
+    defaults:
+      run:
+        working-directory: src
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y expect lld
+
+      - name: Set up MSYS2
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@e9898307ac31d1a803454791be09ab9973336e1c # v2.31.1
+        with:
+          msystem: mingw64
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-python make git expect
+
+      - name: Download the network
+        run: make net
+
+      # The most recent commit with a "Bench: <nodes>" line gives the reference
+      - name: Find the reference bench
+        run: |
+          benchref=$(git log -100 --format=%B | grep -m 1 -oxE '[[:space:]]*[Bb]ench[ :]+[1-9][0-9]{5,7}[[:space:]]*' | tr -dc 0-9)
+          echo "Reference bench: $benchref"
+          test -n "$benchref"
+          echo "benchref=$benchref" >> "$GITHUB_ENV"
+
+      - name: Portable x86-64 build
+        run: |
+          make clean
+          make -j$(nproc) ARCH=x86-64 build
+          ../tests/signature.sh $benchref
+
+      - name: Debug build
+        run: |
+          make clean
+          make -j$(nproc) ARCH=x86-64-avx2 optimize=no debug=yes build
+          python3 ../tests/nayeem.py ./nayeem
+
+      - name: AVX2 build
+        run: |
+          make clean
+          make -j$(nproc) ARCH=x86-64-avx2 build
+          ../tests/signature.sh $benchref
+
+      - name: UCI and opening book tests
+        run: python3 ../tests/nayeem.py ./nayeem
+
+      - name: Upstream perft and reproducibility tests
+        run: |
+          ../tests/perft.sh
+          ../tests/reprosearch.sh
+
+  sanitizers:
+    name: ${{ matrix.sanitizer }} sanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [thread, undefined]
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      # Too much address space randomization breaks the thread sanitizer,
+      # see https://github.com/google/sanitizers/issues/1716
+      - name: Prepare
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          make net
+
+      - name: Build
+        env:
+          CXXFLAGS: -Werror -O2 -fno-inline
+        run: make -j$(nproc) ARCH=x86-64-avx2 sanitize=${{ matrix.sanitizer }} debug=yes optimize=no build
+
+      - name: Upstream instrumented tests
+        run: python3 ../tests/instrumented.py --sanitizer-${{ matrix.sanitizer }} ./nayeem

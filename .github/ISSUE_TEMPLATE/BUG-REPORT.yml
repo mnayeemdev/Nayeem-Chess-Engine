@@ -5,7 +5,7 @@ body:
   attributes:
     value: |
       > [!IMPORTANT]
-      > Please do not open bug reports regarding the engine's choice of moves, such as the engine failing to find a particular "best" move. If you have any questions or wish to discuss engine analysis, please use our community channels, such as Discord.
+      > Please do not open bug reports regarding the engine's choice of moves, such as the engine failing to find a particular "best" move. The search and evaluation of Nayeem Chess Engine are those of Stockfish.
 
 - type: textarea
   attributes:
@@ -62,10 +62,10 @@ body:
 
 - type: input
   attributes:
-    label: Stockfish version
+    label: Engine version
     description: |
       This can be found by running the engine.
       You can also use the commit ID.
-    placeholder: Stockfish 15 / e6e324e
+    placeholder: Nayeem Chess Engine dev-20261221-abcdef12
   validations:
     required: true
