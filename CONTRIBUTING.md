@@ -21,7 +21,11 @@ closely. Where a change belongs depends on what it touches:
 - Keep the Stockfish copyright notices and the [AUTHORS](AUTHORS) list intact.
 - C++ code follows the upstream style, `make format` in `src` applies it.
 
-Before opening a pull request, run in `src`:
+- The Rust engine in `rust/` must search the same as the C++ engine. Its
+  [description](docs/rust/README.md) lists the checks.
+- [docs/BENCHMARKING.md](docs/BENCHMARKING.md) says how speed and strength are measured.
+
+Before opening a pull request for the C++ engine, run in `src`:
 
 ```bash
 make -j build ARCH=native

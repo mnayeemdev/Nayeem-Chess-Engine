@@ -167,6 +167,10 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
 - [Legacy customization audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md)
 - [Validation report](docs/VALIDATION_REPORT.md)
 - [Review of the migration](docs/PR1_REVIEW.md)
+- [Roadmap](docs/ROADMAP.md), [following Stockfish](docs/UPSTREAM_SYNC.md) and
+  [measuring](docs/BENCHMARKING.md). The state of the work is in the
+  [issues](https://github.com/mnayeemdev/Nayeem-Chess-Engine/issues?q=label%3Aroadmap) and the
+  [Project](https://github.com/users/mnayeemdev/projects/7), which is private at the moment.
 - [Contributing](CONTRIBUTING.md)
 - [UCI commands and options][wiki-uci] in the Stockfish wiki
 

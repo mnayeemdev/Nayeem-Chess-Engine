@@ -22,7 +22,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
 [ "$tag" = "v$version" ] || { echo "Cargo.toml has version $version"; exit 1; }
 network=$(sed -n 's/.*EvalFileDefaultName "\(.*\)".*/\1/p' src/evaluate.h)
 bench=$(git log -100 --format=%B | sed -n 's/^Bench: \([0-9]*\)$/\1/p' | head -1)
-stockfish=$(sed -n 's/^- Baseline: `\([0-9a-f]*\)`.*/\1/p' docs/rust/UPSTREAM_LEDGER.md)
+stockfish=$(sed -n 's/^- Integrated commit: `\([0-9a-f]*\)`.*/\1/p' docs/UPSTREAM_SYNC.md)
 [ -n "$network" ] && [ -n "$bench" ] && [ -n "$stockfish" ]
 
 # A virus scanner can keep a new program open for some seconds

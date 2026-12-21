@@ -1,0 +1,55 @@
+# Roadmap
+
+The goal is a reliable engine derived from Stockfish which follows the official development,
+with a Rust version that is proven to be equal, and improvements that are measured.
+
+The live state is in the [issues][issues] and in the Project [Nayeem Chess Engine — Development
+Roadmap][project], not in this document. The Project is private at the moment, the issues are
+public.
+
+## Milestones
+
+There are no dates, because no schedule has been agreed.
+
+| Milestone | Content |
+| --- | --- |
+| C++ baseline | Stockfish `10aa82cd` with the opening book and the identity of Nayeem, tag `nayeem-cpp-baseline-20261221` |
+| 11.0 Rust Preview | Complete engine in Rust, equal to the baseline, for public testing |
+| 11.0 | The [conditions for a stable release](rust/README.md#before-a-stable-release) are met |
+| Later | New Stockfish commits in both engines, measured improvements of speed |
+
+## Workstreams
+
+| | |
+| --- | --- |
+| A. C++ baseline and branding | The reference stays available and can be built |
+| B. Stockfish updates | [Every upstream commit](UPSTREAM_SYNC.md) gets a decision |
+| C. Rust implementation | [Equal results](rust/README.md) are more important than speed |
+| D. Performance | [Measured](BENCHMARKING.md) before and after, without changing the search |
+| E. Playing strength | Only with controlled matches |
+| F. Quality and releases | CI, sanitizers, packages, tests in chess programs |
+| G. Community | Forum, reports, announcements |
+
+## How an issue moves
+
+| Status | Meaning |
+| --- | --- |
+| Backlog | Known, not prepared, or its dependencies are open |
+| Ready | Everything that is needed exists |
+| In Progress | Somebody works on it in a branch |
+| In Review | A pull request is open |
+| Blocked | Waits for a decision, access or hardware. The issue says for what. |
+| Done | Merged, and all acceptance criteria are verified with the evidence in the issue |
+
+A pull request that is open, or closed without merging, does not make an issue Done. Neither
+does a document or a branch. [CLAUDE.md](../CLAUDE.md) has the steps for a session with Claude
+Code.
+
+## Rollback
+
+Published tags and packages are never replaced. If a release has a serious problem, mark it on
+its page, point to the version before it, and publish a corrected version with a new number.
+The C++ engine at `nayeem-cpp-baseline-20261221` is the fallback for the Rust version.
+
+[issues]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/issues?q=label%3Aroadmap
+[project]: https://github.com/users/mnayeemdev/projects/7
