@@ -351,6 +351,17 @@ void Search::Worker::start_searching() {
         return;
     }
 
+    // Play an opening book move without searching. As below, the best move must
+    // not be sent before a "stop" or "ponderhit" when pondering.
+    if (limits.bookMove && std::count(rootMoves.begin(), rootMoves.end(), limits.bookMove))
+    {
+        while (!threads.stop && main_manager()->ponder)
+        {}
+        main_manager()->updates.onBestmove(
+          UCIEngine::move(limits.bookMove, rootPos.is_chess960()), "");
+        return;
+    }
+
     // Main thread starts non-main threads, and begins own search
     threads.start_searching();
     bool uciPvSent = iterative_deepening();

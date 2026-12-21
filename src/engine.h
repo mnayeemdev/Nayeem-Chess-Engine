@@ -30,6 +30,7 @@
 #include <variant>
 #include <vector>
 
+#include "book.h"
 #include "misc.h"
 #include "history.h"
 #include "memory.h"
@@ -119,6 +120,8 @@ class Engine {
     std::string                          thread_binding_information_as_string() const;
 
    private:
+    std::optional<std::string> open_book();
+
     const std::filesystem::path binaryDirectory;
 
     NumaReplicationContext numaContext;
@@ -128,6 +131,7 @@ class Engine {
     OptionsMap                                        options;
     ThreadPool                                        threads;
     TranspositionTable                                tt;
+    PolyglotBook                                      book;
     Eval::NNUE::EvalFile                              networkFile;
     LazyNumaReplicatedSystemWide<Eval::NNUE::Network> network;
     bool dirty;  // have histories and tt been modified since the last clear?

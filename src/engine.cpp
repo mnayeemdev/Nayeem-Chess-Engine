@@ -138,6 +138,12 @@ Engine::Engine(std::optional<std::filesystem::path> path) :
           return std::nullopt;
       }));
 
+    options.add("OwnBook", Option(false, [this](const Option&) { return open_book(); }));
+
+    options.add("Book File", Option("Nayeem.bin", [this](const Option&) { return open_book(); }));
+
+    options.add("Best Book Move", Option(false));
+
     resize_threads();
     dirty = false;
 }
@@ -153,6 +159,11 @@ void Engine::go(Search::LimitsType& limits) {
     dirty = true;
     assert(limits.perft == 0);
     verify_network();
+
+    // Leave the book when the position repeats, so that it cannot steer the game
+    // into a draw by repetition.
+    if (options["OwnBook"] && !limits.infinite && !limits.mate && !pos.is_repetition(MAX_PLY))
+        limits.bookMove = book.probe(pos, options["Best Book Move"]);
 
     threads.start_thinking(options, pos, limits);
 }
@@ -257,6 +268,24 @@ void Engine::set_tt_size(usize mb) {
 }
 
 void Engine::set_ponderhit(bool b) { threads.main_manager()->ponder = b; }
+
+// opening book
+
+std::optional<std::string> Engine::open_book() {
+    book.close();
+
+    const std::string name = options["Book File"];
+
+    if (!options["OwnBook"] || name.empty())
+        return std::nullopt;
+
+    // Like for networks, also try relative to the directory of the executable
+    for (const auto& directory : {std::filesystem::path{}, binaryDirectory})
+        if (const auto entries = book.open(directory / path_from_utf8(name)))
+            return "Opening book " + name + " with " + std::to_string(*entries) + " entries";
+
+    return "Could not open book file " + name + ", playing without a book";
+}
 
 // network related
 
