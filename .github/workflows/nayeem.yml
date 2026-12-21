@@ -117,6 +117,10 @@ jobs:
       fail-fast: false
       matrix:
         sanitizer: [thread, undefined]
+    env:
+      # End the engine with an error at the first finding, not only print a report
+      TSAN_OPTIONS: halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     defaults:
       run:
         working-directory: src
@@ -139,3 +143,7 @@ jobs:
 
       - name: Upstream instrumented tests
         run: python3 ../tests/instrumented.py --sanitizer-${{ matrix.sanitizer }} ./nayeem
+
+      # The upstream tests do not enable the book
+      - name: Opening book tests
+        run: python3 ../tests/nayeem.py ./nayeem TestBook
