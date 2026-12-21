@@ -161,8 +161,9 @@ void Engine::go(Search::LimitsType& limits) {
     verify_network();
 
     // Leave the book when the position repeats, so that it cannot steer the game
-    // into a draw by repetition.
-    if (options["OwnBook"] && !limits.infinite && !limits.mate && !pos.is_repetition(MAX_PLY))
+    // into a draw by repetition. A search restricted to some moves is an analysis.
+    if (options["OwnBook"] && !limits.infinite && !limits.mate && limits.searchmoves.empty()
+        && !pos.is_repetition(MAX_PLY))
         limits.bookMove = book.probe(pos, options["Best Book Move"]);
 
     threads.start_thinking(options, pos, limits);

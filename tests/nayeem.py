@@ -470,6 +470,7 @@ class TestBook(unittest.TestCase):
             ("illegal move", [(START_KEY, "e2e5", 1)], ["position startpos", go]),
             ("zero weight", [(START_KEY, "h2h4", 0)], ["position startpos", go]),
             ("excluded move", [(START_KEY, "h2h4", 1)], ["position startpos", go + " searchmoves e2e4"]),
+            ("allowed move", [(START_KEY, "h2h4", 1)], ["position startpos", go + " searchmoves h2h4"]),
             ("mate search", [(START_KEY, "h2h4", 1)], ["position startpos", "go mate 1 depth 5"]),
             (
                 "repetition",

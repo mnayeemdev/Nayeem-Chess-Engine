@@ -32,8 +32,8 @@ Added by Nayeem:
 | `Book File` | `Nayeem.bin` | Book in PolyGlot `.bin` format, relative to the working directory or the engine |
 | `Best Book Move` | `false` | Always play the move with the highest weight, instead of a random one in proportion to the weights |
 
-No book is included. The book is not used in infinite analysis and mate searches, or
-when a position has been repeated. Most GUIs have their own book, which should then be
+No book is included. The book is not used in infinite analysis, mate searches and searches
+limited to certain moves, or when a position has been repeated. Most GUIs have their own book, which should then be
 switched off.
 
 ## Building
