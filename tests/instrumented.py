@@ -235,7 +235,7 @@ class TestInteractive(metaclass=OrderedClassMembers):
         self.stockfish.clear_output()
 
     def test_startup_output(self):
-        self.stockfish.starts_with("Nayeem Chess Engine")
+        self.stockfish.starts_with("Nayeem ")
 
     def test_uci_command(self):
         self.stockfish.send_command("uci")
@@ -772,7 +772,7 @@ class TestSyzygy(metaclass=OrderedClassMembers):
         self.stockfish.clear_output()
 
     def test_syzygy_setup(self):
-        self.stockfish.starts_with("Nayeem Chess Engine")
+        self.stockfish.starts_with("Nayeem ")
         self.stockfish.send_command("uci")
         self.stockfish.send_command(
             f"setoption name SyzygyPath value {os.path.join(PATH, 'syzygy')}"

@@ -55,6 +55,30 @@ pub fn max_hash() -> i64 {
     MAX_HASH_MB
 }
 
+pub fn processor_information() -> String {
+    format!("Available processors: {}", processors())
+}
+
+/// Whether the value is a name, or a list of processors for each node, such as
+/// "0-7,16-23:8-15,24-31".
+fn is_numa_policy(policy: &str, processors: usize) -> bool {
+    if ["auto", "system", "hardware", "none"].contains(&policy) {
+        return true;
+    }
+    let mut used = vec![false; processors];
+    let parts = policy.split([':', ',']).filter(|part| !part.is_empty());
+    let mut use_part = |part: &str| {
+        let (first, last) = part.split_once('-').unwrap_or((part, part));
+        let (Ok(first), Ok(last)) = (first.parse::<usize>(), last.parse::<usize>()) else {
+            return false;
+        };
+        let new = used.get_mut(first..=last).filter(|u| !u.is_empty() && !u.contains(&true));
+        new.map(|u| u.fill(true)).is_some()
+    };
+    let mut parts = parts.peekable();
+    parts.peek().is_some() && parts.all(&mut use_part)
+}
+
 fn plural(n: usize, what: &str) -> String {
     format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
@@ -329,13 +353,19 @@ impl Engine {
         };
         match name {
             "Debug Log File" => crate::uci::start_log(self.options.string(name)),
-            "NumaPolicy" => match self.options.string(name) {
-                "auto" | "none" => {}
-                _ => say_info(
-                    "NumaPolicy: this version does not bind threads to processors, \
-                     which matters only for computers with several NUMA nodes",
-                ),
-            },
+            "NumaPolicy" => {
+                let policy = self.options.string(name);
+                if !is_numa_policy(policy, processors()) {
+                    return say_info(&format!(
+                        "NumaPolicy: invalid value '{policy}', keeping previous config."
+                    ));
+                }
+                say_info(&processor_information());
+                say_info(&self.thread_information());
+                if !["auto", "none"].contains(&policy) {
+                    say_info("NumaPolicy: this version does not bind threads to processors");
+                }
+            }
             "Threads" => {
                 let threads = self.options.number(name) as usize;
                 if self.dirty || threads != self.threads.len() {
@@ -465,4 +495,21 @@ impl Engine {
 /// Access to shared memory while no search is running.
 fn idle<T>(shared: &mut Arc<T>) -> &mut T {
     Arc::get_mut(shared).expect("only searches share the memory")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numa_policies() {
+        for valid in ["auto", "none", "system", "hardware", "0", "0-7", "0-3:4-7", "0,2:1,3-5"] {
+            assert!(is_numa_policy(valid, 8), "{valid}");
+        }
+        for invalid in
+            ["", "zzz", "0-", "-1", "8", "0-8", "3-1", "0:0", "0-3,2", "9999999999999999999999"]
+        {
+            assert!(!is_numa_policy(invalid, 8), "{invalid}");
+        }
+    }
 }

@@ -488,7 +488,7 @@ fn execute(engine: &mut Engine, command: &str) -> bool {
         "setoption" => set_option(engine, &mut words),
         "position" => position(engine, &mut words),
         "go" => {
-            say_info(&format!("Available processors: {}", engine::processors()));
+            say_info(&engine::processor_information());
             say_info(&engine.thread_information());
             let limits = parse_limits(&mut words);
             if limits.perft != 0 {
