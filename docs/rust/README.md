@@ -113,6 +113,9 @@ the Rust builds do not have.
 | From `stop` to `bestmove`, median | 0.3 ms | 0.3 ms |
 | From `stop` to `bestmove`, longest | 110 ms | 110 to 120 ms |
 
+Where the difference comes from, and what was tried against it: the
+[performance review](PERFORMANCE_REVIEW.md) of 22 December 2026.
+
 **Strength:** no match has been played. With one thread and the same number of nodes both
 engines choose the same moves. On a clock the Rust engine searches somewhat fewer nodes, so
 it should be expected to be slightly weaker, not stronger.

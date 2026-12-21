@@ -1,0 +1,375 @@
+# Performance review of the Rust engine
+
+Issue #19. Measured on 22 December 2026 on one computer. Where the time goes, what was tried,
+and what remains. The numbers hold for this processor and these builds.
+
+## Summary
+
+- **The gap is reproduced.** With one thread the Rust engine reaches 0.934 (95 %: 0.920 to
+  0.949) of the speed of the C++ baseline executable, with eight threads 0.944 (0.926 to
+  0.962). The [description of the Rust engine](README.md#speed) gave 94 % and 92 %.
+- **Against GCC, much of it is profile-guided optimization.** GCC's PGO makes the C++
+  baseline 3.3 % faster with one thread and 6.1 % with eight. Against the same C++ without PGO
+  the Rust engine reaches 0.965 and 1.001.
+- **The compiler back end does not explain the rest.** Clang, which uses LLVM like rustc,
+  compiles the C++ code faster than GCC without PGO. Against that build the Rust engine
+  reaches 0.938 with one thread and 0.907 with eight: with the same back end it searches 6 to
+  9 % fewer nodes per second.
+- **The extra time is not in the network.** NNUE takes the same time or less in Rust. The
+  extra time, about 8 % of the run, is spread over search, making moves, move ordering, the
+  history tables and small helpers. The largest single difference, the sorting of the moves,
+  is about 2 % of the run.
+- **One change is kept:** sorting the moves as the C++ engine does. With one thread it is
+  1.3 % faster (1.005 to 1.019 in 40 rounds of `tests/speed.py`). With eight threads no
+  change is measurable. Three other attempts were rejected.
+- **Most of the gap remains.** After the change the Rust engine reaches 0.944 (0.934 to 0.955)
+  of the C++ baseline executable with one thread and 0.929 (0.915 to 0.941) with eight.
+
+## Versions
+
+| | |
+| --- | --- |
+| Rust source | `f95ed20bfb1ebce9f79eb1f01f9e390bdc6b7008` (master; `rust/` unchanged since `773df497`) |
+| C++ reference | tag `nayeem-cpp-baseline-20261221`, `6c6711a8a0c12cde1ae12a12cf38643d3d7ee897`; `src/` is identical in `f95ed20b` |
+| Stockfish | `10aa82cd333ff871131e6f5f679ae766868ec93f`, see [the C++ baseline](CPP_BASELINE.md) |
+| Network | `nn-f12a5c2e781c.nnue`, SHA-256 `f12a5c2e781cc2a11751a2773ecf4be9eb5e83b0c6512e03df6b971bda76c982` |
+| Bench | 2253975 for every build below |
+| Rust | rustc 1.100.1 (`20ddd0171`, 2026-11-25), LLVM 23.1.5, `x86_64-pc-windows-gnu` |
+| GCC | 16.2.0, MSYS2 MINGW64 |
+| Clang | 23.1.8, MSYS2 CLANG64 |
+| Processor | Intel Core i9-14900HX: 8 performance cores with two threads each (logical processors 0 to 15), 16 efficiency cores (16 to 31). AVX2, AVX-VNNI, BMI2, no AVX-512 |
+| System | Windows 11 Home 10.0.26300, laptop on mains power, power plan "Silent" (not changed) |
+
+## Builds
+
+| Name | Compiler | Options | PGO | LTO |
+| --- | --- | --- | --- | --- |
+| C++ GCC PGO | g++ 16.2.0 | the baseline executable `nayeem-x86-64-avxvnni.exe`, `make profile-build ARCH=native` (x86-64-avxvnni) | yes | yes |
+| C++ GCC | g++ 16.2.0 | `make build ARCH=x86-64-avxvnni COMP=mingw` | no | yes |
+| C++ Clang | clang++ 23.1.8 | `make build ARCH=x86-64-avxvnni COMP=clang` | no | yes |
+| C++ Clang PGO | clang++ 23.1.8 | `make profile-build ARCH=x86-64-avxvnni COMP=clang` | yes | yes |
+| Rust | rustc 1.100.1 | `RUSTFLAGS="-C target-cpu=x86-64-v3 -C target-feature=+avxvnni"`, release profile: opt-level 3, fat LTO, one codegen unit, `panic = "abort"` | no | yes |
+| Rust package | rustc 1.100.1 | the AVX2 executable of the Rust preview, `-C target-cpu=x86-64-v3` | no | yes |
+
+Both engines use AVX2, AVX-VNNI and BMI2, and the same magic tables for sliding pieces. In the
+C++ build `USE_PEXT` only turns on the prefetch of the next tile in the accumulator update,
+which the Rust engine also does.
+
+**Rust PGO is not possible with this toolchain.** `-Cprofile-generate` fails with
+`error[E0463]: can't find crate for profiler_builtins`: the `x86_64-pc-windows-gnu` toolchain
+has no profiler runtime. The MSVC toolchain is not installed. This is issue #20.
+
+## Method
+
+- **One engine at a time.** Every run starts the engine suspended, binds it to the chosen
+  logical processors and only then lets it run, so it never runs elsewhere.
+- **One thread on one performance core**, logical processor 4. **Eight threads on the eight
+  performance cores**, one logical processor each: 0, 2, 4, 6, 8, 10, 12, 14. No comparison
+  mixes performance and efficiency cores.
+- **Paired rounds.** Every round runs each engine once, in a random order from a recorded
+  seed. One warm-up round is not counted. The ratio of two engines is taken within each round;
+  the tables give the geometric mean of these ratios and a 95 % bootstrap interval.
+- **Clock.** The processor changes its clock with temperature and load. Each run records the
+  average "% Processor Performance" of its processors (100 % = 2.2 GHz): about 170 % with one
+  thread, about 107 % with eight. "Per cycle" divides the speed by this value and removes most
+  of the variation between runs. The temperature could not be read without administrator
+  rights.
+- **Other load.** Other programs were not stopped. During the runs they used on average 2 to
+  5 logical processors, recorded for each run. This is part of the variation.
+- **Fixed work.** One thread: `bench 16 1 13` (Hash 16 MB, the 50 bench positions, depth 13);
+  the number of nodes is the same in every engine. Eight threads: `bench 64 8 1000000 default
+  nodes` or 12 of the bench positions with 1 or 4 million nodes; the number of nodes then
+  varies slightly. No tablebases, no opening book.
+- **Positions outside the bench:** 40 positions drawn with a fixed seed from the opening set
+  `UHO_Lichess_4852_v1.epd`, depth 13.
+- **Tools.** `tests/speed.py` for the acceptance of a change, as the issue requires. A local
+  harness with the suspended start, the random order and the clock for everything else.
+  Profiles are separate runs, never mixed with time measurements.
+
+## The gap before any change
+
+One thread, `bench 16 1 13`, 31 rounds:
+
+| Engine | Nodes/second, median | Variation | To C++ GCC PGO | Per cycle |
+| --- | ---: | ---: | --- | --- |
+| C++ GCC PGO | 1,282,854 | 4.0 % | 1 | 1 |
+| C++ GCC | 1,229,664 | 2.9 % | 0.968 (0.953 to 0.986) | 0.961 (0.953 to 0.971) |
+| Rust | 1,198,285 | 4.6 % | 0.934 (0.920 to 0.949) | 0.938 (0.931 to 0.945) |
+| Rust package | 1,215,736 | 2.7 % | 0.953 (0.939 to 0.966) | 0.944 (0.938 to 0.951) |
+
+Eight threads, `bench 64 8 1000000 default nodes`, 8 rounds:
+
+| Engine | Nodes/second, median | To C++ GCC PGO | Per cycle |
+| --- | ---: | --- | --- |
+| C++ GCC PGO | 6,403,018 | 1 | 1 |
+| C++ GCC | 6,075,948 | 0.943 (0.919 to 0.963) | 0.940 (0.913 to 0.960) |
+| Rust | 6,022,051 | 0.944 (0.926 to 0.962) | 0.934 (0.920 to 0.951) |
+
+Against Clang, one thread 30 rounds, eight threads 6 rounds:
+
+| Engine | 1 thread, to C++ Clang | 8 threads, to C++ Clang |
+| --- | --- | --- |
+| C++ Clang | 1 (1,288,366 nodes/s) | 1 (6,713,824 nodes/s) |
+| C++ Clang PGO | 1.011 (0.984 to 1.037) | 0.973 (0.942 to 0.998) |
+| C++ GCC | 0.946 (0.922 to 0.970) | |
+| Rust | 0.938 (0.920 to 0.957), per cycle 0.927 | 0.907 (0.888 to 0.924), per cycle 0.905 |
+
+The gap does not come from the start of each search: with eight threads and 12 positions,
+C++ Clang is 8.4 % faster per cycle both with 1 and with 4 million nodes per position
+(9 rounds each). On the 40 UHO positions the C++ baseline executable is 5.3 % faster
+(1.041 to 1.065, 12 rounds).
+
+The AVX2 package of the Rust preview, the same source built without AVX-VNNI, was 2.1 %
+faster than the measured Rust build (1.005 to 1.037), per cycle 0.7 % (0.999 to 1.015).
+Differences of 1 to 2 % between builds can come from build options and the placement of code,
+not only from the source.
+
+**Move generation is faster in Rust:** `bench 16 1 5 default perft`, 3 rounds, Rust 296.8
+million nodes/s, C++ GCC PGO 269.6 million, C++ GCC without PGO 256.6 million.
+
+## Where the time goes
+
+A sampling profiler written for this review (no administrator rights, so no hardware
+counters): about every 0.5 ms it stops the busy threads and records the instruction pointer.
+The profiled builds have line tables and the same code as the measured builds (C++: identical
+machine code; Rust: 214 of 134,239 instruction lines differ). Addresses are resolved with
+`addr2line`, including inlined functions. A sample counts for the innermost function of the
+engine's own sources. Both engines ran `bench 16 1 16` on logical processor 4, twice each in
+the order A B B A; the milliseconds are estimates from the shares.
+
+| Part | Rust | Rust | C++ Clang | C++ Clang |
+| --- | ---: | ---: | ---: | ---: |
+| Whole run, ms | 8597 | 8494 | 7815 | 8179 |
+| NNUE: accumulator updates | 2024 | 2006 | 1913 | 2037 |
+| NNUE: layers | 893 | 895 | 1086 | 1089 |
+| NNUE: feature transformer output | 269 | 262 | 216 | 198 |
+| NNUE: changed features | 512 | 486 | 620 | 683 |
+| NNUE: accumulator management | 262 | 239 | in the updates | in the updates |
+| Everything else | 4516 | 4495 | 3806 | 4002 |
+
+Against C++ built with GCC without PGO the picture is the same: NNUE about 3,940 ms in Rust
+and 4,190 ms in C++, the rest about 4,490 ms and 4,125 ms.
+
+The rest by source file (Rust and C++ Clang, ms, mean of the two runs):
+
+| Rust | ms | C++ | ms |
+| --- | ---: | --- | ---: |
+| `search.rs` | 1119 | `search.cpp` | 856 |
+| `position.rs` | 1054 | `position.cpp`, `position.h` | 904 |
+| `movepick.rs` | 558 | `movepick.cpp` | 576 |
+| `history.rs` | 367 | `history.h` | 177 |
+| `types.rs` | 314 | `types.h` | 229 |
+| `tt.rs` | 273 | `tt.cpp` | 237 |
+| `attacks.rs` | 248 | `attacks.h` | 245 |
+| `bitboard.rs` | 189 | `bitboard.h` | 72 |
+| `movegen.rs` | 166 | `movegen.cpp` | 150 |
+| `memory.rs`, `zobrist.rs`, compiler builtins, slice iterators | 162 | | |
+
+`misc.h` in C++ (376 ms outside NNUE) holds the atomic loads, the prefetches and the value
+lists that are in `history.rs`, `types.rs` and `memory.rs` in Rust.
+
+Share of the samples by function before the change, the 25 largest in each engine (mean of the two
+runs; the C++ network code is split into more, smaller functions):
+
+| Rust: file, function | % | C++ (Clang): file, function | % |
+| --- | ---: | --- | ---: |
+| simd.rs `pair<true>` | 8.8 | simd.h `SIMD::m256_add_dpbusd_epi32` | 8.7 |
+| simd.rs `add_products_vnni` | 7.2 | search.cpp `Search::Worker::search<0>` | 7.3 |
+| search.rs `search<0>` | 6.9 | nnue_accumulator.cpp `Tile apply_feature_pair<1>` | 4.7 |
+| simd.rs `pair<false>` | 6.4 | nnue_accumulator.cpp `Tile apply_feature_pair<-1>` | 4.4 |
+| simd.rs `apply` | 3.0 | nnue_accumulator.cpp `Tile apply_features_but_odd<1, std::__1::array` | 3.6 |
+| movepick.rs `partial_insertion_sort` | 2.9 | misc.h `prefetch<0, 3>` | 3.5 |
+| search.rs `do_move` | 2.7 | nnue_feature_transformer.h `FeatureTransformer::transform_perspective` | 2.5 |
+| simd.rs `transform` | 2.4 | attacks.h `Attacks::both_attacks_bb` | 2.3 |
+| attacks.rs `both_attacks_bb` | 2.4 | tt.cpp `TranspositionTable::probe` | 2.2 |
+| position.rs `do_move_impl<true, nayeem::search:` | 2.4 | movepick.cpp `MovePicker::generate_and_score<1>` | 2.2 |
+| simd.rs `difference` | 2.0 | full_threats.cpp `Features::FullThreats::append_changed_indices_` | 1.9 |
+| simd.rs `{closure#1}` | 1.7 | affine_transform_sparse_input.h `Layers::AffineTransformSparseInput<1024u, 32u>` | 1.7 |
+| tt.rs `probe` | 1.7 | nnue_accumulator.cpp `apply_feature_diff` | 1.6 |
+| simd.rs `propagate_vnni` | 1.6 | position.cpp `Position::do_move` | 1.6 |
+| simd.rs `prefetch_next` | 1.6 | position.cpp `Position::see_ge` | 1.5 |
+| bitboard.rs `lsb` | 1.4 | movepick.cpp `MovePicker::next_move` | 1.5 |
+| position.rs `see_ge` | 1.4 | nnue_accumulator.cpp `Tile apply_features_but_odd<-1, std::__1::arra` | 1.4 |
+| movepick.rs `next` | 1.3 | nnue_accumulator.cpp `Tile apply_features_but_odd<-1, std::__1::arra` | 1.3 |
+| features.rs `push` | 1.2 | misc.h `ValueList<unsigned short, 256ull>::push_back_i` | 1.2 |
+| history.rs `get<30000>` | 1.2 | bitboard.h `lsb` | 1.1 |
+| features.rs `threat_index` | 1.0 | nnue_accumulator.cpp `load_tile` | 1.0 |
+| position.rs `st` | 0.9 | movepick.cpp `partial_insertion_sort` | 1.0 |
+| simd.rs `single<true>` | 0.9 | nnue_accumulator.cpp `Tile apply_feature_single<1>` | 0.9 |
+| position.rs `gives_check` | 0.8 | bitboard.h `pop_lsb` | 0.9 |
+| features.rs `prefetch` | 0.8 | search.cpp `Search::Worker::qsearch<0>` | 0.8 |
+
+What was found in the code:
+
+- **Sorting of the moves.** The Rust engine sorted with an insertion sort, 2.9 % of the
+  samples. The C++ engine collects the first 32 moves without branches and places each by
+  counting the moves before it, 1.0 %. This was the largest single difference.
+- **Making a move.** `Position::do_move_impl` changed the carried state (keys, material,
+  castling, counters) in a local copy and copied it into the new state at the end, with
+  32-byte loads of what had just been written with 4- and 8-byte stores. A load like that
+  cannot take its data from the store buffer and waits, about 1 % of the samples. The C++
+  engine copies first and changes the new state in place.
+- **Stack probes.** `AccumulatorStack::evaluate`, `forward` and `CacheEntry::bring_to` have
+  stack frames above 4 KB and call `___chkstk_ms` on every call, about 0.5 % of the samples.
+  The cause is `Rows`, an array of 288 references (2,304 bytes), four of them in
+  `update_both`. The C++ engine uses lists of 16-bit indices (512 bytes). No hot C++ function
+  probes the stack.
+- **Bounds checks.** The whole executable has 343 calls of a panic function for indices and
+  slices, few of them in hot code (12 in `AccumulatorStack::evaluate`, 8 in the hash table, 5
+  in `MovePicker::next`). Each is a comparison and a branch that is not taken. They were not
+  examined further.
+- **Prefetching** is the same in both engines: the hash table, the pawn history, four
+  correction histories and three continuation correction histories.
+- **Vector code.** The loop of the accumulator update has 24 `vpmaddubsw` and no spilled
+  registers or calls.
+- **Several threads.** Against the same back end the gap is slightly larger with eight threads
+  (0.91) than with one (0.93). Eight threads were not profiled.
+
+## Changes
+
+Each change was made alone against the original Rust code, with the same build options and
+the same measurement.
+
+### 1. Ranked sort, first version: rejected
+
+Hypothesis: the C++ sort of the first 32 moves avoids the hard-to-predict branches of the
+insertion. Change: the same counting in safe Rust, the moves in an array of 32 `ScoredMove`.
+`bench` unchanged, unit test against the old sort.
+
+Result, 30 rounds: 0.981 (0.972 to 0.989), per cycle 0.981 (0.977 to 0.985). **Slower.** The
+profile shows why: the function was not inlined, saves ten vector registers on every call
+(callee-saved on Windows), and filled the 32 `ScoredMove` with 64 single stores because of the
+padding in the structure. Together about 200 samples more than the insertion sort.
+
+### 2. The same with early exits for up to two moves: rejected
+
+Result, 24 rounds: 0.988 (0.976 to 1.002), per cycle 0.990 (0.985 to 0.996).
+
+### 3. Carried state changed in place: rejected
+
+Hypothesis: copying the carried state first and changing it in the new state, as in C++,
+removes the wait for the store buffer. `bench` unchanged.
+
+Result, 32 rounds: 1.000 (0.994 to 1.006), per cycle 1.002 (0.999 to 1.005). **No gain.** The
+profile shows the wait gone, 159 samples less in `do_move_impl`, but the run took as long: the
+processor had overlapped the wait with other latency. A stall in the samples is not
+necessarily time that can be saved.
+
+### 4. Ranked sort as in the C++ engine: kept
+
+Change in `rust/src/movepick.rs`: the first 32 moves that reach the limit are collected
+without branches, their values and moves in two separate arrays; if every move qualifies (the
+first sort of each move picker: captures, or evasions in check) they are copied without a
+partition. Each one is put at its place by
+counting the higher values and the equal values of earlier moves, a loop that LLVM turns into
+vector compares (`vpcmpgtd`, `vmovmskps`, `popcnt`). The rest goes through the insertion sort as before. Safe code, no `unsafe`.
+The values of moves are always greater than `i32::MIN` (asserted in debug builds), which the
+counting needs, as in C++. A unit test compares the result with the old insertion sort on
+40,000 random lists of 0 to 100 moves with many equal values, with and without a limit.
+
+The hypothesis, the decision rule and the results were written into issue #19:
+
+| Measurement | Ratio to the original | 95 % |
+| --- | --- | --- |
+| Harness, 24 rounds, one thread | 1.016 | 1.007 to 1.025 |
+| `tests/speed.py --rounds 20 --cpus 4` | 1.024 | 0.995 to 1.037 |
+| `tests/speed.py --rounds 40 --cpus 4`, the decisive run | 1.013 | 1.005 to 1.019 |
+| `tests/speed.py --rounds 20 --threads 8 --hash 128`, performance cores | 0.999 | 0.972 to 1.015 |
+| 40 UHO positions, 12 rounds | 1.003 | 0.988 to 1.019; per cycle 1.009 (1.006 to 1.012) |
+
+The profile explains only part of it: sorting and `MovePicker::next` together take about
+0.5 % of the samples less. The rest of the gain may come from fewer mispredicted branches,
+which also slow down the code after them, or from the placement of code. It is small, about
+1 % with one thread, and with eight threads it is not measurable.
+
+## Before and after
+
+Without the profiler, all four engines in every round, in random order. The eight-thread
+workload differs from the one in the table of the gap before any change.
+
+One thread, `bench 16 1 13`, logical processor 4, 20 rounds:
+
+| Engine | Nodes/second, median | Variation | To C++ GCC PGO | Per cycle |
+| --- | ---: | ---: | --- | --- |
+| C++ GCC PGO | 1,377,315 | 1.7 % | 1 | 1 |
+| C++ Clang | 1,386,634 | 1.6 % | 1.005 (0.997 to 1.013) | 1.016 (1.010 to 1.023) |
+| Rust before | 1,285,050 | 1.9 % | 0.934 (0.925 to 0.944) | 0.938 (0.932 to 0.944) |
+| Rust after | 1,304,384 | 2.1 % | 0.944 (0.934 to 0.955) | 0.951 (0.945 to 0.957) |
+
+Rust after against Rust before: 1.010 (1.000 to 1.020), per cycle 1.014 (1.009 to 1.019).
+Against C++ Clang: before 0.929 (0.921 to 0.942), after 0.939 (0.929 to 0.950).
+
+Eight threads, 12 of the bench positions with 1 million nodes each, the eight performance
+cores, 16 rounds:
+
+| Engine | Nodes/second, median | Variation | To C++ GCC PGO | Per cycle |
+| --- | ---: | ---: | --- | --- |
+| C++ GCC PGO | 6,598,359 | 2.1 % | 1 | 1 |
+| C++ Clang | 6,657,432 | 2.0 % | 1.018 (1.005 to 1.032) | 1.013 (1.001 to 1.026) |
+| Rust before | 6,067,410 | 2.7 % | 0.928 (0.914 to 0.942) | 0.927 (0.910 to 0.943) |
+| Rust after | 6,065,579 | 2.6 % | 0.929 (0.915 to 0.941) | 0.934 (0.920 to 0.948) |
+
+Rust after against Rust before: 1.001 (0.984 to 1.018). Against C++ Clang: before 0.911
+(0.895 to 0.926), after 0.912 (0.895 to 0.928).
+
+The 40 UHO positions outside the bench, one thread, 12 rounds: Rust after against Rust
+before 1.003 (0.988 to 1.019), per cycle 1.009 (1.006 to 1.012); the C++ baseline executable
+against Rust before 1.053 (1.041 to 1.065).
+
+Perft, `bench 16 1 5 default perft`, 3 rounds, unchanged by this work: Rust 296.8 million
+nodes/s before and 296.7 million after, C++ GCC PGO 269.6 million, C++ GCC 256.6 million.
+
+## Correctness
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check` | passed |
+| `cargo clippy --release --all-targets --locked -- -D warnings` | passed |
+| `cargo test --release --locked` | 17 passed, including the new comparison with the insertion sort |
+| `cargo test --profile checked --locked`, with debug assertions | 17 passed |
+| `bench 16 1 8` in the `checked` profile | finished without an assertion |
+| `bench` of the release build, and with `NAYEEM_SIMD=scalar` | 2253975 and 2253975 |
+| `tests/nayeem.py`: UCI and opening book | 25 of 25 passed |
+| `tests/instrumented.py --none` | not run locally: it needs the Python package `requests` and downloads; the workflow runs it on Linux |
+| `tests/differential.py` against the C++ baseline executable, all parts except tablebases, `--count 300` | no difference: perft 20 positions (13,237,177,237 nodes), 4,059 positions, 42 FENs, evaluation of 805 positions, 300 searches, 412 searches with a clock, 300 with reduced strength, 13 option changes |
+| Fixed-depth search with one thread, Rust before, Rust after and C++ | equal node counts: 2253975 on the bench positions, 1873856 on the 40 UHO positions |
+
+Move generation, NNUE and the multithreaded search are not changed. Searches with several
+threads ran in every measurement with eight threads without an error.
+
+## What remains
+
+- **About 6 % with one thread and 9 % with eight against the same C++ built with Clang**,
+  spread over search, making moves, the history tables and small helpers. To narrow it
+  further, the hot functions would have to be compared instruction by instruction, or measured
+  with hardware counters (branch misses, cache misses), which need administrator rights on
+  Windows or a Linux system with `perf`.
+- **PGO** gives the C++ baseline 3 to 6 % with GCC. For Rust it needs another toolchain, see
+  issue #20.
+- **Stack probes** in the NNUE functions, about 0.5 %. Removing them means lists of indices
+  instead of references in `Rows`, a larger change for a gain below the resolution of these
+  measurements.
+- **Eight threads** were measured, not profiled.
+
+Limits of this review: one computer, a laptop whose clock depends on temperature, with other
+programs running; a profiler that samples the instruction pointer and attributes waits to the
+instruction after them; single profiles vary by about 2 %. Measurements with eight threads have
+fewer rounds and wider intervals.
+
+## Reproducing
+
+The commands, from the folders `src/` and `rust/`:
+
+```bash
+# C++
+make -j profile-build ARCH=x86-64-avxvnni COMP=mingw      # or build, or COMP=clang
+# Rust
+RUSTFLAGS="-C target-cpu=x86-64-v3 -C target-feature=+avxvnni" cargo build --release --locked
+# Acceptance of a change: one thread on logical processor 4, eight on the performance cores
+python3 ../tests/speed.py <original> <changed> --rounds 40 --cpus 4
+python3 ../tests/speed.py <original> <changed> --rounds 20 --threads 8 --hash 128 --cpus 0,2,4,6,8,10,12,14
+```
+
+The raw results, the profiles, the patches of the rejected changes and the scripts of the
+harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` on the
+computer that measured.
