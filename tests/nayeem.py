@@ -25,35 +25,77 @@ TIMEOUT = 60
 BOOK_SOURCE = pathlib.Path(__file__).resolve().parent.parent / "src" / "book.cpp"
 
 
-class Engine:
-    """A running engine whose output is read by a background thread."""
+# Reports of the sanitizers. They are looked for in the complete output, because
+# without halt_on_error the engine continues and answers as if nothing happened.
+SANITIZER_REPORTS = ("Sanitizer:", "runtime error:")
 
-    def __init__(self, cwd=None):
+
+class Engine:
+    """A running engine whose output is read by a background thread.
+
+    Leaving the context ends the engine with "quit" and fails the test if it does
+    not exit in time, exits with an unexpected code, or printed a sanitizer report.
+    """
+
+    def __init__(self, cwd=None, command=None, exit_code=0, timeout=TIMEOUT):
         self.process = subprocess.Popen(
-            [ENGINE],
+            command or [ENGINE],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
             cwd=cwd,
         )
+        self.exit_code = exit_code
+        self.timeout = timeout
+        self.transcript = []
         self.lines = queue.Queue()
-        threading.Thread(target=self._read, daemon=True).start()
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
 
     def _read(self):
         for line in self.process.stdout:
-            self.lines.put(line.rstrip("\r\n"))
+            line = line.rstrip("\r\n")
+            self.transcript.append(line)
+            self.lines.put(line)
         self.lines.put(None)
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, exception_type, *_):
+        try:
+            if exception_type is None:
+                self.quit()
+        finally:
+            self.close()
+        # A report explains a failure better than the missing output it caused
+        self.check_reports()
+        if exception_type is None and self.process.returncode != self.exit_code:
+            raise AssertionError(
+                f"exit code {self.process.returncode} instead of {self.exit_code}: "
+                f"{self.transcript[-5:]}"
+            )
+
+    def close(self):
+        """Ends the engine by force if it still runs, and collects its output."""
         if self.process.poll() is None:
             self.process.kill()
         self.process.wait()
-        self.process.stdin.close()
+        self.reader.join(self.timeout)
+        for stream in (self.process.stdin, self.process.stdout):
+            try:
+                stream.close()
+            except OSError:
+                pass  # unsent input of an engine that has exited
+
+    def check_reports(self):
+        for i, line in enumerate(self.transcript):
+            if any(report in line for report in SANITIZER_REPORTS):
+                raise AssertionError("\n".join(["sanitizer report", *self.transcript[i : i + 50]]))
 
     def send(self, *commands):
         for command in commands:
@@ -91,8 +133,51 @@ class Engine:
         return self.until("bestmove")[-1].split()[1]
 
     def quit(self):
-        self.send("quit")
-        return self.process.wait(TIMEOUT)
+        """Asks the engine to exit, if it still runs, and returns its exit code."""
+        try:
+            self.send("quit")
+        except OSError:
+            pass  # has already exited
+        try:
+            return self.process.wait(self.timeout)
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f"no exit after quit: {self.transcript[-5:]}")
+
+
+class TestHarness(unittest.TestCase):
+    """Checks with a fake engine that problems cannot pass unnoticed."""
+
+    REPORT = "print('WARNING: ThreadSanitizer: data race (pid=1)', file=sys.stderr, flush=True)"
+    UNDEFINED = "print('x.cpp:1:1: runtime error: signed integer overflow', flush=True)"
+
+    def play(self, on_go="", on_quit="sys.exit(0)"):
+        code = (
+            "import sys, time\n"
+            "for line in sys.stdin:\n"
+            "    if line.startswith('go'):\n"
+            f"        {on_go or 'pass'}\n"
+            "        print('bestmove e2e4', flush=True)\n"
+            "    if line.startswith('quit'):\n"
+            f"        {on_quit}\n"
+        )
+        with Engine(command=[sys.executable, "-c", code], timeout=5) as engine:
+            self.assertEqual(engine.bestmove("go"), "e2e4")
+
+    def test_clean_engine_passes(self):
+        self.play()
+
+    def test_problems_are_detected(self):
+        for name, message, arguments in (
+            ("report during a search", "sanitizer report", {"on_go": self.REPORT}),
+            ("undefined behaviour", "sanitizer report", {"on_go": self.UNDEFINED}),
+            ("report at exit", "sanitizer report", {"on_quit": self.REPORT + "; sys.exit(0)"}),
+            ("exit code of a sanitizer", "exit code 66", {"on_quit": "sys.exit(66)"}),
+            ("crash during a search", "engine exited", {"on_go": "sys.exit(3)"}),
+            ("report and exit", "sanitizer report", {"on_go": self.REPORT + "; sys.exit(66)"}),
+            ("hangs at exit", "no exit after quit", {"on_quit": "time.sleep(60)"}),
+        ):
+            with self.subTest(name), self.assertRaisesRegex(AssertionError, message):
+                self.play(**arguments)
 
 
 class TestUci(unittest.TestCase):
@@ -231,7 +316,7 @@ class TestUci(unittest.TestCase):
             self.assertTrue(any("score mate 1 " in line for line in output))
 
     def test_network(self):
-        with Engine() as engine:
+        with Engine(exit_code=1) as engine:
             engine.send("uci")
             default = next(
                 line.split()[-1] for line in engine.until("uciok") if "EvalFile" in line
@@ -241,7 +326,7 @@ class TestUci(unittest.TestCase):
 
             # A missing network must be reported and must not be searched with
             engine.send("setoption name EvalFile value missing.nnue", "go depth 1")
-            self.assertNotEqual(engine.process.wait(TIMEOUT), 0)
+            self.assertEqual(engine.process.wait(TIMEOUT), 1)
             output = engine.until("info string ERROR")
             self.assertFalse(any(line.startswith("bestmove") for line in output))
 
@@ -252,8 +337,8 @@ def polyglot_randoms():
     return numbers
 
 
-def polyglot_key(fen):
-    """Hash key of a position without en passant square."""
+def polyglot_key(fen, en_passant_file=None):
+    """Hash key of a position. The en passant square of the FEN is not used."""
     randoms = polyglot_randoms()
     board, side, castling = fen.split()[:3]
     key = 0
@@ -269,11 +354,15 @@ def polyglot_key(fen):
     for i, right in enumerate("KQkq"):
         if right in castling:
             key ^= randoms[768 + i]
+    if en_passant_file:
+        key ^= randoms[772 + "abcdefgh".index(en_passant_file)]
     return key ^ (randoms[780] if side == "w" else 0)
 
 
 def polyglot_move(move):
     """Encodes a move, given in king captures rook notation if it is castling."""
+    if isinstance(move, int):
+        return move
     square = lambda s: 8 * (int(s[1]) - 1) + "abcdefgh".index(s[0])
     promotion = " nbrq".index(move[4]) if len(move) == 5 else 0
     return promotion << 12 | square(move[:2]) << 6 | square(move[2:4])
@@ -300,8 +389,12 @@ class TestBook(unittest.TestCase):
             f"setoption name Book File value {self.path}",
             f"setoption name Best Book Move value {str(best).lower()}",
         )
-        output = engine.ready()
-        return engine, output
+        try:
+            return engine, engine.ready()
+        except AssertionError:
+            engine.close()
+            engine.check_reports()
+            raise
 
     def assertSearched(self, output):
         self.assertTrue(any(line.startswith("info depth") for line in output), "no search")
@@ -396,11 +489,117 @@ class TestBook(unittest.TestCase):
                     engine.send(*commands)
                     self.assertSearched(engine.until("bestmove"))
 
-    def test_bad_files(self):
-        for name, content in (("missing", None), ("empty", b""), ("truncated", b"x" * 17)):
+    def test_en_passant(self):
+        for name, fen, book_file, book_move in (
+            ("legal", "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "d", "e5d6"),
+            # PolyGlot also counts captures that would leave the king in check, but
+            # the engine does not. Such an entry is not found, which is harmless.
+            ("illegal, with file", "4r2k/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "d", None),
+            ("illegal, without file", "4r2k/8/8/3pP3/8/8/8/4K3 w - d6 0 1", None, "e1d2"),
+        ):
             with self.subTest(name):
-                if os.path.exists(self.path):
+                self.write((polyglot_key(fen, book_file), book_move or "e1d2", 1))
+                engine, _ = self.engine()
+                with engine:
+                    engine.send(f"position fen {fen}", "go depth 5")
+                    output = engine.until("bestmove")
+                    if book_move:
+                        self.assertBook(output, book_move)
+                    else:
+                        self.assertSearched(output)
+
+    def test_malformed_entries(self):
+        # Null move, all bits set, impossible promotions, a promotion piece or the
+        # unused bit on a normal move, moves of the opponent and of empty squares
+        h2h4 = polyglot_move("h2h4")
+        bad = [0, 0xFFFF, 5 << 12 | h2h4, 7 << 12 | h2h4, 4 << 12 | h2h4, 1 << 15 | h2h4]
+        bad += [polyglot_move(move) for move in ("e7e5", "e4e5", "e1g1", "e1h1", "a1a8")]
+        entries = [(START_KEY, move, 0xFFFF) for move in bad]
+        for name, more, reply in (("only bad", [], None), ("one good", [(START_KEY, h2h4, 1)], "h2h4")):
+            with self.subTest(name):
+                self.write(*entries, *more)
+                engine, _ = self.engine()
+                with engine:
+                    for _ in range(20):
+                        engine.send("position startpos", "go depth 2")
+                        output = engine.until("bestmove")
+                        if reply:
+                            self.assertBook(output, reply)
+                        else:
+                            self.assertSearched(output)
+
+        with self.subTest("not sorted"):
+            with open(self.path, "wb") as file:
+                for i in range(1000):
+                    file.write(struct.pack(">QHHI", i * 0x9E3779B97F4A7C15 % 2**64, i, i, i))
+            engine, _ = self.engine()
+            with engine:
+                engine.send("position startpos", "go depth 5")
+                self.assertSearched(engine.until("bestmove"))
+
+    def test_book_and_search_alternate(self):
+        self.write((START_KEY, "h2h4", 1))
+        engine, _ = self.engine()
+        with engine:
+            engine.send("setoption name Threads value 4")
+            for _ in range(10):
+                engine.send("ucinewgame", "position startpos", "go wtime 9999 btime 9999")
+                self.assertBook(engine.until("bestmove"), "h2h4")
+                engine.send("position startpos moves h2h4 e7e5", "go nodes 5000")
+                self.assertSearched(engine.until("bestmove"))
+
+    def test_commands_while_pondering_on_a_book_move(self):
+        self.write((START_KEY, "h2h4", 1))
+        engine, _ = self.engine()
+        with engine:
+            for command in (
+                "setoption name Best Book Move value true",
+                f"setoption name Book File value {self.path}",
+                "setoption name Threads value 2",
+            ):
+                with self.subTest(command):
+                    engine.send("position startpos", "go ponder wtime 1000 btime 1000")
+                    self.assertFalse(any(line.startswith("bestmove") for line in engine.ready()))
+                    engine.send(command)
+                    self.assertBook(engine.until("bestmove"), "h2h4")
+                    engine.ready()
+            # Leaving the context sends "quit" while pondering
+            engine.send("position startpos", "go ponder wtime 1000 btime 1000")
+
+    def test_relative_path_and_changes(self):
+        self.write((START_KEY, "h2h4", 1))
+        engine, _ = self.engine()
+        with engine:
+            for name, value, found in (
+                ("Book File", "missing.bin", False),
+                ("Book File", os.path.basename(self.path), True),
+                ("OwnBook", "false", False),
+                ("OwnBook", "true", True),
+                ("Book File", "<empty>", False),
+            ):
+                with self.subTest(name=name, value=value):
+                    engine.send(f"setoption name {name} value {value}")
+                    engine.send("position startpos", "go depth 5")
+                    output = engine.until("bestmove")
+                    if found:
+                        self.assertBook(output, "h2h4")
+                    else:
+                        self.assertSearched(output)
+
+    def test_bad_files(self):
+        for name, content in (
+            ("missing", None),
+            ("directory", None),
+            ("empty", b""),
+            ("truncated", b"x" * 17),
+        ):
+            with self.subTest(name):
+                if os.path.isdir(self.path):
+                    os.rmdir(self.path)
+                elif os.path.exists(self.path):
                     os.remove(self.path)
+                if name == "directory":
+                    os.mkdir(self.path)
                 if content is not None:
                     with open(self.path, "wb") as file:
                         file.write(content)
