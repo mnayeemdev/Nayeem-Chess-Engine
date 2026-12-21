@@ -111,7 +111,7 @@ behaviour of leaving the book instead of repeating a position is part of the por
 
 | Customization | Versions | Location | Disposition |
 | --- | --- | --- | --- |
-| Lomonosov 7-piece tablebases | 7.0, 8.0 | `lmtb.cpp`, `lomonosov_probe.cpp` | **Superseded** by 7-piece Syzygy tablebases. The code was removed again in 9.0. It only loaded a separate proprietary library and is not useful without it. |
+| Lomonosov 7-piece tablebases | 7.0, 8.0 | `lmtb.cpp`, `lomonosov_probe.cpp` | **Superseded** by 7-piece Syzygy tablebases. The code was removed again in 9.0. It loads the Windows library `lomonosov_tb.dll`, which is not in the repository, and does nothing without it. |
 
 ### Time management
 
@@ -124,17 +124,23 @@ behaviour of leaving the book instead of repeating a position is part of the por
 
 | Customization | Versions | Disposition |
 | --- | --- | --- |
+| Move count pruning only if the counter move history is below `13991 - 222 * depth` | 5.1 | **Excluded** |
 | Futility margin reduced by 70 per depth at cut nodes | 6.0 to 8.0 | **Excluded** |
 | Continuation history weights 3 and 2 in quiet move ordering | 6.0 to 8.0 | **Excluded** |
 | One ply less reduction for extended moves at PV nodes | 6.0 to 8.0 | **Excluded** |
 | Relaxed static evaluation condition for null moves | 8.0 | **Upstream**, is `76971d8a` (2016) |
 | SEE pruning at higher depth | 8.0 | **Upstream**, is `714329db` (2016) |
 
-The three excluded changes do not occur in the upstream history of that time and were
-dropped by Nayeem itself in version 9.0. They modify formulas that no longer exist:
+The four excluded changes do not occur in the upstream history of that time. Nayeem
+itself dropped the first in version 6.0 and the others in 9.0. They modify formulas that no longer exist:
 the histories, reductions and margins of current Stockfish have different definitions
 and scales. Copying the constants would have no defined meaning. The ideas could be
 tried again as new patches, which would need a proper match against upstream.
+
+Version 5.1 also has another reduction formula, another scheme for the helper threads
+and tablebase probing without a check for castling rights. All three are older
+upstream code, replaced there in `45a309d9`, `9a10313a` and `8c3a5bbc` (early 2016), so they
+are not customizations.
 
 ### Evaluation
 
@@ -153,7 +159,9 @@ All of these belong to the handcrafted evaluation, which upstream removed in `af
 
 ### Move generation, build and platforms
 
-No custom move generation was found in any version. Version 8.0 added helpers for the
+No custom move generation was found in any version. `movegen.cpp` differs from the
+baselines only in the file header and, in 5.1, in how a compiler warning is silenced.
+Version 8.0 added helpers for the
 Lomonosov tablebases to `position.cpp`, which went away with them. The changes to the
 `Makefile` were the executable name, the additional source files and different
 parameters for the profiling run. They are **superseded** by the current upstream
