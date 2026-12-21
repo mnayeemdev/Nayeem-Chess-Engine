@@ -9,6 +9,8 @@ REFERENCE is the C++ engine, ENGINE is the Rust engine. The parts are
   fen        valid, unusual and invalid FENs
   eval       static evaluation, with every network of the layer stack
   search     fixed depth, nodes, MultiPV, searchmoves, mate: complete output
+  time       use of the clock in games, counted in nodes instead of milliseconds
+  strength   searches with Skill Level and UCI_Elo, without the random best move
   syzygy     endgames with tablebases: results of probes, complete output of
              searches. Needs --syzygy PATH with tables.
 
@@ -358,6 +360,73 @@ def test_search(args):
     return f"{chunks(args, work, args.count or 400)} searches"
 
 
+def test_time(args):
+    def work(seed, count):
+        rng = random.Random(seed)
+        done = 0
+        while done < count:
+            # At most a million nodes for a game
+            base, nodestime = rng.choice([(200, 1000), (3000, 100), (50000, 20), (200000, 5)])
+            options = [
+                ("nodestime", nodestime),
+                ("Move Overhead", rng.choice([0, 10, 10, 200, 1000])),
+                ("Ponder", rng.choice(["true", "false"])),
+            ]
+            pair = Pair(args, options)
+            fen, moves = random_game(rng, pair.reference, False, 80)
+            clock, inc = [base, base], rng.choice([0, 0, base // 100, base // 10])
+            togo = rng.choice([0, 0, 1, 5, 40])
+            # The engine remembers the budget of the game, so use several moves
+            for n in range(rng.randint(1, 12)):
+                go = f"go wtime {clock[0]} btime {clock[1]} winc {inc} binc {inc}"
+                go += f" movestogo {togo - n}" if togo > n else ""
+                out = pair.compare([position(fen, moves), go], search=True, clean=without_time)
+                best = out[-1].split()[1]
+                if best == "(none)":
+                    break
+                moves.append(best)
+                clock = [max(1, c * rng.randint(80, 99) // 100 + inc) for c in clock]
+                done += 1
+            pair.close()
+        return done
+
+    return f"{chunks(args, work, args.count or 300)} searches"
+
+
+def before_random_choice(lines):
+    """Without the best move, which depends on the time of day if the strength is
+    limited. If it is not the first one, its line is printed after the last depth."""
+    result, last = [], 0
+    for line in without_time(lines)[:-1]:
+        match = re.match(r"info depth (\d+) .* multipv 1 ", line)
+        if match:
+            if int(match[1]) <= last:
+                break
+            last = int(match[1])
+        result.append(line)
+    return result
+
+
+def test_strength(args):
+    def work(seed, count):
+        rng = random.Random(seed)
+        for _ in range(count):
+            options = [("Skill Level", rng.randint(0, 19)), ("MultiPV", rng.choice([1, 2, 6]))]
+            if rng.random() < 0.5:
+                options = [("UCI_LimitStrength", "true"), ("UCI_Elo", rng.randint(1320, 3190))]
+            pair = Pair(args, options)
+            pos = position(*random_game(rng, pair.reference, False, 60))
+            pair.compare(
+                [pos, f"go depth {rng.randint(1, 10)}"],
+                search=True,
+                clean=before_random_choice,
+            )
+            pair.close()
+        return count
+
+    return f"{chunks(args, work, args.count or 100)} searches"
+
+
 def test_syzygy(args):
     if not args.syzygy:
         return "nothing done without --syzygy PATH"
@@ -397,6 +466,8 @@ PARTS = {
     "fen": test_fen,
     "eval": test_eval,
     "search": test_search,
+    "time": test_time,
+    "strength": test_strength,
     "syzygy": test_syzygy,
 }
 

@@ -39,9 +39,9 @@ impl Isa {
         #[cfg(target_arch = "x86_64")]
         if is_x86_feature_detected!("avx2") {
             let vnni = is_x86_feature_detected!("avxvnni");
-            return limit.min(if vnni { Isa::AvxVnni } else { Isa::Avx2 });
+            return limit.min(if vnni { Isa::AvxVnni } else { Isa::Avx2 }).select();
         }
-        limit.min(Isa::Scalar)
+        limit.min(Isa::Scalar).select()
     }
 
     /// The variant to use, known to the compiler if the build is made for a
