@@ -71,6 +71,7 @@ without times and speeds. The numbers are the sum of several runs.
 | Skill Level and UCI_Elo, up to the random choice of the move | Equal, 500 searches |
 | Searches after changes of options | Equal, 13 changes, 78 searches |
 | Syzygy, 3 and 4 pieces, with and without DTZ files | Equal, 2,800 positions, with searches for about a third of them |
+| Syzygy with 5 pieces, 5 tables with WDL and DTZ, among them KPPvKP | Equal, 4,300 positions. Tested after the preview was built. |
 | Damaged tablebase files | Same exit codes for 60 sets of files, no crash or hang |
 | Incremental evaluation against a computation from the start | Equal, unit test |
 | `tests/nayeem.py`, UCI and opening book | All 25 tests pass |
@@ -134,8 +135,7 @@ it should be expected to be slightly weaker, not stronger.
 
 ## Not tested
 
-- Tablebases with 5 or more pieces. The code for them is translated, but only tables with 3
-  and 4 pieces were available.
+- Tablebases with 6 or more pieces, and most of those with 5.
 - Processors without AVX2. The code for them was run on a newer processor, and the portable
   executable was checked for newer instructions outside of the parts that are chosen at the
   start.
@@ -162,6 +162,6 @@ Tables that threads use together consist of atomic integers with relaxed order, 
 1. A match against the C++ engine with paired openings, enough games to exclude a loss of
    more than 3 Elo beyond the difference in speed, and no crash or loss on time.
 2. A test in Fritz and at least one other chess program.
-3. Tables with 5 pieces.
+3. At least 20 tables with 5 pieces.
 4. A test on a processor without AVX2 and on an AMD processor.
 5. No open bug that affects results or stability.
