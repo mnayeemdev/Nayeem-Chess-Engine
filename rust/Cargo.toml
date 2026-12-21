@@ -12,6 +12,10 @@ publish = false
 name = "nayeem"
 path = "src/lib.rs"
 
+[[bin]]
+name = "nayeem"
+path = "src/main.rs"
+
 [dependencies]
 
 [profile.release]
