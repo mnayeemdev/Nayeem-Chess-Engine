@@ -148,3 +148,119 @@ jobs:
       # The upstream tests do not enable the book
       - name: Opening book tests
         run: python3 ../tests/nayeem.py ./nayeem TestBook
+
+  # The Rust engine must search exactly the same nodes as the C++ engine
+  rust:
+    name: Rust ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            python: python3
+            exe: ""
+          - name: Windows
+            os: windows-2022
+            python: python
+            exe: .exe
+    env:
+      ENGINE: target/release/nayeem${{ matrix.exe }}
+    defaults:
+      run:
+        working-directory: rust
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the network
+        working-directory: src
+        run: sh ../scripts/net.sh
+
+      # The version comes from rust-toolchain.toml
+      - name: Install Rust
+        run: rustup toolchain install
+
+      - name: Format and lints
+        run: |
+          cargo fmt --check
+          cargo clippy --release --all-targets --locked -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --release --locked
+
+      - name: Unit tests and bench with assertions and overflow checks
+        run: |
+          cargo test --profile checked --locked
+          cargo run --profile checked --locked -- bench 16 1 8 > /dev/null
+
+      - name: Release build
+        run: |
+          messages=$(git log -100 --format=%B)
+          benchref=$(grep -m 1 -oxE '[[:space:]]*[Bb]ench[ :]+[1-9][0-9]{5,7}[[:space:]]*' <<< "$messages" | tr -dc 0-9)
+          echo "Reference bench: $benchref"
+          cargo build --release --locked
+          $ENGINE bench 2>&1 > /dev/null | tee bench.txt
+          grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
+          # The code for processors without AVX2
+          NAYEEM_SIMD=scalar $ENGINE bench 2>&1 > /dev/null | tee bench.txt
+          grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
+
+      - name: UCI and opening book tests
+        run: ${{ matrix.python }} ../tests/nayeem.py $ENGINE
+
+      - name: Upstream instrumented tests
+        if: runner.os == 'Linux'
+        run: python3 ../tests/instrumented.py --none $ENGINE
+
+      # The upstream tests have downloaded the tablebases
+      - name: Comparison with the C++ engine
+        if: runner.os == 'Linux'
+        run: |
+          make -C ../src -j$(nproc) ARCH=x86-64-avx2 build
+          python3 ../tests/differential.py ../src/nayeem $ENGINE --jobs $(nproc) --count 300 --syzygy ../tests/syzygy
+
+  rust-sanitizer:
+    name: Rust thread sanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TOOLCHAIN: nightly-2026-12-21
+      TSAN_OPTIONS: halt_on_error=1
+      ENGINE: target/x86_64-unknown-linux-gnu/release/nayeem
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Prepare
+        run: |
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          (cd ../src && sh ../scripts/net.sh)
+          rustup toolchain install $TOOLCHAIN --profile minimal --component rust-src
+
+      - name: Build
+        env:
+          RUSTFLAGS: -Zsanitizer=thread
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
+          CARGO_PROFILE_RELEASE_STRIP: none
+          CARGO_PROFILE_RELEASE_DEBUG: 1
+        run: cargo +$TOOLCHAIN build --release --locked -Zbuild-std --target x86_64-unknown-linux-gnu
+
+      - name: Search with several threads
+        run: $ENGINE bench 16 4 7 > /dev/null
+
+      - name: Upstream instrumented tests
+        run: python3 ../tests/instrumented.py --none $ENGINE
+
+      - name: Opening book tests
+        run: python3 ../tests/nayeem.py $ENGINE TestBook
