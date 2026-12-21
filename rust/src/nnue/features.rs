@@ -1,0 +1,391 @@
+// Nayeem Chess Engine, Rust port. Derived from Stockfish.
+// Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+// Copyright (C) 2026 Mohamed Nayeem
+// Licensed under the GNU General Public License, version 3 or later. See Copying.txt.
+
+//! The input features of the network. For each side it sees
+//! - every piece on its square, in one of 32 king buckets and three blocks that
+//!   depend on the heavy pieces (K32H3),
+//! - every attack of a piece on another piece (FullThreats),
+//! - every pair of pawns on the same or neighbouring files (PP_3Wide).
+//!
+//! A feature is a row of 1024 weights. Instead of feature numbers, the
+//! functions collect references to these rows.
+
+use core::mem::MaybeUninit;
+
+use super::{L1, Network, Row};
+use crate::attacks::*;
+use crate::bitboard::*;
+use crate::position::Position;
+use crate::types::*;
+
+/// Upper limit for the features that are active or change at once: threats
+/// and pawn pairs together at most 256, and at most 32 pieces.
+const MAX_ROWS: usize = 288;
+
+/// A list of weight rows without initialization of the unused part.
+pub struct Rows<'a> {
+    rows: [MaybeUninit<&'a Row>; MAX_ROWS],
+    len: usize,
+}
+
+impl<'a> Rows<'a> {
+    #[inline(always)]
+    pub fn new() -> Self {
+        Rows { rows: [const { MaybeUninit::uninit() }; MAX_ROWS], len: 0 }
+    }
+    #[inline(always)]
+    pub fn push(&mut self, row: &'a Row) {
+        self.rows[self.len].write(row);
+        self.len += 1;
+    }
+    #[inline(always)]
+    pub fn as_slice(&self) -> &[&'a Row] {
+        // SAFETY: `push` checks the bounds and initializes the rows in order.
+        unsafe { core::slice::from_raw_parts(self.rows.as_ptr().cast(), self.len) }
+    }
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+}
+
+/// Mirrors the board so that the king is on the files e to h, and flips it
+/// for black.
+#[inline(always)]
+const fn orientation(perspective: Color, ksq: Square) -> usize {
+    (if file_of(ksq) < 4 { 7 } else { 0 }) ^ (56 * perspective)
+}
+
+// Pieces
+
+const PS_NB: usize = 11 * 64;
+pub const PSQ_BLOCKS: usize = 3;
+pub const PSQ_BLOCK_SIZE: usize = 32 * PS_NB;
+pub const PSQ_DIMENSIONS: usize = PSQ_BLOCKS * PSQ_BLOCK_SIZE;
+
+/// By perspective, king square and piece. The square of the piece is added
+/// with an exclusive or.
+static PSQ_OFFSETS: [[[u16; 16]; 64]; 2] = {
+    let mut t = [[[0; 16]; 64]; 2];
+    let mut c = 0;
+    while c < 2 {
+        let mut ksq = 0;
+        while ksq < 64 {
+            let k = ksq ^ (56 * c);
+            let f = file_of(k);
+            let bucket = 4 * (7 - rank_of(k)) + if f < 4 { f } else { 7 - f };
+            let mut i = 0;
+            while i < 12 {
+                let pc = PIECES[i];
+                let kind = if type_of(pc) == KING {
+                    10
+                } else {
+                    2 * (type_of(pc) - 1) + (color_of(pc) ^ c)
+                };
+                t[c][ksq][pc] = (kind * 64 + bucket * PS_NB + orientation(c, ksq)) as u16;
+                i += 1;
+            }
+            ksq += 1;
+        }
+        c += 1;
+    }
+    t
+};
+
+/// The block of weights for a side: 2 if the opponent has a queen, else 1 if
+/// there is any rook or queen, else 0.
+#[inline(always)]
+pub fn psq_block(pos: &Position, perspective: Color) -> usize {
+    if pos.count(perspective ^ 1, QUEEN) > 0 { 2 } else { (pos.typ2(ROOK, QUEEN) != 0) as usize }
+}
+
+#[inline(always)]
+pub fn psq_row(
+    net: &Network,
+    block: usize,
+    perspective: Color,
+    ksq: Square,
+    pc: Piece,
+    s: Square,
+) -> &Row {
+    let index = s ^ PSQ_OFFSETS[perspective & 1][ksq & 63][pc & 15] as usize;
+    &net.psq[block * PSQ_BLOCK_SIZE + index]
+}
+
+pub fn changed_pieces<'a>(
+    net: &'a Network,
+    block: usize,
+    perspective: Color,
+    ksq: Square,
+    d: &DirtyPiece,
+    removed: &mut Rows<'a>,
+    added: &mut Rows<'a>,
+) {
+    let row = |pc, s| psq_row(net, block, perspective, ksq, pc, s);
+    removed.push(row(d.pc, d.from));
+    if d.to != SQ_NONE {
+        added.push(row(d.pc, d.to));
+    }
+    if d.remove_sq != SQ_NONE {
+        removed.push(row(d.remove_pc, d.remove_sq));
+    }
+    if d.add_sq != SQ_NONE {
+        added.push(row(d.add_pc, d.add_sq));
+    }
+}
+
+// Threats
+
+pub const THREAT_DIMENSIONS: usize = 59808;
+
+/// How many kinds of pieces a piece can threaten, both colours together.
+const VALID_TARGETS: [usize; 7] = [0, 4, 10, 8, 8, 10, 0];
+
+/// Number of the attacked piece type for an attacker, -1 if it is not used.
+const TARGET_INDEX: [[i32; 6]; 6] = [
+    [-1, 0, -1, 1, -1, -1],
+    [0, 1, 2, 3, 4, -1],
+    [0, 1, 2, 3, -1, -1],
+    [0, 1, 2, 3, -1, -1],
+    [0, 1, 2, 3, 4, -1],
+    [-1, -1, -1, -1, -1, -1],
+];
+
+struct ThreatTables {
+    /// By attacker, target, and whether the attacker's square is the lower one.
+    /// Threats between equal pieces are counted only once.
+    pairs: [[[u32; 2]; 16]; 16],
+    /// Number of the attack, by piece type, origin and destination.
+    attacks: [[[u16; 64]; 64]; 8],
+}
+
+static THREATS: ThreatTables = {
+    let mut t = ThreatTables { pairs: [[[0; 2]; 16]; 16], attacks: [[[0; 64]; 64]; 8] };
+    let mut sizes = [0usize; 8];
+    let mut pt = PAWN;
+    while pt <= KING {
+        let mut offset = 0;
+        let mut from = 0;
+        while from < 64 {
+            let (below, above) = if pt == PAWN {
+                (pawn_attacks_bb(BLACK, bb(from)), pawn_attacks_bb(WHITE, bb(from)))
+            } else {
+                let a = pseudo_attacks_const(pt, from);
+                (a, a)
+            };
+            let mut to = 0;
+            while to < 64 {
+                let attacks = if to < from { below } else { above };
+                t.attacks[pt][from][to] = offset + ((bb(to) - 1) & attacks).count_ones() as u16;
+                to += 1;
+            }
+            if pt != PAWN || (from >= 8 && from < 56) {
+                offset += above.count_ones() as u16;
+            }
+            from += 1;
+        }
+        sizes[pt] = offset as usize;
+        pt += 1;
+    }
+
+    let mut start = 0;
+    let mut a = 0;
+    while a < 12 {
+        let attacker = PIECES[a];
+        let attacker_type = type_of(attacker);
+        let mut b = 0;
+        while b < 12 {
+            let target = PIECES[b];
+            let target_type = type_of(target);
+            let index = TARGET_INDEX[attacker_type - 1][target_type - 1];
+            let enemy = attacker ^ target == 8;
+            let once = attacker_type == target_type && (enemy || attacker_type != PAWN);
+            t.pairs[attacker][target] = if index < 0 {
+                [THREAT_DIMENSIONS as u32; 2]
+            } else {
+                let side = color_of(target) * (VALID_TARGETS[attacker_type] / 2);
+                let feature = (start + (side + index as usize) * sizes[attacker_type]) as u32;
+                [feature, if once { THREAT_DIMENSIONS as u32 } else { feature }]
+            };
+            b += 1;
+        }
+        start += VALID_TARGETS[attacker_type] * sizes[attacker_type];
+        a += 1;
+    }
+    assert!(start == THREAT_DIMENSIONS);
+    t
+};
+
+/// Number of the threat, at least `THREAT_DIMENSIONS` if it is not a feature.
+#[inline(always)]
+fn threat_index(attacker: Piece, target: Piece, from: Square, to: Square) -> usize {
+    let (from, to) = (from & 63, to & 63);
+    THREATS.pairs[attacker & 15][target & 15][(from < to) as usize] as usize
+        + THREATS.attacks[type_of(attacker)][from][to] as usize
+}
+
+pub fn active_threats<'a>(
+    net: &'a Network,
+    perspective: Color,
+    pos: &Position,
+    active: &mut Rows<'a>,
+) {
+    let orient = orientation(perspective, pos.king(perspective));
+    let swap = 8 * perspective;
+    let minor_slider_targets = pos.typ2(PAWN, KNIGHT) | pos.typ2(BISHOP, ROOK);
+    let mut add = |attacker: Piece, from: Square, mut attacks: Bitboard| {
+        while attacks != 0 {
+            let to = pop_lsb(&mut attacks);
+            let target = pos.piece_on(to);
+            let i = threat_index(attacker ^ swap, target ^ swap, from ^ orient, to ^ orient);
+            if i < THREAT_DIMENSIONS {
+                active.push(&net.threats[i]);
+            }
+        }
+    };
+    for c in [WHITE, BLACK] {
+        for pt in PAWN..KING {
+            let targets = match pt {
+                PAWN => pos.typ2(KNIGHT, ROOK),
+                KNIGHT | QUEEN => minor_slider_targets | pos.typ(QUEEN),
+                _ => minor_slider_targets,
+            };
+            let mut b = pos.of(c, pt);
+            while b != 0 {
+                let from = pop_lsb(&mut b);
+                let attacks = if pt == PAWN {
+                    pawn_attacks(c, from)
+                } else {
+                    attacks_bb(pt, from, pos.pieces())
+                };
+                add(make_piece(c, pt), from, attacks & targets);
+            }
+        }
+    }
+}
+
+/// Loads the start of a row into the cache.
+#[inline(always)]
+fn prefetch(row: &Row) {
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: Prefetching has no effect other than on speed.
+    unsafe {
+        use core::arch::x86_64::*;
+        _mm_prefetch::<_MM_HINT_T2>(row.0.as_ptr().cast());
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = row;
+}
+
+/// A side whose features are collected.
+pub struct Side<'r, 'a> {
+    pub perspective: Color,
+    pub ksq: Square,
+    pub removed: &'r mut Rows<'a>,
+    pub added: &'r mut Rows<'a>,
+}
+
+#[inline(always)]
+pub fn changed_threats<'a, const N: usize>(
+    net: &'a Network,
+    list: &[DirtyThreat],
+    sides: &mut [Side<'_, 'a>; N],
+) {
+    let orient: [usize; N] =
+        core::array::from_fn(|i| orientation(sides[i].perspective, sides[i].ksq));
+    for &t in list {
+        let (attacker, target, from, to) =
+            (t.pc(), t.threatened_pc(), t.pc_sq(), t.threatened_sq());
+        for i in 0..N {
+            let swap = 8 * sides[i].perspective;
+            let index =
+                threat_index(attacker ^ swap, target ^ swap, from ^ orient[i], to ^ orient[i]);
+            if index < THREAT_DIMENSIONS {
+                let row = &net.threats[index];
+                prefetch(row);
+                let rows = if t.add() { &mut *sides[i].added } else { &mut *sides[i].removed };
+                rows.push(row);
+            }
+        }
+    }
+}
+
+// Pawn pairs
+
+const PAWN_IDS: usize = 2 * 48;
+pub const PAIR_DIMENSIONS: usize = PAWN_IDS * (PAWN_IDS - 1) / 2;
+
+#[inline(always)]
+fn pair_index(a: usize, b: usize) -> usize {
+    let (hi, lo) = (a.max(b), a.min(b));
+    THREAT_DIMENSIONS + hi * (hi - 1) / 2 + lo
+}
+
+/// The pairs of at least one pawn in `updated`.
+#[inline(always)]
+fn pawn_pairs<'a, const N: usize>(
+    net: &'a Network,
+    mut updated: Bitboard,
+    pawns: [Bitboard; 2],
+    views: [(Color, usize); N],
+    mut push: impl FnMut(usize, &'a Row),
+) {
+    let unchanged = (pawns[WHITE] | pawns[BLACK]) & !updated;
+    let color = |s: Square| (pawns[BLACK] & bb(s) != 0) as usize;
+    let id = |s: Square, c: Color, (perspective, orient): (Color, usize)| {
+        48 * (c ^ perspective) + (s ^ orient) - 8
+    };
+    while updated != 0 {
+        let a = pop_lsb(&mut updated);
+        let a_color = color(a);
+        let mut partners = pawn_pair_bb(a) & (unchanged | updated);
+        while partners != 0 {
+            let b = pop_lsb(&mut partners);
+            let b_color = color(b);
+            for (i, &view) in views.iter().enumerate() {
+                let index = pair_index(id(a, a_color, view), id(b, b_color, view));
+                push(i, &net.threats[index]);
+            }
+        }
+    }
+}
+
+pub fn active_pairs<'a>(
+    net: &'a Network,
+    perspective: Color,
+    pos: &Position,
+    active: &mut Rows<'a>,
+) {
+    let view = (perspective, orientation(perspective, pos.king(perspective)));
+    let pawns = [pos.of(WHITE, PAWN), pos.of(BLACK, PAWN)];
+    pawn_pairs(net, pos.typ(PAWN), pawns, [view], |_, row| active.push(row));
+}
+
+#[inline(always)]
+pub fn changed_pairs<'a, const N: usize>(
+    net: &'a Network,
+    before: [Bitboard; 2],
+    after: [Bitboard; 2],
+    sides: &mut [Side<'_, 'a>; N],
+) {
+    if before == after {
+        return;
+    }
+    let views: [(Color, usize); N] = core::array::from_fn(|i| {
+        (sides[i].perspective, orientation(sides[i].perspective, sides[i].ksq))
+    });
+    let new = (after[0] & !before[0]) | (after[1] & !before[1]);
+    let old = (before[0] & !after[0]) | (before[1] & !after[1]);
+    pawn_pairs(net, new, after, views, |i, row| {
+        prefetch(row);
+        sides[i].added.push(row);
+    });
+    pawn_pairs(net, old, before, views, |i, row| {
+        prefetch(row);
+        sides[i].removed.push(row);
+    });
+}
+
+const _: () = assert!(PSQ_DIMENSIONS == 67584 && PAIR_DIMENSIONS == 4560 && L1 == 1024);
