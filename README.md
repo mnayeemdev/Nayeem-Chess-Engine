@@ -1,161 +1,148 @@
-<div align="center">
+# Nayeem Chess Engine
 
-  [![Stockfish][stockfish128-logo]][website-link]
+Nayeem Chess Engine is a free UCI chess engine by Mohamed Nayeem. It is **derived from
+[Stockfish][stockfish]** and distributed under the same licence, the
+[GNU General Public License version 3](Copying.txt).
 
-  <h3>Stockfish</h3>
+The search, the evaluation and the neural network are the work of the
+[Stockfish developers](AUTHORS). Nayeem adds its own identity and an optional opening
+book, and is **not stronger than Stockfish**: with the default options both search
+exactly the same moves.
 
-  A free and strong UCI chess engine.
-  <br>
-  <strong>[Explore Stockfish docs »][wiki-link]</strong>
-  <br>
-  <br>
-  [Report bug][issue-link]
-  ·
-  [Open a discussion][discussions-link]
-  ·
-  [Discord][discord-link]
-  ·
-  [Blog][website-blog-link]
+| | |
+| --- | --- |
+| Based on Stockfish commit | [`10aa82cd333ff871131e6f5f679ae766868ec93f`][pin] |
+| Commit date | 2026-12-20 (development version after Stockfish 19) |
+| Network | `nn-f12a5c2e781c.nnue` |
+| Bench | 2253975, identical to upstream |
 
-  [![Build][build-badge]][build-link]
-  [![License][license-badge]][license-link]
-  <br>
-  [![Release][release-badge]][release-link]
-  [![Commits][commits-badge]][commits-link]
-  <br>
-  [![Website][website-badge]][website-link]
-  [![Fishtest][fishtest-badge]][fishtest-link]
-  [![Discord][discord-badge]][discord-link]
+The engine has no graphical board. Use it with a UCI program such as Fritz, ChessBase,
+Arena, Cute Chess or En Croissant.
 
-</div>
+## Features
 
-## Overview
+Everything the pinned Stockfish offers, including NNUE evaluation, multithreading, large
+pages, MultiPV, pondering, Chess960, strength limits and Syzygy tablebases.
 
-[Stockfish][website-link] is a **free and strong UCI chess engine** derived from
-Glaurung 2.1 that analyzes chess positions and computes the optimal moves.
+Added by Nayeem:
 
-Stockfish **does not include a graphical user interface** (GUI) that is required
-to display a chessboard and to make it easy to input moves. These GUIs are
-developed independently from Stockfish and are available online. **Read the
-documentation for your GUI** of choice for information about how to use
-Stockfish with it.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `OwnBook` | `false` | Play moves from an opening book |
+| `Book File` | `Nayeem.bin` | Book in PolyGlot `.bin` format, relative to the working directory or the engine |
+| `Best Book Move` | `false` | Always play the move with the highest weight, instead of a random one in proportion to the weights |
 
-See also the Stockfish [documentation][wiki-usage-link] for further usage help.
+No book is included. The book is not used in infinite analysis and mate searches, or
+when a position has been repeated. Most GUIs have their own book, which should then be
+switched off.
 
-## Files
+## Building
 
-This distribution of Stockfish consists of the following files:
+You need `make`, a C++17 compiler (GCC 9.3 or Clang 11 or later) and an internet
+connection for the network.
 
-  * [README.md][readme-link], the file you are currently reading.
+### Windows
 
-  * [Copying.txt][license-link], a text file containing the GNU General Public
-    License version 3.
+1. Install [MSYS2](https://www.msys2.org) and open the "MSYS2 MINGW64" shell.
+2. Install the tools:
 
-  * [AUTHORS][authors-link], a text file with the list of authors for the project.
+   ```bash
+   pacman -S --needed git make mingw-w64-x86_64-gcc
+   ```
 
-  * [src][src-link], a subdirectory containing the full source code, including a
-    Makefile that can be used to compile Stockfish on Unix-like systems.
+3. Build:
 
-  * a file with the .nnue extension, storing the neural network for the NNUE
-    evaluation. Binary distributions will have this file embedded.
+   ```bash
+   git clone https://github.com/mnayeemdev/Nayeem-Chess-Engine.git
+   cd Nayeem-Chess-Engine/src
+   make -j profile-build ARCH=native COMP=mingw
+   ```
 
-## Contributing
+The result is `src/nayeem.exe`.
 
-__See [Contributing Guide](CONTRIBUTING.md).__
+### Linux
 
-### Donating hardware
-
-Improving Stockfish requires a massive amount of testing. You can donate your
-hardware resources by installing the [Fishtest Worker][worker-link] and viewing
-the current tests on [Fishtest][fishtest-link].
-
-### Improving the code
-
-In the [chessprogramming wiki][programming-link], many techniques used in
-Stockfish are explained with a lot of background information.
-The [section on Stockfish][programmingsf-link] describes many features
-and techniques used by Stockfish. However, it is generic rather than
-focused on Stockfish's precise implementation.
-
-The engine testing is done on [Fishtest][fishtest-link].
-If you want to help improve Stockfish, please read this [guideline][guideline-link]
-first, where the basics of Stockfish development are explained.
-
-Discussions about Stockfish take place these days mainly in the Stockfish
-[Discord server][discord-link]. This is also the best place to ask questions
-about the codebase and how to improve it.
-
-## Compiling Stockfish
-
-Stockfish has support for 32 or 64-bit CPUs, certain hardware instructions,
-big-endian machines such as Power PC, and other platforms.
-
-On Unix-like systems, it should be easy to compile Stockfish directly from the
-source code with the included Makefile in the folder `src`. In general, it is
-recommended to run `make help` to see a list of make targets with corresponding
-descriptions. An example suitable for most Intel and AMD chips:
-
-```
-cd src
-make -j profile-build
+```bash
+sudo apt install git make g++
+git clone https://github.com/mnayeemdev/Nayeem-Chess-Engine.git
+cd Nayeem-Chess-Engine/src
+make -j profile-build ARCH=native
 ```
 
-Detailed compilation instructions for all platforms can be found in our
-[documentation][wiki-compile-link]. Our wiki also has information about
-the [UCI commands][wiki-uci-link] supported by Stockfish.
+### Which ARCH
 
-## Terms of use
+| Value | For |
+| --- | --- |
+| `native` | This computer. The build detects what the processor supports. |
+| `x86-64-universal` | Any 64-bit Intel or AMD computer, chooses the best code at startup. Use `build` instead of `profile-build`. |
+| `x86-64-avx2` | Most computers since about 2013 |
+| `x86-64` | Any 64-bit Intel or AMD computer, slowest |
 
-Stockfish is free and distributed under the
-[**GNU General Public License version 3**][license-link] (GPL v3). Essentially,
-this means you are free to do almost exactly what you want with the program,
-including distributing it among your friends, making it available for download
-from your website, selling it (either by itself or as part of some bigger
-software package), or using it as the starting point for a software project of
-your own.
+`make help` lists the others.
 
-The only real limitation is that whenever you distribute Stockfish in some way,
-you MUST always include the license and the full source code (or a pointer to
-where the source code can be found) to generate the exact binary you are
-distributing. If you make any changes to the source code, these changes must
-also be made available under GPL v3.
+## Network
 
-## Acknowledgements
+The engine needs the network `nn-f12a5c2e781c.nnue`. `make` downloads it from the
+Stockfish servers, checks it against the SHA-256 in its name and embeds it in the
+executable. A finished executable needs no other file. The network is not stored in this
+repository.
 
-Stockfish uses neural networks trained on [data provided by the Leela Chess Zero
-project][lc0-data-link], which is made available under the [Open Database License][odbl-link] (ODbL).
+`EvalFile` loads another compatible network. If it cannot be loaded, the engine reports
+an error and exits when a search starts, as Stockfish does.
 
+## Using it in Fritz or ChessBase
 
-[authors-link]:       https://github.com/official-stockfish/Stockfish/blob/master/AUTHORS
-[build-link]:         https://github.com/official-stockfish/Stockfish/actions/workflows/stockfish.yml
-[commits-link]:       https://github.com/official-stockfish/Stockfish/commits/master
-[discord-link]:       https://discord.gg/GWDRS3kU6R
-[issue-link]:         https://github.com/official-stockfish/Stockfish/issues/new?assignees=&labels=&template=BUG-REPORT.yml
-[discussions-link]:   https://github.com/official-stockfish/Stockfish/discussions/new
-[fishtest-link]:      https://tests.stockfishchess.org/tests
-[guideline-link]:     https://github.com/official-stockfish/fishtest/wiki/Creating-my-first-test
-[license-link]:       https://github.com/official-stockfish/Stockfish/blob/master/Copying.txt
-[programming-link]:   https://www.chessprogramming.org/Main_Page
-[programmingsf-link]: https://www.chessprogramming.org/Stockfish
-[readme-link]:        https://github.com/official-stockfish/Stockfish/blob/master/README.md
-[release-link]:       https://github.com/official-stockfish/Stockfish/releases/latest
-[src-link]:           https://github.com/official-stockfish/Stockfish/tree/master/src
-[stockfish128-logo]:  https://stockfishchess.org/images/logo/icon_128x128.png
-[uci-link]:           https://backscattering.de/chess/uci/
-[website-link]:       https://stockfishchess.org
-[website-blog-link]:  https://stockfishchess.org/blog/
-[wiki-link]:          https://github.com/official-stockfish/Stockfish/wiki
-[wiki-compile-link]:  https://github.com/official-stockfish/Stockfish/wiki/Compiling-from-source
-[wiki-uci-link]:      https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
-[wiki-usage-link]:    https://github.com/official-stockfish/Stockfish/wiki/Download-and-usage
-[worker-link]:        https://github.com/official-stockfish/fishtest/wiki/Running-the-worker
-[lc0-data-link]:      https://storage.lczero.org/files/training_data
-[odbl-link]:          https://opendatacommons.org/licenses/odbl/odbl-10.txt
+1. Put `nayeem.exe` in a folder where it can stay, for example `C:\Chess\Nayeem`.
+2. In the program choose **Create UCI Engine**, which is in the engine section of the
+   menu or the Home tab depending on the version.
+3. Select `nayeem.exe`, wait until the name "Nayeem Chess Engine" appears, and confirm.
+4. Choose the engine like any other, as opponent or as kibitzer. Set `Hash` and
+   `Threads` in its engine parameters.
 
-[build-badge]:        https://img.shields.io/github/actions/workflow/status/official-stockfish/Stockfish/stockfish.yml?branch=master&style=for-the-badge&label=stockfish&logo=github
-[commits-badge]:      https://img.shields.io/github/commits-since/official-stockfish/Stockfish/latest?style=for-the-badge
-[discord-badge]:      https://img.shields.io/discord/435943710472011776?style=for-the-badge&label=discord&logo=Discord
-[fishtest-badge]:     https://img.shields.io/website?style=for-the-badge&down_color=red&down_message=Offline&label=Fishtest&up_color=success&up_message=Online&url=https%3A%2F%2Ftests.stockfishchess.org%2Ftests%2Ffinished
-[license-badge]:      https://img.shields.io/github/license/official-stockfish/Stockfish?style=for-the-badge&label=license&color=success
-[release-badge]:      https://img.shields.io/github/v/release/official-stockfish/Stockfish?style=for-the-badge&label=official%20release
-[website-badge]:      https://img.shields.io/website?style=for-the-badge&down_color=red&down_message=Offline&label=website&up_color=success&up_message=Online&url=https%3A%2F%2Fstockfishchess.org
+Windows may warn about an unknown publisher, because the executable is not signed.
+
+To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and `quit`.
+
+## Tested platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows 11, x86-64, GCC (MinGW-w64) | Tested |
+| Linux, x86-64, GCC | Tested |
+| Linux, x86-64, Clang | Only in the CI of this repository |
+| macOS, Android, ARM, RISC-V, WebAssembly, MSVC, 32-bit and others | Upstream supports them. Not tested here. |
+
+[docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) has the details.
+
+## Known limitations
+
+- The engine has not been tested inside Fritz, only through the UCI protocol.
+- AVX-512 code is compiled into the universal build but has not been run.
+- Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
+- The tuning changes of the 2016 versions are not included. See the
+  [audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md) for each of them.
+
+## Documentation
+
+- [Upstream migration and updates](docs/UPSTREAM_MIGRATION.md)
+- [Legacy customization audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md)
+- [Validation report](docs/VALIDATION_REPORT.md)
+- [Contributing](CONTRIBUTING.md)
+- [UCI commands and options][wiki-uci] in the Stockfish wiki
+
+## Licence and credits
+
+Nayeem Chess Engine is free software under the [GPL version 3](Copying.txt). If you
+distribute it, you must include the licence and the complete source code, or a pointer
+to it.
+
+Stockfish is by Tord Romstad, Marco Costalba, Joona Kiiski, Gary Linscott and many
+contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
+[data of the Leela Chess Zero project][lc0], available under the
+[Open Database License][odbl]. The book format comes from PolyGlot by Fabien Letouzey.
+
+[stockfish]: https://github.com/official-stockfish/Stockfish
+[pin]: https://github.com/official-stockfish/Stockfish/commit/10aa82cd333ff871131e6f5f679ae766868ec93f
+[wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
+[lc0]: https://storage.lczero.org/files/training_data
+[odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt
