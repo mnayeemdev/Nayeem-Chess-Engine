@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/branding/nayeem-chess-engine-logo.png" width="320" alt="Nayeem Chess Engine logo: a shield with a crown, a hooded masked figure and a chess knight above the name of the engine">
+</p>
+
 # Nayeem Chess Engine
 
 Nayeem Chess Engine is a free UCI chess engine by Mohamed Nayeem. It is **derived from
