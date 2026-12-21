@@ -1,5 +1,9 @@
 # Nayeem Chess Engine
 
+> **Branch `rust/port-foundation`:** this branch adds the [plan for a Rust port](docs/rust/PORT_PLAN.md).
+> It contains no Rust code. The engine here is the C++ engine, unchanged from the tag
+> `nayeem-cpp-baseline-20261221`.
+
 Nayeem Chess Engine is a free UCI chess engine by Mohamed Nayeem. It is **derived from
 [Stockfish][stockfish]** and distributed under the same licence, the
 [GNU General Public License version 3](Copying.txt).

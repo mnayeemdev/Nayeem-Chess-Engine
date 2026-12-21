@@ -1,0 +1,58 @@
+# C++ baseline
+
+The reference for the [Rust port](PORT_PLAN.md). This report was written after the tag was
+created, so it is not contained in the tagged source itself.
+
+| | |
+| --- | --- |
+| Tag | `nayeem-cpp-baseline-20261221` (annotated) |
+| Commit | `6c6711a8a0c12cde1ae12a12cf38643d3d7ee897`, the merge of pull request #1 |
+| Reviewed head | `822d43f6e7a1120b54ea68693c91a75ab2c79174`, the same tree as the merge |
+| Stockfish | `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20) |
+| Old Nayeem | `8eeff5631d2b4d79127ce52f4ed0d78601b7b5f9`, contained in the history |
+| Network | `nn-f12a5c2e781c.nnue`, 138360528 bytes |
+| Bench | 2253975 |
+
+## Windows executables
+
+Built on 21 December 2026 from a clean checkout of the commit above, with GCC 16.2.0
+(MinGW-w64) in the MSYS2 MINGW64 environment.
+
+| | Native | Portable |
+| --- | --- | --- |
+| File | `nayeem-x86-64-avxvnni.exe` | `nayeem-x86-64-universal.exe` |
+| Command | `make profile-build ARCH=native COMP=mingw` | `make build ARCH=x86-64-universal COMP=mingw` |
+| For | Processors with AVX-VNNI, such as the i9-14900HX | 64-bit Intel and AMD processors, chooses the code at startup |
+| Version | `dev-20261221-6c6711a8` | `dev-20261221-6c6711a8` |
+| Size | 142398452 bytes | 149428505 bytes |
+| Bench | 2253975 | 2253975 |
+| `tests/nayeem.py` | 25 of 25 | 25 of 25 |
+| DLLs | Only `KERNEL32`, `msvcrt`, `SHELL32` | Only `KERNEL32`, `msvcrt`, `SHELL32` |
+
+SHA-256:
+
+```
+8ea9b03e13e89c24b35311bf86349460f7a90766b6b52e6ea17b0068a661a923  nayeem-x86-64-avxvnni.exe
+4b0abb484ca3726e1d95c7ab9ef82990b08fe10fd8171ddd15b874ec7b3fb3cf  nayeem-x86-64-universal.exe
+```
+
+The files are not in Git and not published. They are not signed. Another build of the same
+source can have another checksum, because reproducible builds were not a goal and
+`profile-build` depends on measurements. Compare the bench instead.
+
+On the build machine the portable file used its AVX-VNNI code. The code for other
+processors, including AVX-512, was not run.
+
+## Validation
+
+| Check | Result |
+| --- | --- |
+| [Workflow on the reviewed head][ci-pr] | All 5 jobs passed |
+| [Workflow on the merge commit][ci-master] | All 5 jobs passed |
+| Local tests | [Validation report](../VALIDATION_REPORT.md) |
+| Review | [Findings and fixes](../PR1_REVIEW.md) |
+
+The baseline is not stronger than Stockfish. With default options it searches the same.
+
+[ci-pr]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/actions/runs/50842121694
+[ci-master]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/actions/runs/50844238035
