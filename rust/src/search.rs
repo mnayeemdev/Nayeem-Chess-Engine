@@ -2166,7 +2166,7 @@ impl<'a> Search<'a> {
     fn check_limits(&mut self) {
         // With a node limit check at least every 0.1% of the nodes
         let limit = self.limits.nodes;
-        self.manager.calls = if limit != 0 { (limit / 1024).min(512) as i32 } else { 512 };
+        self.manager.calls = if limit != 0 { ((limit / 1024) as i32).min(512) } else { 512 };
         let elapsed = self.elapsed();
         if self.cx.signals.pondering() {
             return;

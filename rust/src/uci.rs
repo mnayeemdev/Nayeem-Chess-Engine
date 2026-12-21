@@ -5,6 +5,7 @@
 
 //! The UCI protocol and some commands for development.
 
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -234,7 +235,11 @@ fn parse_limits(words: &mut Words) -> Limits {
             "binc" => words.number().map(|n| l.inc[BLACK] = n),
             "movestogo" => words.number().map(|n| l.moves_to_go = n),
             "depth" => words.number().map(|n| l.depth = n),
-            "nodes" => words.number().map(|n| l.nodes = n),
+            // Like in C++, a negative number wraps around: "-1" is no limit
+            "nodes" => words
+                .number::<i128>()
+                .filter(|n| n.unsigned_abs() <= u64::MAX as u128)
+                .map(|n| l.nodes = n as u64),
             "movetime" => words.number().map(|n| l.move_time = n),
             "mate" => words.number().map(|n| l.mate = n),
             "perft" => words.number().map(|n| l.perft = n),
@@ -533,13 +538,45 @@ pub fn run() {
         if !matches!(input.read_until(b'\n', &mut line), Ok(1..)) {
             line = b"quit".into();
         }
-        let command = String::from_utf8_lossy(&line);
+        let command = decode(&line);
         let command = command.trim_end_matches(['\r', '\n']);
         log(">>", command);
         if !execute(&mut engine, command) {
             return engine.wait();
         }
     }
+}
+
+/// The text of a command. Old programs on Windows, for example Arena, do not
+/// send names of files in UTF-8 but in the code page of the system.
+fn decode(line: &[u8]) -> Cow<'_, str> {
+    #[cfg(windows)]
+    if std::str::from_utf8(line).is_err() {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn MultiByteToWideChar(
+                code_page: u32,
+                flags: u32,
+                bytes: *const u8,
+                bytes_len: i32,
+                wide: *mut u16,
+                wide_len: i32,
+            ) -> i32;
+        }
+        const CP_ACP: u32 = 0;
+        // A code page has at most one UTF-16 unit for a byte
+        let mut wide = vec![0; line.len()];
+        if let Ok(len) = i32::try_from(line.len()) {
+            // SAFETY: Both pointers are valid for the given lengths.
+            let n = unsafe {
+                MultiByteToWideChar(CP_ACP, 0, line.as_ptr(), len, wide.as_mut_ptr(), len)
+            };
+            if n > 0 {
+                return String::from_utf16_lossy(&wide[..n as usize]).into();
+            }
+        }
+    }
+    String::from_utf8_lossy(line)
 }
 
 /// Tells the console of Windows which encoding is used.

@@ -66,17 +66,24 @@ fn is_numa_policy(policy: &str, processors: usize) -> bool {
         return true;
     }
     let mut used = vec![false; processors];
-    let parts = policy.split([':', ',']).filter(|part| !part.is_empty());
-    let mut use_part = |part: &str| {
+    let mut any = false;
+    for part in policy.split([':', ',']) {
+        // What is not a number or a range has no effect
         let (first, last) = part.split_once('-').unwrap_or((part, part));
         let (Ok(first), Ok(last)) = (first.parse::<usize>(), last.parse::<usize>()) else {
-            return false;
+            continue;
         };
-        let new = used.get_mut(first..=last).filter(|u| !u.is_empty() && !u.contains(&true));
-        new.map(|u| u.fill(true)).is_some()
-    };
-    let mut parts = parts.peekable();
-    parts.peek().is_some() && parts.all(&mut use_part)
+        if last < first || last - first >= 1 << 20 {
+            continue;
+        }
+        // Each processor must exist and can only be used once
+        match used.get_mut(first..=last) {
+            Some(range) if !range.contains(&true) => range.fill(true),
+            _ => return false,
+        }
+        any = true;
+    }
+    any
 }
 
 fn plural(n: usize, what: &str) -> String {
@@ -354,15 +361,17 @@ impl Engine {
         match name {
             "Debug Log File" => crate::uci::start_log(self.options.string(name)),
             "NumaPolicy" => {
-                let policy = self.options.string(name);
-                if !is_numa_policy(policy, processors()) {
+                let policy = self.options.string(name).to_string();
+                if !is_numa_policy(&policy, processors()) {
                     return say_info(&format!(
                         "NumaPolicy: invalid value '{policy}', keeping previous config."
                     ));
                 }
+                // Starts again from scratch, like C++ with its new threads
+                self.set_threads(self.options.number("Threads") as usize);
                 say_info(&processor_information());
                 say_info(&self.thread_information());
-                if !["auto", "none"].contains(&policy) {
+                if !["auto", "none"].contains(&policy.as_str()) {
                     say_info("NumaPolicy: this version does not bind threads to processors");
                 }
             }
@@ -437,9 +446,15 @@ impl Engine {
 
     fn load_network(&mut self) {
         let name = self.wanted_network().to_string();
-        if self.net_file == name {
-            return;
+        if self.net_file != name {
+            self.replace_network(name);
         }
+        // Even if the network is the same
+        idle(&mut self.shared).clear(self.threads.len());
+        self.threads.clear(&self.net);
+    }
+
+    fn replace_network(&mut self, name: String) {
         let net = if name == nnue::DEFAULT_NAME {
             Network::parse(EMBEDDED_NETWORK)
         } else {
@@ -450,8 +465,6 @@ impl Engine {
         if let Some(net) = net {
             self.net = net.into();
             self.net_file = name;
-            idle(&mut self.shared).clear(self.threads.len());
-            self.threads.clear(&self.net);
         }
     }
 
@@ -503,7 +516,18 @@ mod tests {
 
     #[test]
     fn numa_policies() {
-        for valid in ["auto", "none", "system", "hardware", "0", "0-7", "0-3:4-7", "0,2:1,3-5"] {
+        for valid in [
+            "auto",
+            "none",
+            "system",
+            "hardware",
+            "0",
+            "0-7",
+            "0-3:4-7",
+            "0,2:1,3-5",
+            "0:zzz",
+            "0,3-1",
+        ] {
             assert!(is_numa_policy(valid, 8), "{valid}");
         }
         for invalid in

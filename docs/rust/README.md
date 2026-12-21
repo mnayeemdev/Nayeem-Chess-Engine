@@ -56,7 +56,7 @@ In PowerShell, set `$env:RUSTFLAGS = "-C target-cpu=x86-64-v3"` first.
 
 All results are for the Rust engine against the C++ reference. Exact agreement is possible
 because a search with one thread is deterministic. "Equal" means the complete text output,
-without times and speeds.
+without times and speeds. The numbers are the sum of several runs.
 
 | Check | Result |
 | --- | --- |
@@ -66,10 +66,11 @@ without times and speeds.
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
 | `eval` with all parts of the evaluation | Equal, 5,263 positions |
-| Searches with depth, nodes, MultiPV, `searchmoves`, `mate` | Equal, 280 searches |
-| Time management, with `nodestime` | Equal, 976 searches with clocks |
-| Skill Level and UCI_Elo, up to the random choice of the move | Equal, 200 searches |
-| Syzygy, 3 and 4 pieces, with and without DTZ files | Equal, 2,500 positions, with searches for about a third of them |
+| Searches with depth, nodes, MultiPV, `searchmoves`, `mate` | Equal, 380 searches |
+| Time management, with `nodestime` | Equal, 1,144 searches with clocks |
+| Skill Level and UCI_Elo, up to the random choice of the move | Equal, 500 searches |
+| Searches after changes of options | Equal, 13 changes, 78 searches |
+| Syzygy, 3 and 4 pieces, with and without DTZ files | Equal, 2,800 positions, with searches for about a third of them |
 | Damaged tablebase files | Same exit codes for 60 sets of files, no crash or hang |
 | Incremental evaluation against a computation from the start | Equal, unit test |
 | `tests/nayeem.py`, UCI and opening book | All 25 tests pass |
@@ -123,6 +124,10 @@ it should be expected to be slightly weaker, not stronger.
 - The network is not shared between several running engines.
 - `go` or `ucinewgame` during `go infinite` or `go ponder` stops that search first. The C++
   engine waits for a `stop` that cannot arrive any more.
+- After a damaged `EvalFile`, changing back to the default network works. The C++ engine
+  then continues with a partly overwritten network.
+- On Linux, names of files must be valid UTF-8. On Windows, the code page of the system also
+  works, as in C++.
 - `Available processors` shows the number of processors instead of a list.
 - The environment variable `NAYEEM_SIMD` (`scalar` or `avx2`) limits the vector code, for
   tests.

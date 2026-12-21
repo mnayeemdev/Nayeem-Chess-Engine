@@ -11,6 +11,7 @@ REFERENCE is the C++ engine, ENGINE is the Rust engine. The parts are
   search     fixed depth, nodes, MultiPV, searchmoves, mate: complete output
   time       use of the clock in games, counted in nodes instead of milliseconds
   strength   searches with Skill Level and UCI_Elo, without the random best move
+  options    searches after changes of options, which may clear what was learned
   syzygy     endgames with tablebases: results of probes, complete output of
              searches. Needs --syzygy PATH with tables.
 
@@ -427,6 +428,39 @@ def test_strength(args):
     return f"{chunks(args, work, args.count or 100)} searches"
 
 
+def test_options(args):
+    network = "nn-f12a5c2e781c.nnue"
+    changes = [
+        ["setoption name NumaPolicy value none"],
+        ["setoption name NumaPolicy value auto"],
+        ["setoption name NumaPolicy value 0:zzz"],
+        [f"setoption name EvalFile value {network}"],
+        ["setoption name EvalFile value missing.nnue", f"setoption name EvalFile value {network}"],
+        ["setoption name Threads value 1"],
+        ["setoption name Hash value 16"],
+        ["setoption name Hash value 2"],
+        ["setoption name Clear Hash"],
+        ["setoption name Move Overhead value 30"],
+        ["setoption name SyzygyPath value nowhere"],
+        ["ucinewgame"],
+        [],
+    ]
+    positions = ["startpos", "fen r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"]
+
+    def run(change):
+        pair = Pair(args)
+        for pos in positions:
+            for go in ("go depth 10", "go nodes 20000", "go nodes -1 depth 9"):
+                pair.compare([f"position {pos}", go], search=True, clean=without_time)
+                pair.reference.ask(*change)
+                pair.engine.ask(*change)
+        pair.close()
+
+    with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
+        list(pool.map(run, changes))
+    return f"{len(changes)} changes, {len(changes) * 6} searches"
+
+
 def test_syzygy(args):
     if not args.syzygy:
         return "nothing done without --syzygy PATH"
@@ -468,6 +502,7 @@ PARTS = {
     "search": test_search,
     "time": test_time,
     "strength": test_strength,
+    "options": test_options,
     "syzygy": test_syzygy,
 }
 

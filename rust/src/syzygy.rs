@@ -514,7 +514,9 @@ impl Table {
             eprintln!("{what} {}", path.display());
             std::process::exit(1)
         };
-        let file = match File::open(&path).and_then(|f| mapping::Map::new(&f)) {
+        // Without the right to read it, or if another program locks it, the
+        // file counts as missing
+        let file = match mapping::Map::new(&File::open(&path).ok()?) {
             Ok(file) => file,
             Err(e) => fail(&format!("Could not map ({e})")),
         };
@@ -670,7 +672,7 @@ pub struct Tables {
 }
 
 fn find(paths: &[PathBuf], name: &str) -> Option<PathBuf> {
-    paths.iter().map(|p| p.join(name)).find(|p| p.is_file())
+    paths.iter().map(|p| p.join(name)).find(|p| p.is_file() && File::open(p).is_ok())
 }
 
 impl Tables {
