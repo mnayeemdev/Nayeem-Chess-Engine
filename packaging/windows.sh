@@ -25,6 +25,16 @@ bench=$(git log -100 --format=%B | sed -n 's/^Bench: \([0-9]*\)$/\1/p' | head -1
 stockfish=$(sed -n 's/^- Baseline: `\([0-9a-f]*\)`.*/\1/p' docs/rust/UPSTREAM_LEDGER.md)
 [ -n "$network" ] && [ -n "$bench" ] && [ -n "$stockfish" ]
 
+# A virus scanner can keep a new program open for some seconds
+archive() {
+    for attempt in 1 2 3 4 5 6; do
+        sleep $((attempt * 2))
+        (cd "$out" && /c/Windows/System32/tar.exe -a -c -f "$1.zip" "$1") && return
+    done
+    echo "Could not create $1.zip"
+    exit 1
+}
+
 package() {
     local kind=$1 flags=$2
     local name="nayeem-$version-windows-x64-$kind"
@@ -47,9 +57,11 @@ package() {
         echo "nayeem.exe: SHA-256 $(sha256sum "$out/$name/nayeem.exe" | cut -c1-64)"
     } | sed 's/$/\r/' > "$out/$name/BUILD.txt"
     "$out/$name/nayeem.exe" bench 2>&1 > /dev/null | grep -E "^Nodes searched +: $bench\s*$"
-    (cd "$out" && powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip'")
+    archive "$name"
 }
 
 package portable ""
 package avx2 "-C target-cpu=x86-64-v3"
-(cd "$out" && sha256sum ./*.zip | sed 's|\*\./| |; s|  \./|  |' > SHA256SUMS.txt && cat SHA256SUMS.txt)
+cd "$out"
+sha256sum -- *.zip | sed 's/ \*/  /' > SHA256SUMS.txt
+cat SHA256SUMS.txt
