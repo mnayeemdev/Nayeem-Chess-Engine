@@ -1,0 +1,45 @@
+name: Speed or match result
+description: Report a measured speed or the result of a match
+labels: ["performance"]
+body:
+- type: markdown
+  attributes:
+    value: |
+      Results are useful if somebody else can repeat them. Speed and strength are different things: more nodes per second do not show that an engine plays better, and a short match does not show which engine is stronger. [How to measure](https://github.com/mnayeemdev/Nayeem-Chess-Engine/blob/master/docs/BENCHMARKING.md)
+
+- type: dropdown
+  attributes:
+    label: Kind of result
+    options:
+      - Speed
+      - Match
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: Engines
+    description: Exact version and package of each engine, for others also where it comes from.
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: Computer
+    description: Processor, memory, operating system, and what else was running.
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: Settings
+    description: Threads, Hash, tablebases, and for matches the time control, openings, number of games at the same time, and the match program.
+  validations:
+    required: true
+
+- type: textarea
+  attributes:
+    label: Result
+    description: For speed the output of "bench" or tests/speed.py. For matches wins, losses and draws, the error margin, crashes, illegal moves and losses on time.
+  validations:
+    required: true

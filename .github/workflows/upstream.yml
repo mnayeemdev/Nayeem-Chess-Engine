@@ -1,0 +1,58 @@
+# Looks for new commits of the official Stockfish once a day and keeps one issue
+# with everything that is not integrated yet. See docs/UPSTREAM_SYNC.md.
+#
+# It only reads the API of GitHub. It does not download or run code of Stockfish,
+# and it cannot change code, publish releases or merge anything here.
+
+name: Upstream monitor
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/upstream.yml
+      - scripts/upstream_monitor.py
+      - tests/upstream_monitor_test.py
+      - docs/UPSTREAM_SYNC.md
+
+permissions: {}
+
+concurrency:
+  # Two runs at the same time could both create the issue
+  group: upstream-monitor-${{ github.event.pull_request.number || 'main' }}
+
+jobs:
+  test:
+    name: Test the monitor
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: python3 tests/upstream_monitor_test.py
+      - name: Show the result without writing anything
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/upstream_monitor.py --dry-run
+
+  monitor:
+    name: Look for new commits
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/upstream_monitor.py

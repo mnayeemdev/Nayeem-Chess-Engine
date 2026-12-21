@@ -29,7 +29,7 @@ and is embedded unchanged.
 
 The reference is the tag `nayeem-cpp-baseline-20261221`, described in
 [CPP_BASELINE.md](CPP_BASELINE.md). Later changes of Stockfish are collected in the
-[ledger](UPSTREAM_LEDGER.md).
+[ledger](../UPSTREAM_SYNC.md).
 
 ## Building
 

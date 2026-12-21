@@ -50,6 +50,8 @@ Licence and source
   GNU General Public License version 3, see Copying.txt. The authors of Stockfish are listed
   in AUTHORS. The network @NETWORK@ was trained by the Stockfish project on
   data of the Leela Chess Zero project, available under the Open Database License.
+  The program also contains the standard library of Rust, which is under the MIT and Apache
+  2.0 licences, see Rust-library-licences.html.
   Complete source of this package:
   https://github.com/mnayeemdev/Nayeem-Chess-Engine/tree/@TAG@
   Exact versions are in BUILD.txt.
