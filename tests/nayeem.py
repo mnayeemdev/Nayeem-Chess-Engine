@@ -559,6 +559,23 @@ class TestBook(unittest.TestCase):
                 engine.send("position startpos moves h2h4 e7e5", "go nodes 5000")
                 self.assertSearched(engine.until("bestmove"))
 
+    def test_nodes_as_time(self):
+        # The increment of book moves is available to later searches
+        self.write((START_KEY, "h2h4", 1))
+        clock = "go wtime 1000 btime 1000 winc 100 binc 100"
+        nodes = []
+        for book_moves in (0, 30):
+            engine, _ = self.engine()
+            with engine:
+                engine.send("setoption name nodestime value 100", "ucinewgame")
+                for _ in range(book_moves):
+                    engine.send("position startpos", clock)
+                    self.assertBook(engine.until("bestmove"), "h2h4")
+                engine.send("position startpos moves h2h4 e7e5", clock)
+                info = [line for line in engine.until("bestmove") if " nodes " in line][-1]
+                nodes.append(int(re.search(r" nodes (\d+)", info).group(1)))
+        self.assertGreater(nodes[1], 1.5 * nodes[0], nodes)
+
     def test_commands_while_pondering_on_a_book_move(self):
         self.write((START_KEY, "h2h4", 1))
         engine, _ = self.engine()

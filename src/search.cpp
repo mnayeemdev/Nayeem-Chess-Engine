@@ -357,6 +357,11 @@ void Search::Worker::start_searching() {
     {
         while (!threads.stop && main_manager()->ponder)
         {}
+
+        // In 'nodes as time' mode, credit the increment like after a search
+        if (limits.npmsec)
+            main_manager()->tm.advance_nodes_time(-limits.inc[rootPos.side_to_move()]);
+
         main_manager()->updates.onBestmove(
           UCIEngine::move(limits.bookMove, rootPos.is_chess960()), "");
         return;
