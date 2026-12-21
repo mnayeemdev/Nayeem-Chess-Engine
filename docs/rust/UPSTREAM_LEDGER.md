@@ -12,8 +12,8 @@ the C++ engine and one for the Rust port.
 | **Pending** | Relevant and not yet contained |
 | **Not applicable** | Does not concern this engine. Give the reason. |
 
-For the Rust port, everything in the baseline itself is still **pending**, because no Rust
-code exists. It is tracked by the gates in the [plan](PORT_PLAN.md), not here.
+The Rust port contains everything in the baseline, except for the differences listed in its
+[description](README.md).
 
 ## Commits
 

@@ -1,6 +1,6 @@
 # C++ baseline
 
-The reference for the [Rust port](PORT_PLAN.md). This report was written after the tag was
+The reference for the [Rust port](README.md). This report was written after the tag was
 created, so it is not contained in the tagged source itself.
 
 | | |

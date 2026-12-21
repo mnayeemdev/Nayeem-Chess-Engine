@@ -1,9 +1,5 @@
 # Nayeem Chess Engine
 
-> **Branch `rust/port-foundation`:** this branch adds a [Rust port](docs/rust/PORT_PLAN.md).
-> The Rust engine is in `rust/`. The engine described below is the C++ engine, unchanged from the tag
-> `nayeem-cpp-baseline-20261221`.
-
 Nayeem Chess Engine is a free UCI chess engine by Mohamed Nayeem. It is **derived from
 [Stockfish][stockfish]** and distributed under the same licence, the
 [GNU General Public License version 3](Copying.txt).
@@ -12,6 +8,16 @@ The search, the evaluation and the neural network are the work of the
 [Stockfish developers](AUTHORS). Nayeem adds its own identity and an optional opening
 book, and is **not stronger than Stockfish**: with the default options both search
 exactly the same moves.
+
+There are two versions, which search the same:
+
+| Version | Status | |
+| --- | --- | --- |
+| **Nayeem 11.0 Chess Engine, Rust Preview** | For public testing | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
+| C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261221`. Build it as described below. |
+
+The Rust version is not faster: it reaches about 95 % of the speed of the C++ version. No
+match between them has been played yet.
 
 | | |
 | --- | --- |
@@ -40,7 +46,22 @@ No book is included. The book is not used in infinite analysis, mate searches an
 limited to certain moves, or when a position has been repeated. Most GUIs have their own book, which should then be
 switched off.
 
-## Building
+## Building the Rust version
+
+Install [Rust](https://rustup.rs) and Git. On Windows, run this in Git Bash:
+
+```bash
+git clone https://github.com/mnayeemdev/Nayeem-Chess-Engine.git
+cd Nayeem-Chess-Engine/src
+sh ../scripts/net.sh
+cd ../rust
+cargo build --release --locked
+```
+
+The result is `rust/target/release/nayeem.exe`, or `nayeem` on Linux. The
+[description](docs/rust/README.md#building) has the options for newer processors.
+
+## Building the C++ version
 
 You need `make`, a C++17 compiler (GCC 9.3 or Clang 11 or later) and an internet
 connection for the network.
@@ -99,7 +120,8 @@ an error and exits when a search starts, as Stockfish does.
 1. Put `nayeem.exe` in a folder where it can stay, for example `C:\Chess\Nayeem`.
 2. In the program choose **Create UCI Engine**, which is in the engine section of the
    menu or the Home tab depending on the version.
-3. Select `nayeem.exe`, wait until the name "Nayeem Chess Engine" appears, and confirm.
+3. Select `nayeem.exe`, wait until the name "Nayeem 11.0 Chess Engine" appears, or "Nayeem
+   Chess Engine" for the C++ version, and confirm.
 4. Choose the engine like any other, as opponent or as kibitzer. Set `Hash` and
    `Threads` in its engine parameters.
 
@@ -108,6 +130,8 @@ Windows may warn about an unknown publisher, because the executable is not signe
 To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and `quit`.
 
 ## Tested platforms
+
+For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
 
 | Platform | Status |
 | --- | --- |
@@ -121,7 +145,8 @@ To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and 
 
 ## Known limitations
 
-- Use in a GUI is tested only a little. The owner loaded the engine in Fritz and played two
+- The limits of the Rust version are in its [description](docs/rust/README.md#not-tested).
+- Use in a GUI is tested only a little, and only with the C++ version. The owner loaded the engine in Fritz and played two
   games with it. All other tests used the UCI protocol directly.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
@@ -133,6 +158,7 @@ To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and 
 
 ## Documentation
 
+- [Rust version: status, results, differences](docs/rust/README.md)
 - [Upstream migration and updates](docs/UPSTREAM_MIGRATION.md)
 - [Legacy customization audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md)
 - [Validation report](docs/VALIDATION_REPORT.md)
@@ -152,6 +178,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 [Open Database License][odbl]. The book format comes from PolyGlot by Fabien Letouzey.
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
+[releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
 [pin]: https://github.com/official-stockfish/Stockfish/commit/10aa82cd333ff871131e6f5f679ae766868ec93f
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
