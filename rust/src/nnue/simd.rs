@@ -28,13 +28,20 @@ impl Isa {
         }
     }
 
-    /// The best variant for this processor.
+    /// The best variant for this processor. The environment variable
+    /// `NAYEEM_SIMD` can exclude the better ones, to test the others.
     pub fn detect() -> Isa {
+        let limit = match std::env::var("NAYEEM_SIMD").as_deref() {
+            Ok("scalar") => Isa::Scalar,
+            Ok("avx2") => Isa::Avx2,
+            _ => Isa::AvxVnni,
+        };
         #[cfg(target_arch = "x86_64")]
         if is_x86_feature_detected!("avx2") {
-            return if is_x86_feature_detected!("avxvnni") { Isa::AvxVnni } else { Isa::Avx2 };
+            let vnni = is_x86_feature_detected!("avxvnni");
+            return limit.min(if vnni { Isa::AvxVnni } else { Isa::Avx2 });
         }
-        Isa::Scalar
+        limit.min(Isa::Scalar)
     }
 
     /// The variant to use, known to the compiler if the build is made for a

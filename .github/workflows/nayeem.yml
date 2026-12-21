@@ -207,6 +207,9 @@ jobs:
           cargo build --release --locked
           $ENGINE bench 2>&1 > /dev/null | tee bench.txt
           grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
+          # The code for processors without AVX2
+          NAYEEM_SIMD=scalar $ENGINE bench 2>&1 > /dev/null | tee bench.txt
+          grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
 
       - name: UCI and opening book tests
         run: ${{ matrix.python }} ../tests/nayeem.py $ENGINE
