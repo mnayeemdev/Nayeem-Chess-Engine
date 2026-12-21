@@ -66,11 +66,11 @@ ones.
 
 ### Workflows
 
-All upstream workflows were removed. `stockfish.yml`, `official_release.yml` and
-`upload_binaries.yml` create releases and need write permission. The others are called
-by `stockfish.yml`, and in part depend on container images and paths of the official
-repository. `.github/workflows/nayeem.yml` replaces them. It has a read-only token,
-uses no secrets and publishes nothing.
+All upstream workflows were removed. `stockfish.yml` and `official_release.yml` need
+write permission to create releases, and `upload_binaries.yml` adds files to them.
+`codeql.yml` runs on its own and needs permission to write security results. The others
+only run when `stockfish.yml` calls them. `.github/workflows/nayeem.yml` replaces them.
+It has a read-only token, uses no secrets and publishes nothing.
 
 ## Updating to a newer Stockfish
 
