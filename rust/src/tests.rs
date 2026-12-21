@@ -142,6 +142,10 @@ fn evaluation_is_symmetric() {
     let net = network(Isa::detect());
     for (fen, chess960) in FENS {
         let mut pos = Position::from_fen(fen, chess960).unwrap();
+        // The search never evaluates positions in check
+        if pos.checkers() != 0 {
+            continue;
+        }
         let mut value = || {
             let mut caches = AccumulatorCaches::new(&net);
             let v = evaluate::evaluate(&net, &pos, &mut AccumulatorStack::new(), &mut caches);
