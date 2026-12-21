@@ -117,9 +117,13 @@ To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and 
 
 ## Known limitations
 
-- The engine has not been tested inside Fritz, only through the UCI protocol.
+- Use in a GUI is tested only a little. The owner loaded the engine in Fritz and played two
+  games with it. All other tests used the UCI protocol directly.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
+- The book misses positions where a pawn could capture en passant but the capture is illegal,
+  for example because the pawn is pinned. PolyGlot gives them another key. The engine
+  searches in this case.
 - The tuning changes of the 2016 versions are not included. See the
   [audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md) for each of them.
 
@@ -128,6 +132,7 @@ To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and 
 - [Upstream migration and updates](docs/UPSTREAM_MIGRATION.md)
 - [Legacy customization audit](docs/LEGACY_CUSTOMIZATION_AUDIT.md)
 - [Validation report](docs/VALIDATION_REPORT.md)
+- [Review of the migration](docs/PR1_REVIEW.md)
 - [Contributing](CONTRIBUTING.md)
 - [UCI commands and options][wiki-uci] in the Stockfish wiki
 

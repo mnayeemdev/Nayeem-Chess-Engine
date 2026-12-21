@@ -1,15 +1,22 @@
 # Validation report
 
-Results for the migration to Stockfish `10aa82cd333ff871131e6f5f679ae766868ec93f`, run on
-21 December 2026. The Windows builds are from Nayeem commit `28f4db16` and the Linux builds
-from `73171760`. The directories `src/` and `scripts/` are identical in both and in all
-later commits of the migration.
+Results for the migration to Stockfish `10aa82cd333ff871131e6f5f679ae766868ec93f`, from
+21 December 2026. There were two rounds of tests:
+
+- **Round 2** was run for the [review of the pull request](PR1_REVIEW.md) with the final
+  engine code, commit `cab4c1eb`. Later commits of the pull request change only
+  documentation. These are the results to rely on.
+- **Round 1** was run during the migration with the engine code of commit `28f4db16`. It is
+  kept for the comparisons that were not repeated.
+
+Since round 1 the engine code changed in two places, both only for the opening book: it is
+not used with `searchmoves`, and it credits the increment in `nodestime` mode.
 
 ## Result
 
 - Nayeem searches **exactly like the pinned Stockfish** with default options. The bench
   signature is the same in every build, and the complete search output was the same in
-  400 of 400 test searches.
+  400 of 400 test searches of each round.
 - All functional tests passed on Windows and Linux.
 - There is **no evidence of any strength difference** to Stockfish, and none is expected.
   No search or evaluation change was made.
@@ -24,9 +31,40 @@ later commits of the migration.
 
 The build system detected `x86-64-avxvnni` as the native architecture on both.
 
-## Builds
+## Round 2: results with the final code
 
-Reference signature from upstream commit `7021e3fc`: **2253975** nodes.
+| Test | Windows | Linux |
+| --- | --- | --- |
+| Bench, reference 2253975 from upstream commit `7021e3fc` | 2253975, `profile-build`, `native` | 2253975, `build`, `native`, `-Werror` |
+| `tests/nayeem.py`, 25 UCI, book and harness tests | 25 of 25 | 25 of 25 |
+| `tests/perft.sh`, 7 standard and 13 Chess960 positions | 20 of 20 | 20 of 20 |
+| `tests/reprosearch.sh`, 20 node limits | Pass | Pass |
+| `tests/instrumented.py --none`, 104 upstream tests including Syzygy | Not run | 104 of 104 |
+| Thread sanitizer: upstream tests | Not run | 104 of 104, no reports |
+| Thread sanitizer: `nayeem.py TestBook` | Not run | 13 of 13, no reports |
+| Undefined behaviour sanitizer: upstream tests | Not run | 104 of 104, no reports |
+| Undefined behaviour sanitizer: `nayeem.py TestBook` | Not run | 13 of 13, no reports |
+| Search output compared with the pinned Stockfish | Not run | 0 of 400 searches differ |
+| Random damaged books | Not run | 1067 books, 3435 book moves and 12570 searches, only legal moves, no crashes |
+
+The sanitizer runs used `TSAN_OPTIONS=halt_on_error=1` and
+`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`.
+
+That the tests can fail was checked with engines that were broken on purpose:
+
+| Planted defect | Tests before the review | Tests now |
+| --- | --- | --- |
+| Signed overflow after a book move, undefined behaviour sanitizer | Passed | Fail |
+| Data race after a book move, thread sanitizer | One of six failed | Fail |
+| No check of the size of the book file | Passed | Fail |
+
+On Linux `perft.sh` was started through a copy that calls `expect` by name, because
+`/usr/bin/expect` was not installed there.
+
+## Round 1: earlier results
+
+These were reported with the first version of the pull request and not repeated, unless
+they are listed above.
 
 | Engine | System | ARCH | Type | Bench |
 | --- | --- | --- | --- | --- |
@@ -47,23 +85,14 @@ A build with Clang 23 on Windows (`x86-64-avx2`, `-Werror`) **did not complete**
 source files compiled without warnings, but linking failed with `unable to find library
 -latomic`, which the MSYS2 CLANG64 environment does not provide.
 
-## Functional tests
+**Correction:** the first version of this report said that the book tests ran under both
+sanitizers with no reports. The test program did not look for reports, so this was not
+established. Round 2 does establish it.
 
-| Test | Windows | Linux |
-| --- | --- | --- |
-| `tests/perft.sh`, 7 standard and 13 Chess960 positions | 20 of 20 | 20 of 20 |
-| `tests/reprosearch.sh`, 20 node limits | Pass | Pass |
-| `tests/instrumented.py --none`, 104 upstream tests including Syzygy | Not run | 104 of 104 |
-| `tests/nayeem.py`, 16 UCI and book tests | 16 of 16, native and universal | 16 of 16 |
-| `tests/nayeem.py` with a debug build (assertions, `_GLIBCXX_DEBUG`) | Not run | 16 of 16 |
-| Thread sanitizer, `instrumented.py` and book tests | Not run | 104 of 104 and 6 of 6, no reports |
-| Undefined behaviour sanitizer, `instrumented.py` and book tests | Not run | 104 of 104 and 6 of 6, no reports |
+## What the tests cover
 
-`tests/instrumented.py` first failed at `test_startup_output`, which expected the name
-"Stockfish" in the first line. The expected name was changed, the tests were not.
-
-On Linux `perft.sh` was started through a copy that calls `expect` by name, because
-`/usr/bin/expect` was not installed there.
+`tests/instrumented.py` is the upstream test program. Only the expected engine name was
+changed in it.
 
 What `tests/nayeem.py` covers:
 
@@ -77,25 +106,27 @@ What `tests/nayeem.py` covers:
 | Ends | Stalemate, mate in one |
 | Network | The default network is reported. With a missing network the engine prints an error, returns no move and exits with a failure code, as Stockfish does. |
 | Book | See below |
+| Harness | A fake engine that crashes, hangs, or prints a sanitizer report makes the tests fail |
 
 ### Opening book
 
 The hash keys were checked against the nine published test positions of the PolyGlot
-format, so the check does not depend on Nayeem's own code. Further tests cover castling
-in both notations, promotions, selection by weight (400 draws at 3 to 1), best move
-selection, moves with weight zero, illegal and excluded moves, unknown positions,
-repeated positions, missing, empty and damaged files, `go infinite`, `go mate`, and
-pondering.
+format. They use 51 of the 781 random numbers. The complete table is checked against that
+of Stockfish 5. Further tests cover castling in both notations, promotions, en passant,
+selection by weight (400 draws at 3 to 1), best move selection, moves with weight zero,
+illegal moves and impossible promotions, unknown and repeated positions, missing, empty,
+truncated and unsorted files, relative paths, `searchmoves`, `go infinite`, `go mate`,
+pondering, changes of options while pondering, and games that alternate between book moves
+and searches with four threads.
 
-The book was tested with small generated files. No large real book was tried.
-
-## Comparison with the pinned Stockfish
+## Round 1: comparison with the pinned Stockfish
 
 ### Search output
 
 200 random positions of the opening set `UHO_Lichess_4852_v1`, each with `go depth 13` and
 `go nodes 150000`, one thread. All `info` lines and the best move were compared, without
-the time-dependent fields. 6250 lines compared, **0 of 400 searches differed**.
+the time-dependent fields. 6250 lines compared, **0 of 400 searches differed**. Round 2
+repeated this with 200 other positions and the same result.
 
 ### Speed
 
@@ -126,19 +157,24 @@ The interval includes zero. The two engines search identically, so the deviation
 chance. The match shows that Nayeem plays complete games reliably. It is **not** evidence
 of a gain in strength.
 
+## Use in a GUI
+
+The owner reported that Nayeem loaded in Fritz and drew two games against a Stockfish build
+of 13 December 2026. This shows that basic operation in a GUI works. It says nothing about
+strength: two games are far too few, and the opponent was not the pinned version.
+
 ## GitHub workflow
 
 `.github/workflows/nayeem.yml` builds and tests Nayeem on Linux with GCC and Clang and on
-Windows with GCC, and runs both sanitizers. Its results are the checks of the pull request
-and are not part of this report, which covers local runs only. The plain `x86-64` build and
-the Linux Clang build are tested only there.
-
-The first run failed in the step that finds the reference bench, because of a shell error
-in the workflow and not in the engine. It was corrected.
+Windows with GCC. Two more jobs run the upstream tests and the book tests under the thread
+and the undefined behaviour sanitizer. The results are the checks of the pull request. This
+report covers local runs only. The plain `x86-64` build and the Linux Clang build are tested
+only by the workflow, and `profile-build` and `x86-64-universal` only locally.
 
 ## Not validated
 
-- Use inside Fritz or another GUI. Only the UCI protocol was tested.
+- Use in a GUI beyond the two games in Fritz mentioned above.
+- Large real opening books. All books were small and generated.
 - Processors other than the one above, 32-bit, ARM, macOS and all other platforms.
 - AVX-512 code.
 - Long time controls, large hash sizes, more than 8 threads, several NUMA nodes.
@@ -157,6 +193,18 @@ make -j build ARCH=native
 python3 ../tests/nayeem.py ./nayeem
 python3 ../tests/instrumented.py --none ./nayeem
 ```
+
+With a sanitizer, here for threads, or `undefined` instead of `thread`:
+
+```bash
+CXXFLAGS="-O2 -fno-inline" make -j build ARCH=x86-64-avx2 sanitize=thread debug=yes optimize=no
+export TSAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+python3 ../tests/instrumented.py --sanitizer-thread ./nayeem
+python3 ../tests/nayeem.py ./nayeem TestBook
+```
+
+If the thread sanitizer stops with "unexpected memory mapping", put `setarch -R` in front of
+the test commands.
 
 The shell scripts need `expect`. On Windows run them in the MSYS2 MINGW64 shell.
 
