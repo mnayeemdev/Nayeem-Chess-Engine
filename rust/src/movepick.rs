@@ -316,7 +316,7 @@ fn partial_insertion_sort(moves: &mut [ScoredMove], limit: i32) {
             next += 1;
         }
         if sorted < RANKED {
-            // Written by a move that did not qualify
+            // As in C++. A value left here is below the limit, so it would not count either
             values[sorted] = i32::MIN;
         }
     }
@@ -412,6 +412,36 @@ mod tests {
             reference(&mut b, limit);
             let key = |v: &[ScoredMove]| v.iter().map(|m| (m.value, m.mv.0)).collect::<Vec<_>>();
             assert_eq!(key(&a), key(&b), "length {len}, limit {limit}");
+        }
+    }
+
+    /// Every number of qualifying moves from 0 to 70, which includes the sizes
+    /// 8, 16 and 32 of the counting and the moves after the first 32, with equal
+    /// values, ascending and descending values, and the extreme values.
+    #[test]
+    fn sorting_boundaries() {
+        let patterns: [fn(usize) -> i32; 5] = [
+            |_| 7,
+            |i| i as i32,
+            |i| -(i as i32),
+            |i| [i32::MIN + 1, i32::MAX, 0][i % 3],
+            |i| (i % 4) as i32,
+        ];
+        let limits = [UNLIMITED, i32::MIN + 1, -35, 0, 1, 2, 7, 8, 9, 16, 17, 32, 33, i32::MAX];
+        for len in 0..=70 {
+            for (p, pattern) in patterns.iter().enumerate() {
+                let moves: Vec<ScoredMove> = (0..len)
+                    .map(|i| ScoredMove { value: pattern(i), mv: Move(i as u16 + 1) })
+                    .collect();
+                for limit in limits {
+                    let (mut a, mut b) = (moves.clone(), moves.clone());
+                    partial_insertion_sort(&mut a, limit);
+                    reference(&mut b, limit);
+                    let key =
+                        |v: &[ScoredMove]| v.iter().map(|m| (m.value, m.mv.0)).collect::<Vec<_>>();
+                    assert_eq!(key(&a), key(&b), "length {len}, pattern {p}, limit {limit}");
+                }
+            }
         }
     }
 }
