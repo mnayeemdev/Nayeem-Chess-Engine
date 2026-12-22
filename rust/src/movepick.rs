@@ -273,12 +273,60 @@ impl MovePicker {
     }
 }
 
+/// The first moves that reach the limit are sorted by counting, at most this many.
+const RANKED: usize = 32;
+
 /// Moves everything with at least `limit` to the front in descending order,
 /// equal values in their original order. The others follow in an order that
 /// depends on this algorithm.
+///
+/// The result is that of an insertion sort, which moves each move that reaches
+/// the limit to the end of the sorted part and the move that was there to its
+/// place. As in the C++ engine, the first `RANKED` of these moves are collected
+/// without branches and put at their place by counting the moves before them.
 fn partial_insertion_sort(moves: &mut [ScoredMove], limit: i32) {
-    let mut sorted = 0;
-    for i in 0..moves.len() {
+    match moves {
+        [] | [_] => return,
+        // Only the second can move before the first
+        [a, b] => {
+            if b.value >= limit && a.value < b.value {
+                core::mem::swap(a, b);
+            }
+            return;
+        }
+        _ => {}
+    }
+    let mut values = [i32::MIN; RANKED];
+    let mut kept = [Move::NONE; RANKED];
+    let (mut sorted, mut next) = (0, 0);
+    if limit == UNLIMITED {
+        // Every move qualifies, nothing to partition
+        sorted = moves.len().min(RANKED);
+        for (i, m) in moves[..sorted].iter().enumerate() {
+            (values[i], kept[i]) = (m.value, m.mv);
+        }
+        next = sorted;
+    } else {
+        while next < moves.len() && sorted < RANKED {
+            let m = moves[next];
+            let keep = m.value >= limit;
+            (values[sorted], kept[sorted]) = (m.value, m.mv);
+            moves[next] = moves[if keep { sorted } else { next }];
+            sorted += keep as usize;
+            next += 1;
+        }
+        if sorted < RANKED {
+            // As in C++. A value left here is below the limit, so it would not count either
+            values[sorted] = i32::MIN;
+        }
+    }
+    match sorted {
+        0..=8 => write_ranked::<8>(&values, &kept, sorted, moves),
+        9..=16 => write_ranked::<16>(&values, &kept, sorted, moves),
+        _ => write_ranked::<RANKED>(&values, &kept, sorted, moves),
+    }
+
+    for i in next..moves.len() {
         let m = moves[i];
         if m.value >= limit {
             moves[i] = moves[sorted];
@@ -289,6 +337,111 @@ fn partial_insertion_sort(moves: &mut [ScoredMove], limit: i32) {
             }
             moves[j] = m;
             sorted += 1;
+        }
+    }
+}
+
+/// Writes the first `count` moves of `kept` to their places in descending order
+/// of `values`, equal values in their original order. The values after the
+/// first `count` are `i32::MIN`, below every value of a move.
+#[inline(always)]
+fn write_ranked<const N: usize>(
+    values: &[i32; RANKED],
+    kept: &[Move; RANKED],
+    count: usize,
+    moves: &mut [ScoredMove],
+) {
+    let values: &[i32; N] = values.first_chunk().expect("N <= RANKED");
+    for i in 0..count {
+        let v = values[i];
+        debug_assert!(v > i32::MIN);
+        // Counts higher values, and equal values of earlier moves: those are
+        // above v - 1. Without branches, so that the compiler uses vectors.
+        let rank: u32 = (0..N).map(|j| (values[j] > v - (j < i) as i32) as u32).sum();
+        moves[rank as usize] = ScoredMove { value: v, mv: kept[i] };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The plain insertion sort of the earlier version, as the reference.
+    fn reference(moves: &mut [ScoredMove], limit: i32) {
+        let mut sorted = 0;
+        for i in 0..moves.len() {
+            let m = moves[i];
+            if m.value >= limit {
+                moves[i] = moves[sorted];
+                let mut j = sorted;
+                while j > 0 && moves[j - 1].value < m.value {
+                    moves[j] = moves[j - 1];
+                    j -= 1;
+                }
+                moves[j] = m;
+                sorted += 1;
+            }
+        }
+    }
+
+    #[test]
+    fn sorting_equals_insertion_sort() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut random = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for case in 0..40_000 {
+            let len = (random() % 101) as usize;
+            // Small ranges give many equal values
+            let range = [3, 20, 1000, 2_000_000][case % 4];
+            let moves: Vec<ScoredMove> = (0..len)
+                .map(|i| ScoredMove {
+                    value: (random() % range) as i32 - range as i32 / 2,
+                    mv: Move(i as u16 + 1),
+                })
+                .collect();
+            let limit = match case % 3 {
+                0 => UNLIMITED,
+                _ => (random() % range) as i32 - range as i32 / 2,
+            };
+            let (mut a, mut b) = (moves.clone(), moves);
+            partial_insertion_sort(&mut a, limit);
+            reference(&mut b, limit);
+            let key = |v: &[ScoredMove]| v.iter().map(|m| (m.value, m.mv.0)).collect::<Vec<_>>();
+            assert_eq!(key(&a), key(&b), "length {len}, limit {limit}");
+        }
+    }
+
+    /// Every number of qualifying moves from 0 to 70, which includes the sizes
+    /// 8, 16 and 32 of the counting and the moves after the first 32, with equal
+    /// values, ascending and descending values, and the extreme values.
+    #[test]
+    fn sorting_boundaries() {
+        let patterns: [fn(usize) -> i32; 5] = [
+            |_| 7,
+            |i| i as i32,
+            |i| -(i as i32),
+            |i| [i32::MIN + 1, i32::MAX, 0][i % 3],
+            |i| (i % 4) as i32,
+        ];
+        let limits = [UNLIMITED, i32::MIN + 1, -35, 0, 1, 2, 7, 8, 9, 16, 17, 32, 33, i32::MAX];
+        for len in 0..=70 {
+            for (p, pattern) in patterns.iter().enumerate() {
+                let moves: Vec<ScoredMove> = (0..len)
+                    .map(|i| ScoredMove { value: pattern(i), mv: Move(i as u16 + 1) })
+                    .collect();
+                for limit in limits {
+                    let (mut a, mut b) = (moves.clone(), moves.clone());
+                    partial_insertion_sort(&mut a, limit);
+                    reference(&mut b, limit);
+                    let key =
+                        |v: &[ScoredMove]| v.iter().map(|m| (m.value, m.mv.0)).collect::<Vec<_>>();
+                    assert_eq!(key(&a), key(&b), "length {len}, pattern {p}, limit {limit}");
+                }
+            }
         }
     }
 }
