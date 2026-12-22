@@ -40,6 +40,9 @@ processor and these builds.
   gain:** `x86_64-pc-windows-gnullvm` with PGO against the same without, 1.001 (0.988 to 1.015) with
   one thread and 0.996 (0.983 to 1.010) with eight, the same on held-out positions. See
   [profile-guided optimization](#profile-guided-optimization).
+- **After the update to Stockfish `358d1948`**, measured the same day: the Rust engine reaches
+  0.92 to 0.93 of the speed of the C++ engine on the bench positions with 1, 4 and 8 threads,
+  and 0.96 to 0.97 on held-out positions. See [after the update](#after-the-update-to-stockfish-358d1948).
 
 ## Versions
 
@@ -457,6 +460,88 @@ with eight threads depends on timing, and different code: a line diff of the two
 disassemblies has 30,817 changed lines, of about 146,500 instructions each. Both have the
 same `bench`. Without PGO, two builds of the same source differed only in the link time and
 checksum of the header (see [correctness](#correctness)).
+
+## After the update to Stockfish 358d1948
+
+Measured on 22 December 2026 after the matches, with the method above: 12 paired rounds and one
+warm-up, the four engines in random order within each round (seeds 2026122211 to 2026122217).
+The engines of the owner's ChessBase session were not running; other programs used on average
+3.6 logical processors (0.9 to 11.1).
+
+| Name | Build |
+| --- | --- |
+| Rust before | `3f058408` (merge of #40), Stockfish `10aa82cd`, the flags above |
+| Rust after | `bd484543`, Stockfish `358d1948`, the same flags; `rust/` is identical on `master` |
+| C++ before | the baseline executable `nayeem-cpp-baseline-20261221`, AVX-VNNI |
+| C++ after | `77b4fd0a`, `make profile-build ARCH=native COMP=mingw`, GCC 16.2.0; `src/` is identical on `master` |
+
+| Workload | Threads, processors |
+| --- | --- |
+| Bench | 1 on processor 4: `bench 16 1 13`. 4 on 0, 2, 4, 6 and 8 on 0, 2, …, 14: 12 bench positions with 1 million nodes each, Hash 64 MB |
+| Held out | The 40 positions outside the bench: depth 13 with 1 thread; 500,000 nodes each with 4 and 8 threads |
+
+**Rust against C++**, speed (nodes per second) within each round, with the same Stockfish
+version on both sides; per cycle in brackets:
+
+| Workload | After the update | Before the update |
+| --- | --- | --- |
+| 1 thread, bench | **0.924** (0.901 to 0.946), per cycle 0.936 (0.927 to 0.945) | 0.954 (0.924 to 0.983), per cycle 0.963 (0.948 to 0.981) |
+| 1 thread, held out | **0.974** (0.944 to 1.005), per cycle 0.972 (0.952 to 0.993) | 0.951 (0.903 to 0.995), per cycle 0.963 (0.932 to 0.991) |
+| 4 threads, bench | **0.920** (0.894 to 0.944), per cycle 0.919 (0.898 to 0.937) | 0.897 (0.878 to 0.915), per cycle 0.901 (0.888 to 0.913) |
+| 4 threads, held out | **0.966** (0.941 to 0.992), per cycle 0.955 (0.935 to 0.975) | 0.931 (0.903 to 0.960), per cycle 0.929 (0.906 to 0.950) |
+| 8 threads, bench | **0.929** (0.893 to 0.962), per cycle 0.935 (0.900 to 0.969) | 0.927 (0.889 to 0.970), per cycle 0.936 (0.892 to 0.987) |
+| 8 threads, held out | **0.962** (0.933 to 0.991), per cycle 0.958 (0.930 to 0.988) | 0.907 (0.859 to 0.953), per cycle 0.910 (0.862 to 0.959) |
+
+For the same work the Rust engine needs 1.08 times the time of the C++ engine on the bench
+positions (1 to 8 threads) and 1.03 to 1.04 times on the held-out positions. With one thread
+both search exactly the same nodes; with several threads the counts differ by less than 0.1 %.
+
+Medians of the 12 rounds; the variation is the coefficient of variation of the speed:
+
+| Workload | Engine | Nodes | Time, ms | Nodes per second | Variation |
+| --- | --- | --- | --- | --- | --- |
+| 1 thread, bench | Rust before | 2,253,975 | 1,732 | 1,301,034 | 2.7 % |
+| | Rust after | 2,363,272 | 1,956 | 1,208,529 | 3.3 % |
+| | C++ before | 2,253,975 | 1,639 | 1,375,508 | 3.8 % |
+| | C++ after | 2,363,272 | 1,814 | 1,302,797 | 2.1 % |
+| 1 thread, held out | Rust before | 1,873,856 | 1,988 | 942,348 | 7.8 % |
+| | Rust after | 1,807,200 | 1,906 | 948,418 | 6.1 % |
+| | C++ before | 1,873,856 | 1,896 | 988,068 | 7.3 % |
+| | C++ after | 1,807,200 | 1,844 | 979,798 | 6.2 % |
+| 4 threads, bench | Rust before | 12,017,236 | 3,694 | 3,251,715 | 4.0 % |
+| | Rust after | 12,019,848 | 3,708 | 3,241,020 | 3.9 % |
+| | C++ before | 12,016,554 | 3,264 | 3,681,248 | 3.1 % |
+| | C++ after | 12,017,078 | 3,454 | 3,480,326 | 4.0 % |
+| 4 threads, held out | Rust before | 20,051,648 | 7,524 | 2,665,656 | 4.7 % |
+| | Rust after | 20,051,618 | 7,590 | 2,642,134 | 3.9 % |
+| | C++ before | 20,053,450 | 7,078 | 2,832,940 | 3.5 % |
+| | C++ after | 20,050,007 | 7,261 | 2,761,792 | 5.1 % |
+| 8 threads, bench | Rust before | 12,034,116 | 2,214 | 5,441,948 | 4.9 % |
+| | Rust after | 12,036,823 | 2,244 | 5,357,422 | 8.8 % |
+| | C++ before | 12,030,518 | 2,071 | 5,807,010 | 6.8 % |
+| | C++ after | 12,033,445 | 2,136 | 5,646,345 | 6.1 % |
+| 8 threads, held out | Rust before | 20,135,644 | 4,808 | 4,186,202 | 12.3 % |
+| | Rust after | 20,113,128 | 4,733 | 4,252,398 | 9.7 % |
+| | C++ before | 20,097,512 | 4,511 | 4,463,365 | 5.9 % |
+| | C++ after | 20,111,712 | 4,690 | 4,290,030 | 9.2 % |
+
+What this shows:
+
+- **The Rust engine stays slower:** 0.92 to 0.93 of the speed of the C++ engine on the bench
+  positions with 1, 4 and 8 threads, 0.96 to 0.97 on the held-out positions. It is not faster
+  than the C++ engine in any workload.
+- **The update changes the search, so speeds before and after are not the same measurement.**
+  `bench` searches 4.8 % more nodes, and both engines search the bench positions with one
+  thread more slowly per node: the C++ engine 0.953 (0.935 to 0.973), the Rust engine 0.924
+  (0.908 to 0.940). The wall time of `bench 16 1 13` grows by 10 % in C++ and 13.5 % in Rust.
+  On the held-out positions and with several threads the speed of the Rust engine is unchanged
+  (0.98 to 1.01).
+- **One shift:** with one thread on the bench positions the gap per cycle grew from 0.963 to
+  0.936, and the intervals do not overlap. The held-out positions and the runs with 4 and 8
+  threads do not show it; there the ratio is the same or higher than before. If the ported
+  code itself were slower in Rust, the held-out positions would show it too. More likely the
+  bench positions now spend more of their nodes in parts where the Rust engine is relatively
+  slower. This was not investigated further (#19).
 
 ## What remains
 

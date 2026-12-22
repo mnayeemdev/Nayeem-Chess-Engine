@@ -49,7 +49,8 @@ Code.
 
 Published tags and packages are never replaced. If a release has a serious problem, mark it on
 its page, point to the version before it, and publish a corrected version with a new number.
-The C++ engine at `nayeem-cpp-baseline-20261221` is the fallback for the Rust version.
+The C++ engine at `nayeem-cpp-baseline-20261221` is the fallback for the published preview
+v11.0.0-rc.1, the one at `nayeem-cpp-baseline-20261222` for the current source.
 
 [issues]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/issues?q=label%3Aroadmap
 [project]: https://github.com/users/mnayeemdev/projects/7
