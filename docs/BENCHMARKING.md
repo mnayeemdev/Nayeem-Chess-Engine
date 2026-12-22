@@ -56,14 +56,15 @@ gives only an estimate with an interval. "No significant difference" does not me
 
 ### Matches of 22 December 2026
 
-Issues #23 and #24. The plan was written down before the first game and changed once, before
-any result of the match concerned was read (see A). Plan, engines, PGN, logs and load record
-are in `dist/match-20261222/`, outside Git.
+Issues #23 and #24. The plan was written down before the first game and changed twice: at
+09:20 after A, before any result of B was read (see A), and at 10:40 while C was running,
+after its first loss on time had been seen, to add C2 in addition to C (see C). Plan,
+engines, PGN, logs and load record are in `dist/match-20261222/`, outside Git.
 
 | Setting | Value |
 | --- | --- |
-| Computer | Intel Core i9-14900HX, Windows 11. A ChessBase session of the owner kept two engines loaded, mostly idle; the load was recorded every 30 seconds. |
-| C++ engine | `77b4fd0a` (#42), GCC 16.2.0, `make profile-build ARCH=native COMP=mingw`, SHA-256 `ab21baff…0f132` |
+| Computer | Intel Core i9-14900HX, Windows 11. A ChessBase session of the owner kept two engines loaded. They used about 4 logical processors during A, were busy for some minutes of B (see B) and idle otherwise; the load was recorded every 30 seconds. |
+| C++ engine | `77b4fd0a` (#42), GCC 16.2.0, `make profile-build ARCH=native COMP=mingw`, SHA-256 `ab21baff…20eda9` |
 | Rust engine | `bd484543` (#43), rustc 1.100.1, `x86_64-pc-windows-gnu`, `-C target-cpu=x86-64-v3 -C target-feature=+avxvnni`, SHA-256 `3376d16b…92195` |
 | Both | Stockfish `358d1948`, `bench` 2363272, network `nn-f12a5c2e781c.nnue` |
 | Match program | fastchess 1.8.3-alpha, built from `d7b47e8` |
@@ -103,25 +104,30 @@ Results, Elo of the first engine with its 95 % interval:
 
 - **A failed.** The C++ engine lost two games on time, by 4 ms and 43 ms, in fast endgames
   while the engines of the ChessBase session were busy; in the second its last move ran at
-  179,000 nodes per second instead of 600,000 to 900,000. A was kept and is reported. Before
+  179,000 nodes per second, a third of its median of 541,000 in that game. A was kept and is
+  reported. Before
   any result of B was read, B was stopped after four minutes, its files deleted unread, and
   `Move Overhead` was raised to 100 ms for both engines in all further matches.
 - **A2 passed:** no loss on time, and the interval contains 0. The match runner works.
 - **B:** the Rust engine is between −15 and +6 Elo of the C++ engine at this time control.
   That is an estimate, not a decision: it does not exclude a loss of more than 3 Elo. It does
-  not show that both are equally strong. From 09:53 to 10:07 the ChessBase engines used 5 to
-  18 logical processors; without the 118 pairs that overlap this time B gives −5.0 (−16.7 to
-  +6.7). In A2 they were idle, in A they used about 4.
+  not show that both are equally strong. The ChessBase engines used 14 to 18 logical
+  processors from 09:53:38 to 09:55:38 and 5 to 8 from 09:59:39 to 10:07:09; without the 118
+  pairs that overlap 09:53:30 to 10:07:30, B gives −5.0 (−16.7 to +6.7). In A2 they were idle,
+  in A they used about 4.
 - **C failed:** six losses on time, four of the C++ engine and two of the Rust engine, by 15
   to 125 ms. The plan bound each game to 8 logical processors, but fastchess switches its
   affinity off when an engine has more than one thread (`affinity_manager.hpp`: `if (tpe > 1)
   use_affinity_ = false;`). The engines could therefore run on all 32 logical processors,
-  including the efficiency cores. Each lost move ran at about a quarter of the usual speed,
+  including the efficiency cores. The four lost moves that the PGN records (in two games the
+  loss is attached to the opponent's last move) ran at about a quarter of the usual speed,
   and such collapses (a move of at least 0.3 s under 30 % of the engine's median speed in that
   game) hit 301 of 7,395 moves of the C++ engine and 282 of 7,395 of the Rust engine, against
   at most 37 of about 77,000 in B. The ChessBase engines were idle during C. Both engines were
-  affected alike, so the cause lies in the setup, not in one engine. C is reported as it is;
-  C2 repeats it with the binding.
+  affected alike, so the cause lies in the setup, not in one engine: the missing binding. How
+  exactly it slows the engines was not established; with the same number of engine threads
+  the computer was about 35 % busy during C and about 60 % during C2, so the unbound engines
+  got less processor time. C is reported as it is; C2 repeats it with the binding.
 - **C2 passed:** no loss on time, crash or illegal move, and one collapse of speed in 16,174
   moves. The binding removes the problem of C. With 100 games its Elo, −10.4 ± 32.7, says
   little. Inside its games the Rust engine searched 0.905 (0.892 to 0.919) of the nodes per
@@ -134,11 +140,13 @@ Results, Elo of the first engine with its 95 % interval:
   for the two C++ engines of A2.
 
 **The sequential test for a stable release has not been played.** With the bounds −3 and +1
-Elo and 5 % error rates, Wald's approximation with the variance of the pairs of B gives about
-10,500 games when the true difference is at a bound and 15,500 near the middle. At the rate of
-B, 1,000 games an hour, that is 11 to 16 hours of the whole computer. Stopping rule: stop when
-the log-likelihood ratio leaves −2.94 to +2.94 (fastchess `-sprt elo0=-3 elo1=1 alpha=0.05
-beta=0.05`), and without a result after 30,000 games. Two questions are the owner's (#23):
+Elo (logistic) and 5 % error rates, Wald's approximation with the variance of the pairs of B
+gives an average of about 9,500 games when the true difference is at a bound and 15,500 near
+the middle. At the rate of B, about 960 games an hour, that is 10 to 16 hours of the whole
+computer. Stopping rule: stop when the log-likelihood ratio leaves −2.94 to +2.94 (fastchess
+`-sprt elo0=-3 elo1=1 alpha=0.05 beta=0.05 model=logistic`; without `model=logistic`
+fastchess uses normalized Elo, about twice as large here), and without a result after 30,000
+games. Two questions are the owner's (#23):
 whether to confirm the bounds, and whether the test is played on equal clocks, which also
 counts the lower speed, or with 8.6 % more time for the Rust engine (1 / 0.921), which counts
 only the loss "beyond the difference in speed" of the [condition](rust/README.md#before-a-stable-release).

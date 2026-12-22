@@ -6,7 +6,8 @@ licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas be
 [Stockfish developers](../../AUTHORS).
 
 **Status: preview.** The engine is complete and searches exactly what the C++ engine
-searches. It is about 3 to 8 % slower than the C++ engine. A first match against it gave no
+searches. It is 3 to 10 % slower than the C++ engine, depending on positions and threads. A
+first match against it gave no
 clear difference, but too few games to exclude a small loss. The C++ engine remains the
 reference and the fallback.
 
@@ -81,7 +82,7 @@ tablebases.
 | Searches after changes of options | Equal, 13 changes, 78 searches |
 | Syzygy, 3 and 4 pieces, with and without DTZ files | Equal, 2,800 positions, with searches for about a third of them |
 | Syzygy with 5 pieces, 5 tables with WDL and DTZ, among them KPPvKP | Equal, 4,300 positions. Tested after the preview was built. |
-| Syzygy with 5 pieces, 24 tables with WDL and DTZ, 5 of them with pawns on both sides (KBPvKP, KNPvKP, KPPvKP, KQPvKP, KRPvKP), `Syzygy50MoveRule`, `SyzygyProbeLimit` | Equal, 10,000 positions, 22 December 2026 (#15) |
+| Syzygy with 5 pieces, 24 tables with WDL and DTZ, 5 of them with pawns on both sides (KBPvKP, KNPvKP, KPPvKP, KQPvKP, KRPvKP), `Syzygy50MoveRule`, `SyzygyProbeLimit` | Equal, 10,000 positions with up to 5 pieces, about half of them from the 24 tables, 22 December 2026 (#15) |
 | Damaged tablebase files | Same exit codes for 60 sets of files, no crash or hang |
 | Incremental evaluation against a computation from the start | Equal, unit test |
 | `tests/nayeem.py`, UCI and opening book | All 25 tests pass |
@@ -156,7 +157,8 @@ one thread and 0.905 (0.892 to 0.919) with eight.
 
 With eight threads and without binding to processors both engines lost games on time on this
 computer: single moves ran at a quarter of the usual speed, as often for the C++ engine as for
-the Rust engine. A `Move Overhead` of 100 ms did not prevent it. Bound to the performance
+the Rust engine. A `Move Overhead` of 100 ms did not prevent it. The cause is the missing
+binding; how exactly it slows the engines was not established. Bound to the performance
 cores, neither engine lost on time.
 
 The 20 blitz games of the preview against Stockfish that the owner played in Fritz on 22
@@ -218,9 +220,9 @@ State on 22 December 2026: **not met, the version stays a preview.**
 
 | Condition | State | Issue |
 | --- | --- | --- |
-| 1. Match | Open. 1,200 games, no crash; no loss on time where the engines were bound to processors. The sequential test needs the owner's decision on its bounds and 11 to 16 hours of the computer. | #23, #24 |
+| 1. Match | Open. 1,200 games, no crash; no loss on time where the engines were bound to processors. The sequential test needs the owner's decision on its bounds and 10 to 16 hours of the computer. | #23, #24 |
 | 2. Fritz and another program | Open, needs the owner. The UCI output is correct; the speed display in Fritz is not explained yet. | #29 |
-| 3. Tables with 5 pieces | Met: 24 tables, 10,000 positions without difference | #15 |
+| 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Open, no such computer available | #17 |
 | 5. Long stability test | Open: the eight hours of #28 were not run; 20 minutes passed, see [Validation](#validation) | #28 |
 | 6. No open bug | Met: no open issue reports such a bug | |

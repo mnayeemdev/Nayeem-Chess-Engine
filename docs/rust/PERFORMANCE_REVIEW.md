@@ -464,7 +464,8 @@ checksum of the header (see [correctness](#correctness)).
 ## After the update to Stockfish 358d1948
 
 Measured on 22 December 2026 after the matches, with the method above: 12 paired rounds and one
-warm-up, the four engines in random order within each round (seeds 2026122211 to 2026122217).
+warm-up, the four engines in random order within each round (seeds 2026122211 and 2026122213
+to 2026122217).
 The engines of the owner's ChessBase session were not running; other programs used on average
 3.6 logical processors (0.9 to 11.1).
 
@@ -473,7 +474,7 @@ The engines of the owner's ChessBase session were not running; other programs us
 | Rust before | `3f058408` (merge of #40), Stockfish `10aa82cd`, the flags above |
 | Rust after | `bd484543`, Stockfish `358d1948`, the same flags; `rust/` is identical on `master` |
 | C++ before | the baseline executable `nayeem-cpp-baseline-20261221`, AVX-VNNI |
-| C++ after | `77b4fd0a`, `make profile-build ARCH=native COMP=mingw`, GCC 16.2.0; `src/` is identical on `master` |
+| C++ after | `77b4fd0a`, `make profile-build ARCH=native COMP=mingw`, GCC 16.2.0; `src/` is identical on `master`. A separate PGO build from the one before, with its own profile |
 
 | Workload | Threads, processors |
 | --- | --- |
@@ -481,7 +482,7 @@ The engines of the owner's ChessBase session were not running; other programs us
 | Held out | The 40 positions outside the bench: depth 13 with 1 thread; 500,000 nodes each with 4 and 8 threads |
 
 **Rust against C++**, speed (nodes per second) within each round, with the same Stockfish
-version on both sides; per cycle in brackets:
+version on both sides, with the 95 % interval and the same per cycle:
 
 | Workload | After the update | Before the update |
 | --- | --- | --- |
@@ -494,7 +495,19 @@ version on both sides; per cycle in brackets:
 
 For the same work the Rust engine needs 1.08 times the time of the C++ engine on the bench
 positions (1 to 8 threads) and 1.03 to 1.04 times on the held-out positions. With one thread
-both search exactly the same nodes; with several threads the counts differ by less than 0.1 %.
+both search exactly the same nodes; with several threads the medians of the counts differ by
+less than 0.1 %, single rounds by up to 1.3 %.
+
+**Each engine after the update against itself before**, speed within each round:
+
+| Workload | Rust | C++ |
+| --- | --- | --- |
+| 1 thread, bench | 0.924 (0.908 to 0.940) | 0.953 (0.935 to 0.973) |
+| 1 thread, held out | 1.011 (0.969 to 1.062) | 0.988 (0.941 to 1.041) |
+| 4 threads, bench | 0.995 (0.967 to 1.021) | 0.970 (0.946 to 0.995) |
+| 4 threads, held out | 1.003 (0.977 to 1.034) | 0.967 (0.947 to 0.987) |
+| 8 threads, bench | 0.983 (0.930 to 1.026) | 0.980 (0.951 to 1.013) |
+| 8 threads, held out | 0.999 (0.967 to 1.034) | 0.942 (0.912 to 0.971) |
 
 Medians of the 12 rounds; the variation is the coefficient of variation of the speed:
 
@@ -536,12 +549,18 @@ What this shows:
   (0.908 to 0.940). The wall time of `bench 16 1 13` grows by 10 % in C++ and 13.5 % in Rust.
   On the held-out positions and with several threads the speed of the Rust engine is unchanged
   (0.98 to 1.01).
-- **One shift:** with one thread on the bench positions the gap per cycle grew from 0.963 to
-  0.936, and the intervals do not overlap. The held-out positions and the runs with 4 and 8
-  threads do not show it; there the ratio is the same or higher than before. If the ported
-  code itself were slower in Rust, the held-out positions would show it too. More likely the
-  bench positions now spend more of their nodes in parts where the Rust engine is relatively
-  slower. This was not investigated further (#19).
+- **The C++ engine became slower with 4 and 8 threads** (0.94 to 0.97 in three of the four
+  workloads). Its two executables are separate PGO builds, so the update and the build are
+  not separated here, and this is not attributed to either. It is why Rust against C++ is
+  higher than before with 4 and 8 threads: the reference became slower, not the Rust engine
+  faster.
+- **One shift against the C++ engine:** with one thread on the bench positions the gap per
+  cycle grew from 0.963 to 0.936, and the intervals do not overlap. Here the Rust engine lost
+  more per node through the update than the C++ engine (0.924 against 0.953). The held-out
+  positions do not show it. If the ported code itself were slower in Rust, the held-out
+  positions would likely show it too. Possible causes are that the bench positions now spend
+  more of their nodes in parts where the Rust engine is relatively slower, or the difference
+  between the two C++ builds. This was not investigated further (#19).
 
 ## What remains
 
