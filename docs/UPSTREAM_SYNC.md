@@ -44,8 +44,8 @@ class from the names of the files until the commit has a line in the ledger.
 | Upstream | Date | Subject | Class | C++ | Rust | Note |
 | --- | --- | --- | --- | --- | --- | --- |
 | `7323f328` | 2026-12-21 | Simplify Stockfish installation on Android | build | Not applicable | Not applicable | Changes only the release workflows of Stockfish, which were removed here. Bench unchanged. |
-| `468ae11e` | 2026-12-21 | Hindsight depth increase for a record eval gain | search | Ported | Pending | `search.cpp`, `search.h`. New bench 2363272. C++: #42. |
-| `358d1948` | 2026-12-21 | Remove a redundant condition | search | Ported | Pending | `search.cpp`. Bench unchanged, but searches with mate scores change. C++: #42. |
+| `468ae11e` | 2026-12-21 | Hindsight depth increase for a record eval gain | search | Ported | Ported | `search.cpp`, `search.h`. New bench 2363272. C++: #42, Rust: #43. |
+| `358d1948` | 2026-12-21 | Remove a redundant condition | search | Ported | Ported | `search.cpp`. Bench unchanged, but searches with mate scores change. C++: #42, Rust: #43. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).

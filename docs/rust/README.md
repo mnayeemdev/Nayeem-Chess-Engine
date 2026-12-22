@@ -27,9 +27,10 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the tag `nayeem-cpp-baseline-20261221`, described in
-[CPP_BASELINE.md](CPP_BASELINE.md). Later changes of Stockfish are collected in the
-[ledger](../UPSTREAM_SYNC.md).
+The reference is the C++ engine at Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`.
+The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
+`nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
+Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
 
 ## Building
 
@@ -56,12 +57,16 @@ In PowerShell, set `$env:RUSTFLAGS = "-C target-cpu=x86-64-v3"` first.
 
 All results are for the Rust engine against the C++ reference. Exact agreement is possible
 because a search with one thread is deterministic. "Equal" means the complete text output,
-without times and speeds. The numbers are the sum of several runs.
+without times and speeds. The numbers are the sum of several runs, up to Stockfish `10aa82cd`.
+After the update to `358d1948` everything was compared again on 22 December 2026, with no
+difference: perft, 21,623 positions, the FENs, `eval` of 5,418 positions, 400 searches, 412
+with clocks, 100 with Skill Level, the option changes and 2,000 positions with 5-piece
+tablebases.
 
 | Check | Result |
 | --- | --- |
-| `bench` | 2253975 nodes, as in C++, on Windows and Linux |
-| The same with scalar, AVX2 and AVX-VNNI code | 2253975 each |
+| `bench` | 2363272 nodes, as in C++, on Windows and Linux (2253975 up to `10aa82cd`) |
+| The same with scalar, AVX2 and AVX-VNNI code | 2363272 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
