@@ -11,7 +11,7 @@ repeat the update later.
 | Commit | `358d194869379c360bc59992efd73783fbd203ee` |
 | Commit date | 2026-12-21 15:30:37 +0100 |
 | Subject | Remove a redundant condition |
-| Bench | 2363272, from `468ae11e`, the last functional change before the pin |
+| Bench | 2363272, from `468ae11e`, the last commit before the pin that changed the bench |
 | Network | `nn-f12a5c2e781c.nnue` |
 
 This is a development version newer than Stockfish 19, not a release. The migration of

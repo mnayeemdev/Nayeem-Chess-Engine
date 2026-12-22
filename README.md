@@ -13,12 +13,13 @@ The search, the evaluation and the neural network are the work of the
 book, and is **not stronger than Stockfish**: with the default options both search
 exactly the same moves.
 
-There are two versions, which search the same:
+There are two versions, which search the same. The published preview v11.0.0-rc.1 is older:
+it was made at Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseline-20261221`.
 
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.0 Chess Engine, Rust Preview** | For public testing | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
-| C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261221`. Build it as described below. |
+| C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster: it reaches about 95 % of the speed of the C++ version. No
 match between them has been played yet.
