@@ -52,6 +52,9 @@ RUSTFLAGS="-C target-cpu=x86-64-v3" cargo build --release --locked
 
 In PowerShell, set `$env:RUSTFLAGS = "-C target-cpu=x86-64-v3"` first.
 
+A build with profile-guided optimization needs another Windows target and is described in
+[PGO.md](PGO.md).
+
 ## Validation
 
 All results are for the Rust engine against the C++ reference. Exact agreement is possible

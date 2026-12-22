@@ -1,7 +1,8 @@
 # Performance review of the Rust engine
 
-Issue #19. Measured on 22 December 2026 on one computer. Where the time goes, what was tried,
-and what remains. The numbers hold for this processor and these builds.
+Issue #19, and issue #20 for profile-guided optimization. Measured on 22 December 2026 on one
+computer. Where the time goes, what was tried, and what remains. The numbers hold for this
+processor and these builds.
 
 ## Summary
 
@@ -35,6 +36,10 @@ and what remains. The numbers hold for this processor and these builds.
   - no gain in playing strength is shown: no games were played.
 - **Most of the gap remains.** After the change the Rust engine reaches 0.944 (0.934 to 0.955)
   of the C++ baseline executable with one thread and 0.929 (0.915 to 0.941) with eight.
+- **PGO for Rust works only with another Windows target and gives no measurable gain:**
+  `x86_64-pc-windows-gnullvm` with PGO against the same without, 1.001 (0.988 to 1.015) with
+  one thread and 0.996 (0.983 to 1.010) with eight, the same on held-out positions. See
+  [profile-guided optimization](#profile-guided-optimization).
 
 ## Versions
 
@@ -67,8 +72,10 @@ C++ build `USE_PEXT` only turns on the prefetch of the next tile in the accumula
 which the Rust engine also does.
 
 **Rust PGO is not possible with this toolchain.** `-Cprofile-generate` fails with
-`error[E0463]: can't find crate for profiler_builtins`: the `x86_64-pc-windows-gnu` toolchain
-has no profiler runtime. The MSVC toolchain is not installed. This is issue #20.
+`error[E0463]: can't find crate for profiler_builtins`: the Rust packages for
+`x86_64-pc-windows-gnu` have no profiler runtime. With `x86_64-pc-windows-gnullvm` it works,
+but gives no measurable gain; see [profile-guided optimization](#profile-guided-optimization)
+below and [PGO.md](PGO.md) (issue #20).
 
 ## Method
 
@@ -377,6 +384,77 @@ On the final head of the pull request, which adds the second unit test:
 Move generation, NNUE and the multithreaded search are not changed. Searches with several
 threads ran in every measurement with eight threads without an error.
 
+## Profile-guided optimization
+
+Issue #20, measured on 22 December 2026 after the merge of the kept change (`3f058408`).
+How to build it is in [PGO.md](PGO.md).
+
+**Why it failed.** The Rust packages for `x86_64-pc-windows-gnu` contain no profiler runtime:
+Rust stopped building it for the MinGW targets in June 2024 because it was broken and untested
+there ([rust-lang/rust#122613](https://github.com/rust-lang/rust/pull/122613)). In the
+packages of Rust 1.100.1 `rust-std` for `windows-gnu` has no `libprofiler_builtins`, those for
+`windows-gnullvm` and `windows-msvc` have it. A profile from another target does not help the
+`windows-gnu` build: the symbol names contain a hash that depends on the target, and the
+compiler found no profile for 391 functions of the engine.
+
+**Route.** `x86_64-pc-windows-gnullvm` with the same rustc 1.100.1 (LLVM 23.1.5), the linker of
+MSYS2 CLANG64 and `llvm-profdata` of the toolchain (`llvm-tools`). The MSVC target would also
+work but needs the Visual Studio Build Tools, which are not installed here (administrator
+rights and the Visual Studio licence). Training: `scripts/rust_pgo.py`, self-play games, a game
+with eight threads on a clock, Chess960, perft and evaluation. The bench positions and the 40
+UHO positions below were not used for training.
+
+**Builds**, all of the same source and with the same options for AVX-VNNI as in this review:
+
+| Name | Target | PGO |
+| --- | --- | --- |
+| Rust GNU | `x86_64-pc-windows-gnu`, as the packages | no |
+| Rust gnullvm | `x86_64-pc-windows-gnullvm` | no |
+| Rust gnullvm PGO | `x86_64-pc-windows-gnullvm` | yes |
+| C++ GCC PGO | the baseline executable | yes |
+
+All four in every round, in random order, as in the [method](#method). PGO against the same
+target without PGO:
+
+| Workload | Rounds | Ratio | Per cycle |
+| --- | --- | --- | --- |
+| One thread, `bench 16 1 13` | 20 | 1.001 (0.988 to 1.015) | 1.000 (0.987 to 1.012) |
+| One thread, the 40 held-out UHO positions, depth 13 | 20 | 1.020 (1.001 to 1.041) | 0.999 (0.991 to 1.008) |
+| Eight threads, 12 bench positions with 1 million nodes | 20 | 0.996 (0.983 to 1.010) | 0.997 (0.982 to 1.011) |
+| Eight threads, the 40 held-out positions with 500,000 nodes | 16 | 0.996 (0.985 to 1.006) | 0.997 (0.986 to 1.007) |
+| `tests/speed.py --rounds 20 --cpus 4` | 20 | 1.004 (0.971 to 1.033) | |
+| `tests/speed.py --rounds 20 --threads 8 --hash 128`, performance cores | 20 | 1.004 (0.981 to 1.027) | |
+
+**No measurable gain.** The one interval above 1, with one thread on the held-out positions,
+comes from the clock: per cycle it is 0.999. The change of target alone makes no clear
+difference either: Rust GNU against Rust gnullvm 1.018 (0.995 to 1.040) with one thread, per
+cycle 0.997, and 0.992 (0.980 to 1.005) with eight. The C++ baseline executable against Rust
+gnullvm PGO: 1.039 (1.019 to 1.060) with one thread on the held-out positions, 1.077 (1.054 to
+1.099) and 1.058 (1.049 to 1.067) with eight. With one thread on `bench` two C++ runs met
+bursts of other load (11 and 17 logical processors), so its interval there is wide: 0.990
+(0.876 to 1.073), median of the rounds 1.062.
+
+This agrees with the C++ engine: Clang's PGO, which is LLVM's like rustc's, gave it no gain
+either, 1.011 (0.984 to 1.037) with one thread and 0.973 (0.942 to 0.998) with eight (see
+above), while GCC's PGO gives 3 to 6 %.
+
+Conditions: two chess engines of a running ChessBase session, not stopped, kept other
+programs at 6 to 7 logical processors on average, and the clock at about 137 % with one thread
+instead of about 170 % in the morning. Paired rounds and the ratio per cycle limit the effect.
+
+**Correctness of the PGO build:** `bench` 2253975 and no profile warning (a deliberately
+mismatched profile gave 12); unit tests of the target 18 of 18, also with assertions;
+`tests/nayeem.py` 25 of 25; `tests/differential.py` against the C++ baseline executable, every
+part, tablebases up to 5 pieces: no difference; `tests/stability.py` for 150 seconds: 98
+games with changing threads, hash and pondering, no crash, illegal move or loss on time. The
+executable imports only Windows libraries and the Universal C Runtime and runs from an empty
+folder with only the Windows folders on the path.
+
+**Reproducibility:** two trainings give different profiles, because the game on a clock
+with eight threads depends on timing, and different code: a line diff of the two
+disassemblies has 30,817 changed lines, of about 146,500 instructions each. Both have the
+same `bench`. The build without PGO is reproducible apart from the link time.
+
 ## What remains
 
 - **About 6 % with one thread and 9 % with eight against the same C++ built with Clang**,
@@ -384,8 +462,9 @@ threads ran in every measurement with eight threads without an error.
   further, the hot functions would have to be compared instruction by instruction, or measured
   with hardware counters (branch misses, cache misses), which need administrator rights on
   Windows or a Linux system with `perf`.
-- **PGO** gives the C++ baseline 3 to 6 % with GCC. For Rust it needs another toolchain, see
-  issue #20.
+- **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
+  nothing measurable for Rust, see [below](#profile-guided-optimization). What GCC's PGO
+  achieves would have to be found and reproduced in the code itself.
 - **Stack probes** in the NNUE functions, about 0.5 %. Removing them means lists of indices
   instead of references in `Rows`, a larger change for a gain below the resolution of these
   measurements.
