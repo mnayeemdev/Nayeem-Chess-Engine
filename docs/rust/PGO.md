@@ -61,8 +61,16 @@ On Linux the usual target has the runtime: `python3 scripts/rust_pgo.py`.
 
 `x86_64-pc-windows-msvc` also has the runtime, but needs the Visual Studio Build Tools
 (`link.exe` and the Windows SDK). They are not installed on the computer of these
-measurements, and installing them needs administrator rights and the Visual Studio licence,
-so this route was not tested.
+measurements (installing them needs administrator rights and the Visual Studio licence), so
+its speed was not measured. The workflow below builds it on GitHub's Windows runners, which
+have the Build Tools, with a static C runtime:
+
+```bash
+RUSTFLAGS="-C target-feature=+crt-static" python scripts/rust_pgo.py --target x86_64-pc-windows-msvc
+```
+
+There, on 22 December 2026, it had no profile warning, the expected `bench`, passed the 25 UCI
+tests and imported only Windows libraries, not even the Universal C Runtime.
 
 ## What the script does
 
@@ -88,7 +96,8 @@ so this route was not tested.
 
 Instrumented builds, profiles and executables stay in `rust/target/pgo`, outside Git. The
 [workflow `Rust PGO`](../../.github/workflows/rust-pgo.yml) runs the script on Linux and on
-Windows with `x86_64-pc-windows-gnullvm` when the Rust code changes.
+Windows with `x86_64-pc-windows-gnullvm` and `x86_64-pc-windows-msvc` when the script, the
+workflow or the Rust version changes, and can be started by hand.
 
 ## Limits
 

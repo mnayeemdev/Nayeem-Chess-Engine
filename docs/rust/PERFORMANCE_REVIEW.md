@@ -398,9 +398,10 @@ packages of Rust 1.100.1 `rust-std` for `windows-gnu` has no `libprofiler_builti
 compiler found no profile for 391 functions of the engine.
 
 **Route.** `x86_64-pc-windows-gnullvm` with the same rustc 1.100.1 (LLVM 23.1.5), the linker of
-MSYS2 CLANG64 and `llvm-profdata` of the toolchain (`llvm-tools`). The MSVC target would also
-work but needs the Visual Studio Build Tools, which are not installed here (administrator
-rights and the Visual Studio licence). Training: `scripts/rust_pgo.py`, self-play games, a game
+MSYS2 CLANG64 and `llvm-profdata` of the toolchain (`llvm-tools`). The MSVC target also works,
+on GitHub's runners (no profile warning, `bench`, UCI tests), but its speed was not measured:
+it needs the Visual Studio Build Tools, which are not installed here (administrator rights and
+the Visual Studio licence). Training: `scripts/rust_pgo.py`, self-play games, a game
 with eight threads on a clock, Chess960, perft and evaluation. No bench position was searched,
 but two of the five perft positions are bench positions. The 40 UHO positions below were not
 used for training.
