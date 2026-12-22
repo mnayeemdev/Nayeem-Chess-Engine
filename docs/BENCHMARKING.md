@@ -139,7 +139,10 @@ Results, Elo of the first engine with its 95 % interval:
   second of the C++ engine, paired by game; the same measurement gives 1.006 (0.993 to 1.018)
   for the two C++ engines of A2.
 
-**The sequential test for a stable release has not been played.** With the bounds −3 and +1
+**The sequential test for a stable release has not been played.** On 22 December 2026 the
+owner decided to release 11.0.0 without it, to keep B as preliminary evidence, and to accept
+C2 as the check for crashes and losses on time with eight threads; C stays reported as it
+is. For a later test: with the bounds −3 and +1
 Elo (logistic) and 5 % error rates, Wald's approximation with the variance of the pairs of B
 gives an average of about 9,500 games when the true difference is at a bound and 15,500 near
 the middle. At the rate of B, about 960 games an hour, that is 10 to 16 hours of the whole
