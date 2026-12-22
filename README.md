@@ -21,8 +21,9 @@ it was made at Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseli
 | **Nayeem 11.0 Chess Engine, Rust Preview** | For public testing | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
 | C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
-The Rust version is not faster: it reaches about 95 % of the speed of the C++ version. No
-match between them has been played yet.
+The Rust version is not faster: it reaches 92 to 97 % of the speed of the C++ version. In a
+first match of 1,000 games with one thread it scored −4.5 ± 10.5 Elo against it: not enough
+games to exclude a small loss, and no evidence that it is stronger.
 
 | | |
 | --- | --- |
@@ -151,8 +152,10 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
 ## Known limitations
 
 - The limits of the Rust version are in its [description](docs/rust/README.md#not-tested).
-- Use in a GUI is tested only a little, and only with the C++ version. The owner loaded the engine in Fritz and played two
-  games with it. All other tests used the UCI protocol directly.
+- Use in a GUI is tested only a little. In Fritz the owner played 10 blitz games of the C++
+  version and 20 of the Rust preview against Stockfish, all ended by Fritz with agreed draws.
+  The complete test in Fritz and a second program is still open (#29). All other tests used
+  the UCI protocol directly.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
 - The book misses positions where a pawn could capture en passant but the capture is illegal,

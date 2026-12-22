@@ -6,8 +6,10 @@ licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas be
 [Stockfish developers](../../AUTHORS).
 
 **Status: preview.** The engine is complete and searches exactly what the C++ engine
-searches. It is about 5 % slower than the C++ engine, and its playing strength has not been
-measured in a match. The C++ engine remains the reference and the fallback.
+searches. It is 3 to 10 % slower than the C++ engine, depending on positions and threads. A
+first match against it gave no
+clear difference, but too few games to exclude a small loss. The C++ engine remains the
+reference and the fallback.
 
 ## What is written in Rust
 
@@ -80,6 +82,7 @@ tablebases.
 | Searches after changes of options | Equal, 13 changes, 78 searches |
 | Syzygy, 3 and 4 pieces, with and without DTZ files | Equal, 2,800 positions, with searches for about a third of them |
 | Syzygy with 5 pieces, 5 tables with WDL and DTZ, among them KPPvKP | Equal, 4,300 positions. Tested after the preview was built. |
+| Syzygy with 5 pieces, 24 tables with WDL and DTZ, 5 of them with pawns on both sides (KBPvKP, KNPvKP, KPPvKP, KQPvKP, KRPvKP), `Syzygy50MoveRule`, `SyzygyProbeLimit` | Equal, 10,000 positions with up to 5 pieces, about half of them from the 24 tables, 22 December 2026 (#15) |
 | Damaged tablebase files | Same exit codes for 60 sets of files, no crash or hang |
 | Incremental evaluation against a computation from the start | Equal, unit test |
 | `tests/nayeem.py`, UCI and opening book | All 25 tests pass |
@@ -87,6 +90,7 @@ tablebases.
 | Assertions and overflow checks | Unit tests and `bench` pass |
 | ThreadSanitizer | No report: `bench` with 4 threads, all instrumented tests, book tests |
 | Complete games with a clock, 1 to 4 threads, moves checked by the C++ engine | 107 games and 16,151 plies without crash, illegal move or loss on time |
+| The same at Stockfish `358d1948`, 20 minutes, 4 games at a time on the performance cores, 22 December 2026 | 1,649 games and 243,995 plies without crash, illegal move or loss on time |
 | Random `go`, `stop`, `ponderhit` and option changes | 3,166 searches, one `bestmove` each |
 
 Repeat them with
@@ -102,10 +106,21 @@ The [workflow](../../.github/workflows/nayeem.yml) runs most of them for every p
 
 ## Speed
 
-Intel Core i9-14900HX, Windows 11, 21 December 2026. `tests/speed.py`, `bench` with depth 13,
-engines in alternating order on the same performance cores. The C++ engine is the baseline
-executable, compiled with GCC for this processor and with profile-guided optimization, which
-the Rust builds do not have.
+Intel Core i9-14900HX, Windows 11, 22 December 2026, both engines at Stockfish `358d1948`.
+The engines ran one at a time on the same performance cores, in 12 paired rounds. The C++
+engine is compiled with GCC for this processor and with profile-guided optimization, which
+the Rust build does not have. Speed of the Rust build for AVX-VNNI compared with C++, with the
+95 % interval:
+
+| Threads | Bench positions | 40 positions outside the bench |
+| --- | --- | --- |
+| 1 | 92 % (90 to 95 %) | 97 % (94 to 100.5 %) |
+| 4 | 92 % (89 to 94 %) | 97 % (94 to 99 %) |
+| 8 | 93 % (89 to 96 %) | 96 % (93 to 99 %) |
+
+Inside the match games the Rust engine searched 92 % of the nodes per second of the C++ engine
+with one thread and 91 % with eight. Before the update, on 21 December 2026 with
+`tests/speed.py` and `bench` with depth 13:
 
 | Build | Threads | Speed compared with C++ | 95 % interval |
 | --- | --- | --- | --- |
@@ -121,12 +136,35 @@ the Rust builds do not have.
 | From `stop` to `bestmove`, median | 0.3 ms | 0.3 ms |
 | From `stop` to `bestmove`, longest | 110 ms | 110 to 120 ms |
 
-Where the difference comes from, and what was tried against it: the
-[performance review](PERFORMANCE_REVIEW.md) of 22 December 2026.
+Where the difference comes from, what was tried against it, and all numbers of the new
+measurement: the [performance review](PERFORMANCE_REVIEW.md) of 22 December 2026.
 
-**Strength:** no match has been played. With one thread and the same number of nodes both
-engines choose the same moves. On a clock the Rust engine searches somewhat fewer nodes, so
-it should be expected to be slightly weaker, not stronger.
+**Strength.** With one thread and the same number of nodes both engines choose the same
+moves, so on a clock only the speed and the use of time can make a difference. Matches of 22
+December 2026 against the C++ engine, both at Stockfish `358d1948`, 10 s + 0.1 s, paired
+openings, [details](../BENCHMARKING.md#matches-of-22-december-2026):
+
+| Threads | Games | Rust: wins, losses, draws | Elo of Rust, 95 % | Losses on time, crashes, illegal moves |
+| --- | --- | --- | --- | --- |
+| 1 | 1,000 | 237, 250, 513 | −4.5 (−15.0 to +6.0) | none |
+| 8, not bound to processors | 100 | 23, 23, 54 | 0.0 (−34.8 to +34.8) | 6 losses on time: Rust 2, C++ 4 |
+| 8, bound to the performance cores | 100 | 22, 25, 53 | −10.4 (−43.1 to +22.2) | none |
+
+This is an estimate, not proof of equal strength: the interval includes a loss of more than 3
+Elo. The Rust engine should still be expected to be slightly weaker, not stronger. Inside
+the games it searched 0.921 (0.916 to 0.926) of the nodes per second of the C++ engine with
+one thread and 0.905 (0.892 to 0.919) with eight.
+
+With eight threads and without binding to processors both engines lost games on time on this
+computer: single moves ran at a quarter of the usual speed, as often for the C++ engine as for
+the Rust engine. A `Move Overhead` of 100 ms did not prevent it. The cause is the missing
+binding; how exactly it slows the engines was not established. Bound to the performance
+cores, neither engine lost on time.
+
+The 20 blitz games of the preview against Stockfish that the owner played in Fritz on 22
+December 2026 (and 10 of the C++ engine the day before) were all ended by Fritz with agreed
+draws between ply 24 and 102, at evaluations of 0.00 or within 0.04 pawns of it. They say
+nothing about strength.
 
 ## Differences from the C++ engine
 
@@ -146,7 +184,7 @@ it should be expected to be slightly weaker, not stronger.
 
 ## Not tested
 
-- Tablebases with 6 or more pieces, and most of those with 5.
+- Tablebases with 6 or more pieces, and the 5-piece tables other than the 24 tested.
 - Processors without AVX2. The code for them was run on a newer processor, and the portable
   executable was checked for newer instructions outside of the parts that are chosen at the
   start.
@@ -175,4 +213,16 @@ Tables that threads use together consist of atomic integers with relaxed order, 
 2. A test in Fritz and at least one other chess program.
 3. At least 20 tables with 5 pieces.
 4. A test on a processor without AVX2 and on an AMD processor.
-5. No open bug that affects results or stability.
+5. A long stability test.
+6. No open bug that affects results or stability.
+
+State on 22 December 2026: **not met, the version stays a preview.**
+
+| Condition | State | Issue |
+| --- | --- | --- |
+| 1. Match | Open. 1,200 games, no crash; no loss on time where the engines were bound to processors. The sequential test needs the owner's decision on its bounds and 10 to 16 hours of the computer. | #23, #24 |
+| 2. Fritz and another program | Open, needs the owner. The UCI output is correct; the speed display in Fritz is not explained yet. | #29 |
+| 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
+| 4. Without AVX2 and AMD | Open, no such computer available | #17 |
+| 5. Long stability test | Open: the eight hours of #28 were not run; 20 minutes passed, see [Validation](#validation) | #28 |
+| 6. No open bug | Met: no open issue reports such a bug | |
