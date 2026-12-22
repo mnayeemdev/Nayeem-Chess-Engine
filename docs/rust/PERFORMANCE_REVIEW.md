@@ -43,6 +43,20 @@ processor and these builds.
 - **After the update to Stockfish `358d1948`**, measured the same day: the Rust engine reaches
   0.92 to 0.93 of the speed of the C++ engine on the bench positions with 1, 4 and 8 threads,
   and 0.96 to 0.97 on held-out positions. See [after the update](#after-the-update-to-stockfish-358d1948).
+- **Second round, against official Stockfish `358d1948`:**
+  - The goal of a Rust engine 1 % faster than Stockfish was **not reached**.
+  - Three changes are kept, each without a change of the search:
+    - no stack probes in the network code;
+    - no clearing of the network input for every evaluation;
+    - `Position` on cache lines of its own, against false sharing with eight threads.
+  - Together they make the Rust engine 1.020 (1.002 to 1.039) times as fast with one thread on
+    the bench, and 1.021 and 1.029 with four and eight threads. On the held-out positions they
+    give 1.010, 1.011 and 1.023.
+  - Against official Stockfish with GCC PGO the Rust engine now reaches:
+    - 0.957 with one thread, 0.951 with four and 0.933 with eight on the bench positions;
+    - 0.97 on the held-out positions.
+  - Seven other attempts were rejected.
+  - See [the second round](#second-round-against-official-stockfish).
 
 ## Versions
 
@@ -562,6 +576,204 @@ What this shows:
   more of their nodes in parts where the Rust engine is relatively slower, or the difference
   between the two C++ builds. This was not investigated further (#19).
 
+## Second round: against official Stockfish
+
+Issue #19 again, measured on 22 December 2026 in the evening, with the method above. The goal was
+to make the Rust engine 1 % faster than official Stockfish of the same version. **It was not
+reached.**
+
+| Name | Build |
+| --- | --- |
+| Rust baseline | `ccaafe40` (`master`, the source of v11.0.0), the flags above |
+| Rust after | `3ead15c4`, three commits on `ccaafe40`, the same flags |
+| Stockfish | official `358d1948`, the same network `nn-f12a5c2e781c.nnue`, `make profile-build ARCH=x86-64-avxvnni COMP=mingw` with GCC 16.2.0 |
+| Stockfish, Clang | the same source, `make build ARCH=x86-64-avxvnni COMP=clang RTLIB=compiler-rt`, Clang 23.1.8, for the profiles with `-g` |
+
+Rust 1.100.1 with LLVM 23.1.5. The workloads are those of the previous section: `bench 16 1 13` on
+logical processor 4, 12 bench positions with 1 million nodes on 4 and 8 performance cores, and
+the 40 held-out positions.
+
+### Baseline
+
+Rust `ccaafe40` against official Stockfish, 12 paired rounds and one warm-up (seeds 2026122221
+to 2026122226). Other programs used 2.3 to 5.7 logical processors on average.
+
+| Workload | Speed | Per cycle | Median time, Rust and Stockfish |
+| --- | --- | --- | --- |
+| 1 thread, bench | 0.944 (0.901 to 0.988) | 0.953 (0.944 to 0.964) | 1,940 and 1,855 ms |
+| 1 thread, held out | 0.946 (0.925 to 0.967) | 0.967 (0.958 to 0.974) | 1,858 and 1,738 ms |
+| 4 threads, bench | 0.944 (0.925 to 0.967) | 0.932 (0.918 to 0.950) | 3,466 and 3,313 ms |
+| 4 threads, held out | 0.958 (0.946 to 0.975) | 0.950 (0.941 to 0.960) | 7,798 and 7,434 ms |
+| 8 threads, bench | 0.911 (0.882 to 0.941) | 0.914 (0.883 to 0.946) | 2,139 and 1,935 ms |
+| 8 threads, held out | 0.944 (0.929 to 0.959) | 0.941 (0.925 to 0.959) | 4,739 and 4,490 ms |
+
+On the one-thread bench, the Nayeem C++ engine (`77b4fd0a`, the same `src/`) reaches 1.042 (1.008
+to 1.083) of official Stockfish, per cycle 1.006 (0.995 to 1.020); Stockfish built with Clang
+1.023 (0.992 to 1.058), per cycle 1.014 (1.000 to 1.030). The Rust engine against the Clang build:
+0.923 (0.875 to 0.966), per cycle 0.940 (0.924 to 0.955). So the 1 % target meant a gain of
+about 6 to 10 %.
+
+### Profiles
+
+Two profiles of each engine with one thread (`bench 16 1 16`) and one with eight threads (12
+bench positions with 4 million nodes), with the sampling profiler above. Milliseconds per run of
+about 10 s, Rust against Stockfish with Clang:
+
+| Part | 1 thread | 8 threads |
+| --- | --- | --- |
+| Network: updates of the accumulators | 2,490 against 2,546 | 1,833 against 1,861 |
+| Network: propagation | 1,034 against 1,250 | 848 against 1,011 |
+| Network: transformation | 306 against 230 | 234 against 181 |
+| Network: features | 603 against 760 | 535 against 634 |
+| Network: management of the accumulators | 332 (in the updates in C++) | 271 |
+| Everything else | 5,603 against 4,951 | 5,718 against 5,102 |
+
+The network is not slower in Rust. Everything else is about 650 ms, 6 % of the run, slower. By
+source file the largest differences seem to be `search.rs` (+260 ms) and `history.rs` (+280 ms), but
+most of this is attribution: the C++ engine books the wait for the prefetch of the hash table
+and the atomic loads of the history tables in `misc.h`. By compiled function, the updates of the
+history tables take the same time (191 against 189 ms), and `search` without the prefetch wait
+takes 1,157 against 1,118 ms. What remains is spread over making moves (about +240 ms with the
+prefetches), the sorting of the moves (about +150 ms), the stack probes and memory clearing in the
+network code (about 1 %) and many small differences.
+
+With eight threads one difference was new. The samples on the instructions after the increment
+and decrement of `game_ply` in `do_move` and `undo_move` rose from 4 of 11,782 in the profile
+with one thread to 164 of 26,143 with eight.
+`game_ply` is the last field of the 151 KB `Position` that each thread allocates on the shared
+heap, so another thread's data can share its cache line (false sharing).
+
+Three read-only audits checked the search side, the low-level code and the network and build
+settings. They used the profiles and the disassembly of both engines, and each proposed changes
+with evidence. The profiles, the disassembly notes and the patches are in
+`dist/perf-19-20261222/`.
+
+### Changes
+
+Each change was built alone on `ccaafe40`, gave `bench` 2363272, and was measured against the
+unchanged baseline with `tests/speed.py` on logical processor 4 (one thread), with the number of
+rounds given. With eight threads `tests/speed.py` searches a different number of nodes in each
+run and its intervals were 4 to 12 % wide, so the multi-thread effects were measured with the
+fixed node counts of the baseline.
+
+| # | Change | Result | Decision |
+| --- | --- | --- | --- |
+| 1 | Ranked sort: compare positions as `i32`. With `usize` LLVM used 64-bit lanes and 3 to 4 times the instructions of the C++ build for 16 and 32 moves | 1.007 (0.996 to 1.016), 1.006 (0.994 to 1.015) in 40 rounds each, 1.002 (0.996 to 1.009) in 100 | Rejected: positive in every run, but no interval entirely above 1 |
+| 1b | On 1: up to two moves before the call of the sort, which saves 10 vector registers first | against 1: 0.994 (0.980 to 1.009), 60 rounds | Rejected |
+| 1c | On 1: `ScoredMove` without padding, copied as 8 bytes | against 1: 0.996 (0.974 to 1.016), 60 rounds | Rejected |
+| 2 | Accumulator updates: one list of at most 151 rows per side instead of two of 288, so no stack probes in `evaluate`, `forward` and `bring_to`; no zeroed temporary accumulation | 1.007 (1.001 to 1.012), 40 rounds | **Kept** (`d0604312`) |
+| 3 | One transformed input per accumulator stack instead of clearing 1 KB per evaluation | 1.006 (0.991 to 1.019) in 40 rounds, 1.011 (1.002 to 1.019) in 100 | **Kept** (`755fc259`) |
+| 4 | Move generation: the length of the list stored once per bitboard instead of per move | 0.994 (0.982 to 1.000), 40 rounds | Rejected |
+| 5 | `Position` aligned to 128 bytes, against false sharing | one thread: 1.003 (0.978 to 1.018), 40 rounds. On 2 and 3, against 2 and 3: 8 threads 1.035 (1.011 to 1.060), 20 rounds; 4 threads 1.014 (1.006 to 1.022), 16 rounds | **Kept** (`3ead15c4`) |
+| 6 | `compute_threats` returns one value instead of the array | 0.998 (0.989 to 1.018), 40 rounds | Rejected |
+| 7 | `StateInfo` aligned to 64 bytes (320 instead of 296 bytes) | 0.998 (0.990 to 1.006), 100 rounds | Rejected |
+| 8 | Build: `-C target-cpu=x86-64` with the same 19 features instead of `x86-64-v3`. Removes 212 of 215 `xor` instructions that LLVM puts before `tzcnt`, `lzcnt` and `popcnt` for older processors | 1.004 (0.993 to 1.014), 100 rounds | Rejected |
+
+Change 5 was measured on top of 2 and 3. Alone against the baseline with eight threads it gave
+1.012 (0.990 to 1.038) in 16 rounds, which is not conclusive. The profile of the result confirms
+the cause: with eight threads, the samples after the updates of `game_ply` fell from 6.3 to 0.7
+per thousand. Change 1 is probably a small gain, but it was not proven, so it stays out.
+
+Not tried: issuing the prefetches of the history tables before the new state is written
+(expected 0 to 0.7 %, low confidence), splitting `see_ge` at its early exits, narrower fields in
+`DirtyPiece`, the inlining threshold that Stockfish's Makefile passes to Clang, and code
+alignment.
+
+### Result
+
+`3ead15c4` against the baseline and against official Stockfish, in the same rounds: 16
+paired rounds (12 for the held-out positions with 4 and 8 threads) and one warm-up (seeds
+2026122261 to 2026122266). Other programs used 2.5 to 5.8 logical processors (median).
+
+| Workload | After against before | After against Stockfish | Before against Stockfish |
+| --- | --- | --- | --- |
+| 1 thread, bench | **1.020** (1.002 to 1.039), per cycle 1.013 (1.006 to 1.022) | 0.957 (0.931 to 0.979) | 0.938 (0.919 to 0.957) |
+| 1 thread, held out | **1.010** (0.995 to 1.025), per cycle 1.011 (1.004 to 1.017) | 0.973 (0.957 to 0.987) | 0.963 (0.949 to 0.978) |
+| 4 threads, bench | **1.021** (1.008 to 1.037), per cycle 1.026 (1.015 to 1.039) | 0.951 (0.942 to 0.959) | 0.931 (0.916 to 0.944) |
+| 4 threads, held out | **1.011** (1.005 to 1.017), per cycle 1.017 (1.014 to 1.022) | 0.971 (0.965 to 0.977) | 0.961 (0.955 to 0.968) |
+| 8 threads, bench | **1.029** (1.002 to 1.057), per cycle 1.035 (1.007 to 1.064) | 0.933 (0.918 to 0.948) | 0.907 (0.886 to 0.929) |
+| 8 threads, held out | **1.023** (1.006 to 1.041), per cycle 1.025 (1.009 to 1.042) | 0.970 (0.958 to 0.982) | 0.948 (0.939 to 0.958) |
+
+`tests/speed.py`, `3ead15c4` against `ccaafe40`, one thread on processor 4, 100 rounds: **1.018
+(1.004 to 1.029)**.
+
+Medians:
+
+| Workload | Engine | Nodes | Time, ms | Nodes per second | Variation |
+| --- | --- | --- | --- | --- | --- |
+| 1 thread, bench | Rust before | 2,363,272 | 1,888 | 1,251,402 | 5.2 % |
+| | Rust after | 2,363,272 | 1,842 | 1,282,646 | 4.5 % |
+| | Stockfish | 2,363,272 | 1,778 | 1,328,801 | 4.7 % |
+| 1 thread, held out | Rust before | 1,807,200 | 1,780 | 1,015,566 | 2.7 % |
+| | Rust after | 1,807,200 | 1,766 | 1,023,330 | 2.4 % |
+| | Stockfish | 1,807,200 | 1,726 | 1,047,348 | 1.7 % |
+| 4 threads, bench | Rust before | 12,015,938 | 3,432 | 3,501,411 | 2.3 % |
+| | Rust after | 12,016,756 | 3,396 | 3,538,296 | 1.2 % |
+| | Stockfish | 12,016,540 | 3,226 | 3,725,907 | 1.2 % |
+| 4 threads, held out | Rust before | 20,048,049 | 7,352 | 2,726,756 | 0.8 % |
+| | Rust after | 20,053,729 | 7,266 | 2,759,250 | 0.6 % |
+| | Stockfish | 20,052,280 | 7,052 | 2,842,722 | 1.0 % |
+| 8 threads, bench | Rust before | 12,034,995 | 2,178 | 5,525,666 | 4.0 % |
+| | Rust after | 12,037,153 | 2,112 | 5,702,216 | 3.6 % |
+| | Stockfish | 12,032,954 | 1,978 | 6,086,178 | 3.9 % |
+| 8 threads, held out | Rust before | 20,104,234 | 4,596 | 4,374,296 | 1.6 % |
+| | Rust after | 20,117,637 | 4,516 | 4,451,142 | 1.9 % |
+| | Stockfish | 20,104,791 | 4,382 | 4,590,584 | 1.3 % |
+
+These are the results of a repeat. A first run of the same comparison, an hour earlier, was
+disturbed by a build of another project on the same computer (up to 29 logical processors
+busy). Its 4-thread results varied by 21 to 38 % and are not used. The others are less clear
+than the repeat:
+- one thread: 1.007 (0.984 to 1.032) on the bench and 0.985 (0.957 to 1.012) on the held-out
+  positions; `tests/speed.py` 1.005 (0.989 to 1.028) in 40 rounds;
+- eight threads: 1.029 (1.002 to 1.058) on the bench and 0.996 (0.968 to 1.018) on the
+  held-out positions; `tests/speed.py` 1.025 (0.976 to 1.045) in 20 rounds.
+
+What this shows:
+
+- **The Rust engine became faster by about 1 to 2 % with one thread and 1 to 3 % with four and
+  eight**, with the same search: the same nodes with one thread, and `bench` 2363272. All
+  intervals are above 1, except for the held-out positions with one thread in wall-clock time,
+  0.995 to 1.025; per cycle that is 1.004 to 1.017.
+- **It is still slower than official Stockfish:**
+  - with one thread 0.957 on the bench and 0.973 on the held-out positions;
+  - with four threads 0.951 and 0.971;
+  - with eight threads 0.933 and 0.970.
+
+  **The goal of 1 % faster than Stockfish was not reached;** it is 3 to 7 % away.
+- **No claim about playing strength.** A higher speed with the same search can only matter in
+  games with a clock; no games were played.
+
+### Correctness
+
+On `3ead15c4`:
+- `cargo fmt --check`, `cargo clippy --release --all-targets -- -D warnings`: no findings.
+- `cargo test --release`: 18 of 18. These include the perft suite, incremental against full
+  evaluation, and agreement of the scalar, AVX2 and AVX-VNNI variants of the network.
+- `tests/differential.py` against the C++ engine `77b4fd0a`, all parts except tablebases: no
+  difference. That is perft on 20 positions (13,237,177,237 nodes), 21,606 positions, 42 FENs,
+  5,308 evaluations, 400 searches, 394 searches with the clock, 100 with reduced strength, and
+  78 after changes of options.
+- `tests/nayeem.py`, UCI and opening book: 25 of 25 on the portable build and on the build with
+  `-C target-cpu=x86-64-v3`, the flags of the two Windows packages. Both give `bench` 2363272.
+- Multi-thread search: the differential searches and `tests/stability.py`.
+
+`tests/stability.py` for 120 seconds, games with a clock against the C++ engine as referee,
+with 1, 2 or 4 threads, alternately with the released 11.0.0 for AVX2 and the same build of the
+branch:
+- **Quiet computer:** two runs of each, no crash, illegal move or loss on time. The branch
+  played 314 and 325 games, 11.0.0 327 and 316.
+- **During the build of another project**, with up to 29 logical processors busy, both lost
+  games on time:
+  - 11.0.0 in one of two runs (0.020 s used with 0.019 s left);
+  - the branch in two of three (0.110 s with 0.028 s left, and 0.172 s with 0.124 s left, the
+    latter with 6 games at the same time).
+
+  An overloaded processor delays the answers of both versions in the same way. This is not a
+  difference between them. Losses on time of both the Rust and the C++ engine had already been
+  seen on this processor with 8 threads that were not bound to the performance cores, see the
+  [package README](../../packaging/README-windows.txt).
+
 ## What remains
 
 - **About 6 % with one thread and 9 % with eight against the same C++ built with Clang**,
@@ -572,15 +784,28 @@ What this shows:
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
   nothing measurable for Rust, see [below](#profile-guided-optimization). What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
-- **Stack probes** in the NNUE functions, about 0.5 %. Removing them means lists of indices
-  instead of references in `Rows`, a larger change for a gain below the resolution of these
-  measurements.
-- **Eight threads** were measured, not profiled.
+- **The stack probes** in the network code are gone since the second round (change 2), and
+  **eight threads** have been profiled once.
+- **The next candidates**, from the profiles and audits of the second round, each probably below
+  1 %:
+  - the sorting of the moves, still about 150 ms per 10 s run slower than in C++. Comparing as
+    `i32` (change 1) was positive in every run but not proven;
+  - making moves, about +240 ms including the prefetches. The prefetches of the history
+    tables wait for the new state, because their keys are read back from memory after it was
+    copied; issuing them from the local keys would avoid that;
+  - `see_ge` saves 8 general and 5 vector registers before its early exits;
+  - `DirtyPiece` stores 7 `usize` fields where C++ stores bytes;
+  - with eight threads, other shared or adjacent data, for example the 8-bit loads of the shared
+    history tables, which grow more than other code from one to eight threads.
+- **Gains below 1 % are hard to prove here.** With one thread, 40 rounds of `tests/speed.py`
+  give an interval of about ±1 %, 100 rounds about ±0.7 %. Two of the three kept changes needed
+  100 rounds or a second run.
 
 Limits of this review: one computer, a laptop whose clock depends on temperature, with other
-programs running; a profiler that samples the instruction pointer and attributes waits to the
-instruction after them; single profiles vary by about 2 %. Measurements with eight threads have
-fewer rounds and wider intervals.
+programs running (in the second round also a build of another project, which made some runs
+useless; they were repeated); a profiler that samples the instruction pointer and attributes
+waits to the instruction after them; single profiles vary by about 2 %. Measurements with eight
+threads have fewer rounds and wider intervals.
 
 ## Reproducing
 
@@ -597,5 +822,7 @@ python3 ../tests/speed.py <original> <changed> --rounds 20 --threads 8 --hash 12
 ```
 
 The raw results, the profiles, the patches of the rejected changes and the scripts of the
-harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` on the
-computer that measured.
+harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (first round)
+and `dist/perf-19-20261222/` (second round) on the computer that measured. Official Stockfish
+with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and
+`libc++.dll` on the `PATH` to run.
