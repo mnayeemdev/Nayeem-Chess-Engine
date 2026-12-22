@@ -611,7 +611,7 @@ On the one-thread bench, the Nayeem C++ engine (`77b4fd0a`, the same `src/`) rea
 to 1.083) of official Stockfish, per cycle 1.006 (0.995 to 1.020); Stockfish built with Clang
 1.023 (0.992 to 1.058), per cycle 1.014 (1.000 to 1.030). The Rust engine against the Clang build:
 0.923 (0.875 to 0.966), per cycle 0.940 (0.924 to 0.955). So the 1 % target meant a gain of
-about 6 to 10 %.
+about 5 to 11 % (1.01 divided by 0.911 to 0.958).
 
 ### Profiles
 
@@ -628,7 +628,9 @@ about 10 s, Rust against Stockfish with Clang:
 | Network: management of the accumulators | 332 (in the updates in C++) | 271 |
 | Everything else | 5,603 against 4,951 | 5,718 against 5,102 |
 
-The network is not slower in Rust. Everything else is about 650 ms, 6 % of the run, slower. By
+The C++ build also has 26 and 19 ms (the two profiles with one thread) and 16 ms (eight threads)
+of other network code. In total the network takes about the same time in both engines: with one
+thread 4,765 against about 4,810 ms, with eight threads 3,721 against 3,703 ms. Everything else is about 650 ms, 6 % of the run, slower. By
 source file the largest differences seem to be `search.rs` (+260 ms) and `history.rs` (+280 ms), but
 most of this is attribution: the C++ engine books the wait for the prefetch of the hash table
 and the atomic loads of the history tables in `misc.h`. By compiled function, the updates of the
@@ -650,29 +652,36 @@ with evidence. The profiles, the disassembly notes and the patches are in
 
 ### Changes
 
-Each change was built alone on `ccaafe40`, gave `bench` 2363272, and was measured against the
-unchanged baseline with `tests/speed.py` on logical processor 4 (one thread), with the number of
-rounds given. With eight threads `tests/speed.py` searches a different number of nodes in each
+Each change was built alone on `ccaafe40` (1b and 1c on 1), gave `bench` 2363272, and was
+measured against the unchanged baseline with `tests/speed.py` on logical processor 4 (one
+thread), with the number of rounds given. Changes 1 and 2 were also measured in 30 paired rounds
+of the harness (20 on the held-out positions), in the same rounds as the baseline. With eight threads `tests/speed.py` searches a different number of nodes in each
 run and its intervals were 4 to 12 % wide, so the multi-thread effects were measured with the
 fixed node counts of the baseline.
 
 | # | Change | Result | Decision |
 | --- | --- | --- | --- |
-| 1 | Ranked sort: compare positions as `i32`. With `usize` LLVM used 64-bit lanes and 3 to 4 times the instructions of the C++ build for 16 and 32 moves | 1.007 (0.996 to 1.016), 1.006 (0.994 to 1.015) in 40 rounds each, 1.002 (0.996 to 1.009) in 100 | Rejected: positive in every run, but no interval entirely above 1 |
+| 1 | Ranked sort: compare positions as `i32`. With `usize` LLVM used 64-bit lanes and 3 to 4 times the instructions of the C++ build for 16 and 32 moves | 1.007 (0.996 to 1.016), 1.006 (0.994 to 1.015) in 40 rounds each, 1.002 (0.996 to 1.009) in 100. Paired rounds: bench 1.012 (0.992 to 1.031), held out 1.004 (0.990 to 1.017), per cycle 1.008 (1.000 to 1.015) and 1.007 (1.003 to 1.012) | Rejected: positive in every run, but no interval of the wall-clock time entirely above 1 |
 | 1b | On 1: up to two moves before the call of the sort, which saves 10 vector registers first | against 1: 0.994 (0.980 to 1.009), 60 rounds | Rejected |
 | 1c | On 1: `ScoredMove` without padding, copied as 8 bytes | against 1: 0.996 (0.974 to 1.016), 60 rounds | Rejected |
-| 2 | Accumulator updates: one list of at most 151 rows per side instead of two of 288, so no stack probes in `evaluate`, `forward` and `bring_to`; no zeroed temporary accumulation | 1.007 (1.001 to 1.012), 40 rounds | **Kept** (`d0604312`) |
+| 2 | Accumulator updates: one list of at most 151 rows per side instead of two of 288, so no stack probes in `evaluate`, `forward` and `bring_to`; no zeroed temporary accumulation | 1.007 (1.001 to 1.012), 40 rounds. Paired rounds: bench 1.007 (0.988 to 1.025), held out 1.010 (0.995 to 1.023), per cycle 1.007 (0.998 to 1.015) and 1.005 (0.999 to 1.012) | **Kept** (`d0604312`), on the one run of `tests/speed.py` |
 | 3 | One transformed input per accumulator stack instead of clearing 1 KB per evaluation | 1.006 (0.991 to 1.019) in 40 rounds, 1.011 (1.002 to 1.019) in 100 | **Kept** (`755fc259`) |
 | 4 | Move generation: the length of the list stored once per bitboard instead of per move | 0.994 (0.982 to 1.000), 40 rounds | Rejected |
-| 5 | `Position` aligned to 128 bytes, against false sharing | one thread: 1.003 (0.978 to 1.018), 40 rounds. On 2 and 3, against 2 and 3: 8 threads 1.035 (1.011 to 1.060), 20 rounds; 4 threads 1.014 (1.006 to 1.022), 16 rounds | **Kept** (`3ead15c4`) |
+| 5 | `Position` aligned to 128 bytes, against false sharing | one thread, in the first final run (see below): 1.003 (0.978 to 1.018), 40 rounds. On 2 and 3, against 2 and 3: 8 threads 1.035 (1.011 to 1.060), 20 rounds; 4 threads 1.014 (1.006 to 1.022), 16 rounds | **Kept** (`3ead15c4`) |
 | 6 | `compute_threats` returns one value instead of the array | 0.998 (0.989 to 1.018), 40 rounds | Rejected |
 | 7 | `StateInfo` aligned to 64 bytes (320 instead of 296 bytes) | 0.998 (0.990 to 1.006), 100 rounds | Rejected |
 | 8 | Build: `-C target-cpu=x86-64` with the same 19 features instead of `x86-64-v3`. Removes 212 of 215 `xor` instructions that LLVM puts before `tzcnt`, `lzcnt` and `popcnt` for older processors | 1.004 (0.993 to 1.014), 100 rounds | Rejected |
 
 Change 5 was measured on top of 2 and 3. Alone against the baseline with eight threads it gave
-1.012 (0.990 to 1.038) in 16 rounds, which is not conclusive. The profile of the result confirms
+1.012 (0.990 to 1.038) in 16 rounds of the first final run, which is not conclusive. That run was
+disturbed with one and four threads. The eight-thread rounds were not: other programs used 6.7
+logical processors (median), 9.5 at most. The profile of the result confirms
 the cause: with eight threads, the samples after the updates of `game_ply` fell from 6.3 to 0.7
-per thousand. Change 1 is probably a small gain, but it was not proven, so it stays out.
+per thousand. Changes 1 and 2 had similar evidence. Change 1 was positive in every run and per cycle in the
+paired rounds, but in none of its three runs of `tests/speed.py` was the interval entirely above
+1, so it stays out. Change 2 passed the criterion in its one run of `tests/speed.py`, with a lower
+bound of 1.001, while its paired rounds were inconclusive. The result of all three kept changes
+together is shown below.
 
 Not tried: issuing the prefetches of the history tables before the new state is written
 (expected 0 to 0.7 %, low confidence), splitting `see_ge` at its early exits, narrower fields in
@@ -722,7 +731,7 @@ Medians:
 
 These are the results of a repeat. A first run of the same comparison, an hour earlier, was
 disturbed by a build of another project on the same computer (up to 29 logical processors
-busy). Its 4-thread results varied by 21 to 38 % and are not used. The others are less clear
+busy). Its 4-thread results varied by up to 38 % and are not used. The others are less clear
 than the repeat:
 - one thread: 1.007 (0.984 to 1.032) on the bench and 0.985 (0.957 to 1.012) on the held-out
   positions; `tests/speed.py` 1.005 (0.989 to 1.028) in 40 rounds;
@@ -740,14 +749,18 @@ What this shows:
   - with four threads 0.951 and 0.971;
   - with eight threads 0.933 and 0.970.
 
-  **The goal of 1 % faster than Stockfish was not reached;** it is 3 to 7 % away.
+  **The goal of 1 % faster than Stockfish was not reached.** Even the same speed would need
+  another 3 to 7 %, and the goal 4 to 8 %.
 - **No claim about playing strength.** A higher speed with the same search can only matter in
   games with a clock; no games were played.
 
 ### Correctness
 
-On `3ead15c4`:
-- `cargo fmt --check`, `cargo clippy --release --all-targets -- -D warnings`: no findings.
+On `3ead15c4`, and the formatting, clippy and the tests again on `696d186b`. That commit
+derives both pointers of the in-place update from one `*mut` and corrects comments; the machine
+code of the AVX-VNNI build is byte for byte that of `3ead15c4`.
+- `cargo fmt --check`, `cargo clippy --release --all-targets --locked -- -D warnings`: no
+  findings (log in `validation/`).
 - `cargo test --release`: 18 of 18. These include the perft suite, incremental against full
   evaluation, and agreement of the scalar, AVX2 and AVX-VNNI variants of the network.
 - `tests/differential.py` against the C++ engine `77b4fd0a`, all parts except tablebases: no
@@ -795,11 +808,13 @@ branch:
     copied; issuing them from the local keys would avoid that;
   - `see_ge` saves 8 general and 5 vector registers before its early exits;
   - `DirtyPiece` stores 7 `usize` fields where C++ stores bytes;
-  - with eight threads, other shared or adjacent data, for example the 8-bit loads of the shared
-    history tables, which grow more than other code from one to eight threads.
-- **Gains below 1 % are hard to prove here.** With one thread, 40 rounds of `tests/speed.py`
-  give an interval of about ±1 %, 100 rounds about ±0.7 %. Two of the three kept changes needed
-  100 rounds or a second run.
+  - with eight threads, other shared or adjacent data, for example the 16-bit loads (`movsx`) of
+    the shared and continuation history tables, which grow more than other code from one to
+    eight threads.
+- **Gains below 1 % are hard to prove here.** With one thread, the intervals of 40 rounds of
+  `tests/speed.py` were ±0.55 to 2 % wide (half width), those of 100 rounds ±0.65 to 1.25 %.
+  Change 3 needed 100 rounds; change 2 passed in one run of 40 rounds whose paired rounds were
+  inconclusive; change 1 never passed.
 
 Limits of this review: one computer, a laptop whose clock depends on temperature, with other
 programs running (in the second round also a build of another project, which made some runs
