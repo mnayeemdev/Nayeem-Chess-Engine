@@ -63,7 +63,10 @@ fn err<T>(msg: impl Into<String>) -> Result<T, PositionError> {
     Err(PositionError(msg.into()))
 }
 
+/// Aligned to two cache lines, so that no other data of the heap shares a line
+/// with it: `game_ply` comes last and changes with every move.
 #[derive(Clone)]
+#[repr(align(128))]
 pub struct Position {
     board: [u8; 64],
     by_type: [Bitboard; 8],
