@@ -64,7 +64,8 @@ fn err<T>(msg: impl Into<String>) -> Result<T, PositionError> {
 }
 
 /// Aligned to two cache lines, so that no other data of the heap shares a line
-/// with it: `game_ply` comes last and changes with every move.
+/// with it. `game_ply` changes with every move, and the compiler had put it at
+/// the end, next to whatever the heap put after the `Position`.
 #[derive(Clone)]
 #[repr(align(128))]
 pub struct Position {

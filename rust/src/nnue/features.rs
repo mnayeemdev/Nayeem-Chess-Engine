@@ -20,8 +20,8 @@ use crate::bitboard::*;
 use crate::position::Position;
 use crate::types::*;
 
-/// Upper limit for the features that are active or change at once: threats
-/// and pawn pairs together at most 256, and at most 32 pieces.
+/// Upper limit for the features that are active at once: threats and pawn
+/// pairs together at most 256, and at most 32 pieces.
 const MAX_ROWS: usize = 288;
 
 /// At most 17 squares with a possible partner pawn for a pawn, see `pawn_pair_bb`.
@@ -62,7 +62,8 @@ impl<'a, const N: usize> Rows<'a, N> {
 /// The rows of one side that a move removes and adds, in one list: the removed
 /// rows from the front, the added rows from the back. Smaller than two `Rows`,
 /// so that the updates need no stack probes. The order of the rows does not
-/// change the sum, which is exact in 16 bits.
+/// change the result: the accumulation wraps modulo 2^16, and the sum or
+/// difference of a pair of rows (at most 256) never saturates.
 pub struct Changes<'a> {
     rows: [MaybeUninit<&'a Row>; MAX_CHANGES],
     removed: usize,
