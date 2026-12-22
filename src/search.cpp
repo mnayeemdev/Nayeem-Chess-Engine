@@ -934,6 +934,7 @@ Value Search::Worker::search(
     ss->statScore       = 0;
     (ss + 2)->cutoffCnt = 0;
     (ss + 1)->priorNMPFailHigh = 0;
+    ss->evalRecord             = VALUE_NONE;
 
     bestValue = -VALUE_INFINITE;
     maxValue  = VALUE_INFINITE;
@@ -993,6 +994,21 @@ Value Search::Worker::search(
         depth++;
     if (priorReduction >= 2 && depth >= 2 && staticEvalDiff > 166)
         depth--;
+
+    // A reduced move whose static eval gain beats that of every reduced
+    // sibling before it gets one ply back.
+    if (priorReduction >= 1 && !ss->inCheck && !(ss - 1)->inCheck && !(ss - 1)->excludedMove)
+    {
+        const Value gain = -staticEvalDiff;
+
+        if (!is_valid((ss - 1)->evalRecord))
+            (ss - 1)->evalRecord = gain;
+        else if (gain > (ss - 1)->evalRecord)
+        {
+            (ss - 1)->evalRecord = gain;
+            depth++;
+        }
+    }
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
@@ -1169,7 +1185,7 @@ Value Search::Worker::search(
         }
         // If the null move search only just failed low, a real move is likely
         // to hold beta, so search the rest of the node one ply shallower.
-        else if (nullValue < beta && nullValue >= beta - 57 && depth >= 2)
+        else if (nullValue >= beta - 57 && depth >= 2)
             depth--;
     }
 
