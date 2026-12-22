@@ -1517,7 +1517,7 @@ impl<'a> Search<'a> {
                         self.node_mut(ss).prior_null_fail_high += 1;
                         return null_value;
                     }
-                } else if null_value < beta && null_value >= beta - 57 && depth >= 2 {
+                } else if null_value >= beta - 57 && depth >= 2 {
                     // Almost: a real move is likely to reach beta
                     depth -= 1;
                 }
