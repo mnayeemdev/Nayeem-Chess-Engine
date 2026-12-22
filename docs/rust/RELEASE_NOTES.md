@@ -38,7 +38,7 @@ for a stable release now also names the long stability test, as issue #32 alread
 **Name and packages.** The engine calls itself "Nayeem 11.0 Chess Engine", without "Rust
 Preview". The download also has the source of the tag as a zip file, with its checksum. The
 README of the packages says what the "kN" display in Fritz probably means, and that the
-packages need 64-bit Windows 10 or later, the minimum of the Rust compiler.
+packages need 64-bit Windows 10 or later, the minimum of Rust's target for 64-bit Windows.
 
 **Deferred by the owner.** Not done for this version: the sequential match that could exclude
 a loss of more than 3 Elo against the C++ engine (about 9,500 to 15,500 games), the tests on

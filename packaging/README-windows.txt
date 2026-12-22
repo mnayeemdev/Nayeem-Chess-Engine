@@ -7,7 +7,8 @@ against that version showed no clear difference, but it was too short to show th
 are equally strong. It is not stronger than Stockfish.
 
 Which package
-  portable  Every computer with 64-bit Windows 10 or 11. Uses AVX2 if the processor has it.
+  portable  Every computer with 64-bit Windows 10 or 11 (tested on Windows 11). Uses AVX2
+            if the processor has it.
   avx2      Processors with AVX2 and BMI2, most since about 2013. A little faster. If the
             engine does not start, use the portable package.
 

@@ -46,7 +46,8 @@ cargo build --release --locked
 ```
 
 The result is `target/release/nayeem`, or `nayeem.exe` on Windows. It runs on every 64-bit
-Intel or AMD processor and uses AVX2 and AVX-VNNI for the network if they exist. For
+Intel or AMD processor (on Windows from Windows 10 on, the minimum of Rust's target for
+Windows) and uses AVX2 and AVX-VNNI for the network if they exist. For
 processors with AVX2 and BMI2, which most have since about 2013, this build is a little
 faster:
 
@@ -191,8 +192,9 @@ nothing about strength.
 - Processors without AVX2 (deferred by the owner, #17). The code for them was run on a newer
   processor. Outside of the parts that are chosen at the start, the portable executable of
   11.0.0 uses only SSE2, the SSE3 that Rust's target for 64-bit Windows 10 and later includes
-  (three instructions), and `tzcnt` in the form `rep bsf`, which older processors execute as
-  `bsf` (checked by disassembly, 22 December 2026).
+  (three instructions), `tzcnt` in the form `rep bsf`, which older processors execute as
+  `bsf`, and `xgetbv` in the detection of the processor (checked by disassembly, 22 December
+  2026).
 - AMD processors (deferred by the owner, #17), ARM, macOS and 32-bit systems. There is no
   AVX-512 and no NEON code.
 - Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
