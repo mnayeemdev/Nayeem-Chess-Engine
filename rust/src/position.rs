@@ -63,7 +63,11 @@ fn err<T>(msg: impl Into<String>) -> Result<T, PositionError> {
     Err(PositionError(msg.into()))
 }
 
+/// Aligned to two cache lines, so that no other data of the heap shares a line
+/// with it. `game_ply` changes with every move, and the compiler had put it at
+/// the end, next to whatever the heap put after the `Position`.
 #[derive(Clone)]
+#[repr(align(128))]
 pub struct Position {
     board: [u8; 64],
     by_type: [Bitboard; 8],
@@ -933,7 +937,7 @@ impl Position {
         &self,
         pc: Piece,
         s: Square,
-        dts: &mut ArrayVec<DirtyThreat, 96>,
+        dts: &mut ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>,
         no_rays: Bitboard,
     ) {
         let occupied = self.pieces();
@@ -943,7 +947,7 @@ impl Position {
         let pt = type_of(pc);
         let sliders = (self.typ2(BISHOP, QUEEN) & bishop) | (self.typ2(ROOK, QUEEN) & rook);
 
-        let process_sliders = |dts: &mut ArrayVec<DirtyThreat, 96>, direct: bool| {
+        let process_sliders = |dts: &mut ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>, direct: bool| {
             let mut b = sliders;
             while b != 0 {
                 let slider_sq = pop_lsb(&mut b);

@@ -394,11 +394,14 @@ impl<T: Copy + Default, const N: usize> Default for ArrayVec<T, N> {
     }
 }
 
+/// Upper limit for the threats that one move changes.
+pub const MAX_DIRTY_THREATS: usize = 96;
+
 /// Everything a move changes that the evaluation has to know.
 #[derive(Clone, Copy, Default)]
 pub struct Dirties {
     pub piece: DirtyPiece,
-    pub threats: ArrayVec<DirtyThreat, 96>,
+    pub threats: ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>,
     pub pawns_before: [Bitboard; 2],
     pub pawns_after: [Bitboard; 2],
 }

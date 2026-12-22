@@ -120,6 +120,23 @@ the Rust build does not have. Speed of the Rust build for AVX-VNNI compared with
 | 4 | 92 % (89 to 94 %) | 97 % (94 to 99 %) |
 | 8 | 93 % (89 to 96 %) | 96 % (93 to 99 %) |
 
+These numbers are for 11.0.0. Three later changes, not in a release yet, make the Rust engine
+1 to 3 % faster without changing the search. They were measured against **official Stockfish
+`358d1948`** with GCC PGO and the same network, not against the Nayeem C++ engine of the table
+above. Both versions ran in the same rounds and were built for AVX-VNNI; "11.0.0" is the same
+source as the release:
+
+| Threads | Positions | 11.0.0 | With the three changes |
+| --- | --- | --- | --- |
+| 1 | bench | 93.8 % (91.9 to 95.7 %) | 95.7 % (93.1 to 97.9 %) |
+| 1 | 40 outside the bench | 96.3 % (94.9 to 97.8 %) | 97.3 % (95.7 to 98.7 %) |
+| 4 | bench | 93.1 % (91.6 to 94.4 %) | 95.1 % (94.2 to 95.9 %) |
+| 4 | 40 outside the bench | 96.1 % (95.5 to 96.8 %) | 97.1 % (96.5 to 97.7 %) |
+| 8 | bench | 90.7 % (88.6 to 92.9 %) | 93.3 % (91.8 to 94.8 %) |
+| 8 | 40 outside the bench | 94.8 % (93.9 to 95.8 %) | 97.0 % (95.8 to 98.2 %) |
+
+See [the second round of the performance review](PERFORMANCE_REVIEW.md#second-round-against-official-stockfish).
+
 Inside the match games the Rust engine searched 92 % of the nodes per second of the C++ engine
 with one thread and 91 % with eight. Before the update, on 21 December 2026 with
 `tests/speed.py` and `bench` with depth 13:

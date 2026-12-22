@@ -20,20 +20,28 @@ use crate::bitboard::*;
 use crate::position::Position;
 use crate::types::*;
 
-/// Upper limit for the features that are active or change at once: threats
-/// and pawn pairs together at most 256, and at most 32 pieces.
+/// Upper limit for the features that are active at once: threats and pawn
+/// pairs together at most 256, and at most 32 pieces.
 const MAX_ROWS: usize = 288;
 
+/// At most 17 squares with a possible partner pawn for a pawn, see `pawn_pair_bb`.
+const MAX_PAIRS_PER_PAWN: usize = 17;
+
+/// Upper limit for the rows of one side that a move removes and adds: two
+/// pieces removed and two added, one row for each dirty threat, and the pairs
+/// of the at most three squares where a pawn leaves or arrives.
+pub const MAX_CHANGES: usize = 4 + MAX_DIRTY_THREATS + 3 * MAX_PAIRS_PER_PAWN;
+
 /// A list of weight rows without initialization of the unused part.
-pub struct Rows<'a> {
-    rows: [MaybeUninit<&'a Row>; MAX_ROWS],
+pub struct Rows<'a, const N: usize = MAX_ROWS> {
+    rows: [MaybeUninit<&'a Row>; N],
     len: usize,
 }
 
-impl<'a> Rows<'a> {
+impl<'a, const N: usize> Rows<'a, N> {
     #[inline(always)]
     pub fn new() -> Self {
-        Rows { rows: [const { MaybeUninit::uninit() }; MAX_ROWS], len: 0 }
+        Rows { rows: [const { MaybeUninit::uninit() }; N], len: 0 }
     }
     #[inline(always)]
     pub fn push(&mut self, row: &'a Row) {
@@ -48,6 +56,56 @@ impl<'a> Rows<'a> {
     #[inline(always)]
     pub fn is_empty(&self) -> bool {
         self.len == 0
+    }
+}
+
+/// The rows of one side that a move removes and adds, in one list: the removed
+/// rows from the front, the added rows from the back. Smaller than two `Rows`,
+/// so that the updates need no stack probes. The order of the rows does not
+/// change the result: the accumulation wraps modulo 2^16, and the sum or
+/// difference of a pair of rows (at most 256) never saturates.
+pub struct Changes<'a> {
+    rows: [MaybeUninit<&'a Row>; MAX_CHANGES],
+    removed: usize,
+    /// The first added row
+    added: usize,
+}
+
+impl<'a> Changes<'a> {
+    #[inline(always)]
+    pub fn new() -> Self {
+        Changes {
+            rows: [const { MaybeUninit::uninit() }; MAX_CHANGES],
+            removed: 0,
+            added: MAX_CHANGES,
+        }
+    }
+    #[inline(always)]
+    pub fn remove(&mut self, row: &'a Row) {
+        assert!(self.removed < self.added, "more than MAX_CHANGES rows");
+        self.rows[self.removed].write(row);
+        self.removed += 1;
+    }
+    #[inline(always)]
+    pub fn add(&mut self, row: &'a Row) {
+        assert!(self.removed < self.added, "more than MAX_CHANGES rows");
+        self.added -= 1;
+        self.rows[self.added].write(row);
+    }
+    #[inline(always)]
+    pub fn removed(&self) -> &[&'a Row] {
+        // SAFETY: `remove` initializes the rows from the front in order.
+        unsafe { core::slice::from_raw_parts(self.rows.as_ptr().cast(), self.removed) }
+    }
+    #[inline(always)]
+    pub fn added(&self) -> &[&'a Row] {
+        // SAFETY: `add` initializes the rows from the back, `added` is at most MAX_CHANGES.
+        unsafe {
+            core::slice::from_raw_parts(
+                self.rows.as_ptr().add(self.added).cast(),
+                MAX_CHANGES - self.added,
+            )
+        }
     }
 }
 
@@ -120,19 +178,18 @@ pub fn changed_pieces<'a>(
     perspective: Color,
     ksq: Square,
     d: &DirtyPiece,
-    removed: &mut Rows<'a>,
-    added: &mut Rows<'a>,
+    rows: &mut Changes<'a>,
 ) {
     let row = |pc, s| psq_row(net, block, perspective, ksq, pc, s);
-    removed.push(row(d.pc, d.from));
+    rows.remove(row(d.pc, d.from));
     if d.to != SQ_NONE {
-        added.push(row(d.pc, d.to));
+        rows.add(row(d.pc, d.to));
     }
     if d.remove_sq != SQ_NONE {
-        removed.push(row(d.remove_pc, d.remove_sq));
+        rows.remove(row(d.remove_pc, d.remove_sq));
     }
     if d.add_sq != SQ_NONE {
-        added.push(row(d.add_pc, d.add_sq));
+        rows.add(row(d.add_pc, d.add_sq));
     }
 }
 
@@ -283,8 +340,7 @@ fn prefetch(row: &Row) {
 pub struct Side<'r, 'a> {
     pub perspective: Color,
     pub ksq: Square,
-    pub removed: &'r mut Rows<'a>,
-    pub added: &'r mut Rows<'a>,
+    pub rows: &'r mut Changes<'a>,
 }
 
 #[inline(always)]
@@ -305,8 +361,11 @@ pub fn changed_threats<'a, const N: usize>(
             if index < THREAT_DIMENSIONS {
                 let row = &net.threats[index];
                 prefetch(row);
-                let rows = if t.add() { &mut *sides[i].added } else { &mut *sides[i].removed };
-                rows.push(row);
+                if t.add() {
+                    sides[i].rows.add(row);
+                } else {
+                    sides[i].rows.remove(row);
+                }
             }
         }
     }
@@ -380,12 +439,20 @@ pub fn changed_pairs<'a, const N: usize>(
     let old = (before[0] & !after[0]) | (before[1] & !after[1]);
     pawn_pairs(net, new, after, views, |i, row| {
         prefetch(row);
-        sides[i].added.push(row);
+        sides[i].rows.add(row);
     });
     pawn_pairs(net, old, before, views, |i, row| {
         prefetch(row);
-        sides[i].removed.push(row);
+        sides[i].rows.remove(row);
     });
 }
 
+// Pawns stand only on the ranks 2 to 7
+const _: () = {
+    let mut s = 8;
+    while s < 56 {
+        assert!(pawn_pair_bb(s).count_ones() as usize <= MAX_PAIRS_PER_PAWN);
+        s += 1;
+    }
+};
 const _: () = assert!(PSQ_DIMENSIONS == 67584 && PAIR_DIMENSIONS == 4560 && L1 == 1024);
