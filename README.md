@@ -25,10 +25,10 @@ match between them has been played yet.
 
 | | |
 | --- | --- |
-| Based on Stockfish commit | [`10aa82cd333ff871131e6f5f679ae766868ec93f`][pin] |
-| Commit date | 2026-12-20 (development version after Stockfish 19) |
+| Based on Stockfish commit | [`358d194869379c360bc59992efd73783fbd203ee`][pin] |
+| Commit date | 2026-12-21 (development version after Stockfish 19) |
 | Network | `nn-f12a5c2e781c.nnue` |
-| Bench | 2253975, identical to upstream |
+| Bench | 2363272, identical to upstream |
 
 The engine has no graphical board. Use it with a UCI program such as Fritz, ChessBase,
 Arena, Cute Chess or En Croissant.
@@ -187,7 +187,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
 [releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
-[pin]: https://github.com/official-stockfish/Stockfish/commit/10aa82cd333ff871131e6f5f679ae766868ec93f
+[pin]: https://github.com/official-stockfish/Stockfish/commit/358d194869379c360bc59992efd73783fbd203ee
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
 [odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt
