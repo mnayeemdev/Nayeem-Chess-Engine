@@ -8,14 +8,16 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `10aa82cd333ff871131e6f5f679ae766868ec93f` |
-| Commit date | 2026-12-20 21:58:08 +0100 |
-| Subject | Small AVX512ICL Speedup |
-| Bench | 2253975, from `7021e3fc`, the last functional change before the pin |
+| Commit | `358d194869379c360bc59992efd73783fbd203ee` |
+| Commit date | 2026-12-21 15:30:37 +0100 |
+| Subject | Remove a redundant condition |
+| Bench | 2363272, from `468ae11e`, the last commit before the pin that changed the bench |
 | Network | `nn-f12a5c2e781c.nnue` |
 
-This is a development version newer than Stockfish 19, not a release. The commit was
-the tip of `master` when the migration began on 21 December 2026.
+This is a development version newer than Stockfish 19, not a release. The migration of
+21 December 2026 pinned `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20, bench
+2253975), the tip of `master` at that time. The update of 22 December 2026 moved the pin to
+`358d1948`, the tip of `master` that day, see [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
 [LEGACY_CUSTOMIZATION_AUDIT.md](LEGACY_CUSTOMIZATION_AUDIT.md).
@@ -46,7 +48,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat 10aa82cd333ff871131e6f5f679ae766868ec93f HEAD
+git diff --stat 358d194869379c360bc59992efd73783fbd203ee HEAD
 ```
 
 | Files | Change |

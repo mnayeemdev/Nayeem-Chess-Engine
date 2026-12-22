@@ -13,7 +13,7 @@ There are no dates, because no schedule has been agreed.
 
 | Milestone | Content |
 | --- | --- |
-| C++ baseline | Stockfish `10aa82cd` with the opening book and the identity of Nayeem, tag `nayeem-cpp-baseline-20261221` |
+| C++ baseline | Stockfish `10aa82cd` with the opening book and the identity of Nayeem, tag `nayeem-cpp-baseline-20261221`. Updated to Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222` |
 | 11.0 Rust Preview | Complete engine in Rust, equal to the baseline, for public testing |
 | 11.0 | The [conditions for a stable release](rust/README.md#before-a-stable-release) are met |
 | Later | New Stockfish commits in both engines, measured improvements of speed |

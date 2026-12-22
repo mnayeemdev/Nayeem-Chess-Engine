@@ -28,7 +28,7 @@ Test without a chess program
     uci
     go depth 20
     quit
-  "nayeem.exe bench" in a console searches 2253975 nodes if everything is correct.
+  "nayeem.exe bench" in a console searches @BENCH@ nodes if everything is correct.
 
 Opening book
   No book is included. Set OwnBook to true and Book File to a PolyGlot book (.bin). Switch

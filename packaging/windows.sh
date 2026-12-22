@@ -45,7 +45,7 @@ package() {
     cp "rust/target/package-$kind/release/nayeem.exe" Copying.txt AUTHORS "$out/$name/"
     cp "$(cd rust && rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
         "$out/$name/Rust-library-licences.html"
-    sed "s|@VERSION@|$version|; s|@TAG@|$tag|; s|@NETWORK@|$network|" packaging/README-windows.txt |
+    sed "s|@VERSION@|$version|; s|@TAG@|$tag|; s|@NETWORK@|$network|; s|@BENCH@|$bench|" packaging/README-windows.txt |
         sed 's/$/\r/' > "$out/$name/README.txt"
     {
         echo "Package:    $name"
