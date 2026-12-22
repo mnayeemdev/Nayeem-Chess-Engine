@@ -58,8 +58,8 @@ In PowerShell, set `$env:RUSTFLAGS = "-C target-cpu=x86-64-v3"` first.
 All results are for the Rust engine against the C++ reference. Exact agreement is possible
 because a search with one thread is deterministic. "Equal" means the complete text output,
 without times and speeds. The numbers are the sum of several runs, up to Stockfish `10aa82cd`.
-After the update to `358d1948` everything was compared again on 22 December 2026, with no
-difference: perft, 21,623 positions, the FENs, `eval` of 5,418 positions, 400 searches, 412
+After the update to `358d1948` the parts of `tests/differential.py` were run again on 22
+December 2026, with no difference: perft, 21,623 positions, the FENs, `eval` of 5,418 positions, 400 searches, 412
 with clocks, 100 with Skill Level, the option changes and 2,000 positions with 5-piece
 tablebases.
 
