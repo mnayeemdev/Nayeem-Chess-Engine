@@ -1,0 +1,101 @@
+# Runs the PGO build of the Rust engine on a clean computer: instrumented build,
+# training, merged profile, optimized build without profile warnings, bench
+# signature, UCI tests. See docs/rust/PGO.md. Says nothing about speed: the
+# runners differ from run to run. Nothing is published. PGO is optional, so this
+# runs only when the script, this file or the Rust version changes, or by hand.
+
+name: Rust PGO
+
+on:
+  pull_request:
+    paths:
+      - "scripts/rust_pgo.py"
+      - ".github/workflows/rust-pgo.yml"
+      - "rust/rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgo:
+    name: Rust PGO ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            python: python3
+            exe: ""
+          # The Rust packages for windows-gnu have no profiler runtime
+          - name: Windows gnullvm
+            os: windows-2022
+            target: x86_64-pc-windows-gnullvm
+            python: python
+            exe: .exe
+          # The runners have the Visual Studio Build Tools. The C runtime is
+          # linked statically, so that the program needs no Visual C++ DLL.
+          - name: Windows msvc
+            os: windows-2022
+            target: x86_64-pc-windows-msvc
+            python: python
+            exe: .exe
+            rustflags: -C target-feature=+crt-static
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          # The reference bench is in the commit messages
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the network
+        working-directory: src
+        run: sh ../scripts/net.sh
+
+      # The version comes from rust-toolchain.toml
+      - name: Install Rust, the target and llvm-profdata
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
+          rustup component add llvm-tools
+
+      - name: Install the LLVM MinGW linker
+        if: matrix.target == 'x86_64-pc-windows-gnullvm'
+        id: msys2
+        uses: msys2/setup-msys2@e9898307ac31d1a803454791be09ab9973336e1c # v2.31.1
+        with:
+          msystem: clang64
+          install: mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-lld
+
+      - name: Put the linker on the path
+        if: matrix.target == 'x86_64-pc-windows-gnullvm'
+        run: echo "${{ steps.msys2.outputs.msys2-location }}\\clang64\\bin" >> "$GITHUB_PATH"
+
+      - name: PGO build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: ${{ matrix.python }} scripts/rust_pgo.py --target ${{ matrix.target }}
+
+      - name: Only system libraries
+        if: runner.os == 'Windows'
+        working-directory: rust
+        run: |
+          # llvm-objdump of the toolchain
+          tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          "$tools/llvm-objdump" -p target/pgo/nayeem.exe | grep "DLL Name" | tee dlls.txt
+          ! grep -viE "DLL Name: (kernel32|advapi32|ntdll|bcryptprimitives|api-ms-win-[a-z0-9-]+)\.dll" dlls.txt
+
+      - name: UCI and opening book tests
+        run: ${{ matrix.python }} tests/nayeem.py rust/target/pgo/nayeem${{ matrix.exe }}
