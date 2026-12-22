@@ -250,18 +250,6 @@ impl Network {
         self.stack_index[((band * 4 + queens) * 3 + layout) * 2 + many as usize] as usize
     }
 
-    fn transform(
-        &self,
-        pos: &Position,
-        accumulators: &mut AccumulatorStack,
-        caches: &mut AccumulatorCaches,
-        out: &mut Transformed,
-    ) {
-        accumulators.evaluate(self, pos, caches);
-        let us = pos.side_to_move();
-        simd::transform(self.isa, accumulators.latest(us), accumulators.latest(us ^ 1), out);
-    }
-
     /// The evaluation for the side to move. `pos` must be the position that
     /// the accumulators have reached.
     pub fn evaluate(
@@ -270,17 +258,16 @@ impl Network {
         accumulators: &mut AccumulatorStack,
         caches: &mut AccumulatorCaches,
     ) -> Value {
-        let mut input = Transformed::zero();
-        self.transform(pos, accumulators, caches, &mut input);
-        simd::propagate(self.isa, &self.stacks[self.layer_stack(pos)], &input)
+        let input = accumulators.transform(self, pos, caches);
+        simd::propagate(self.isa, &self.stacks[self.layer_stack(pos)], input)
     }
 
     /// The evaluation by every stack, and the number of the right one.
     pub fn evaluate_all(&self, pos: &Position) -> (Vec<Value>, usize) {
         let mut caches = AccumulatorCaches::new(self);
-        let mut input = Transformed::zero();
-        self.transform(pos, &mut AccumulatorStack::new(), &mut caches, &mut input);
-        let values = self.stacks.iter().map(|s| simd::propagate(self.isa, s, &input)).collect();
+        let mut accumulators = AccumulatorStack::new();
+        let input = accumulators.transform(self, pos, &mut caches);
+        let values = self.stacks.iter().map(|s| simd::propagate(self.isa, s, input)).collect();
         (values, self.layer_stack(pos))
     }
 }

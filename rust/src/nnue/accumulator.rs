@@ -7,7 +7,7 @@
 //! every position on the way from the root and updated with the difference.
 
 use super::features::{self, Changes, Rows, Side};
-use super::{Accumulation, Network, simd};
+use super::{Accumulation, Network, Transformed, simd};
 use crate::bitboard::*;
 use crate::position::Position;
 use crate::types::*;
@@ -62,6 +62,9 @@ struct AccumulatorState {
 pub struct AccumulatorStack {
     states: Vec<AccumulatorState>,
     size: usize,
+    /// The input of the layers after the first one, written completely by
+    /// `transform`. Kept here, so that it is not cleared for every evaluation.
+    transformed: Transformed,
 }
 
 impl AccumulatorStack {
@@ -74,7 +77,7 @@ impl AccumulatorStack {
                 dirties: Dirties::default(),
             })
             .collect();
-        AccumulatorStack { states, size: 1 }
+        AccumulatorStack { states, size: 1, transformed: Transformed::zero() }
     }
 
     /// Starts with a new root position.
@@ -102,12 +105,20 @@ impl AccumulatorStack {
         self.size -= 1;
     }
 
-    /// The accumulation of a side, after `evaluate`.
-    #[inline(always)]
-    pub fn latest(&self, perspective: Color) -> &Accumulation {
+    /// Computes the accumulations of both sides for `pos`, which must be the
+    /// position that the stack has reached, and the input of the next layer.
+    pub fn transform(
+        &mut self,
+        net: &Network,
+        pos: &Position,
+        caches: &mut AccumulatorCaches,
+    ) -> &Transformed {
+        self.evaluate(net, pos, caches);
+        let us = pos.side_to_move();
         let st = &self.states[self.size - 1];
-        debug_assert!(st.computed[perspective]);
-        &st.acc[perspective & 1]
+        debug_assert!(st.computed[WHITE] && st.computed[BLACK]);
+        simd::transform(net.isa, &st.acc[us & 1], &st.acc[(us ^ 1) & 1], &mut self.transformed);
+        &self.transformed
     }
 
     /// Computes the accumulations of both sides for `pos`.
