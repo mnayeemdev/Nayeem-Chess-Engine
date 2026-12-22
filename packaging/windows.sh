@@ -5,6 +5,11 @@
 #
 # Needs Git Bash, Rust and a network connection for the first build. NAYEEM_NET can give
 # the path of the network, otherwise it has to be in src/.
+#
+# No profile-guided optimization (issue #20): the Rust packages for x86_64-pc-windows-gnu
+# have no profiler runtime, and a PGO build for x86_64-pc-windows-gnullvm was not measurably
+# faster, 1.001 (0.988 to 1.015) with one thread and 0.996 (0.983 to 1.010) with eight.
+# See docs/rust/PGO.md and scripts/rust_pgo.py.
 
 set -euo pipefail
 
@@ -54,6 +59,7 @@ package() {
         echo "Network:    $network"
         echo "Compiler:   $(cd rust && rustc -vV | sed -n '1p;s/^host: //p' | paste -sd' ')"
         echo "Flags:      ${flags:-none}"
+        echo "PGO:        none, see docs/rust/PGO.md"
         echo "Command:    packaging/windows.sh $tag"
         echo "Bench:      $bench"
         echo "nayeem.exe: SHA-256 $(sha256sum "$out/$name/nayeem.exe" | cut -c1-64)"

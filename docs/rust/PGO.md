@@ -7,8 +7,9 @@ code is hot. It must not change what the engine does: the optimized build has th
 
 **Result, 22 December 2026: PGO works on Windows with the target `x86_64-pc-windows-gnullvm`,
 but gives no measurable speed gain.** Against the same source, compiler and target without
-PGO: 1.001 (95 %: 0.988 to 1.015) with one thread on `bench`, 0.996 (0.983 to 1.010) with
-eight threads, and the same on 40 held-out positions. The Windows packages therefore stay
+PGO, both built with `-C target-cpu=x86-64-v3 -C target-feature=+avxvnni` for the processor of
+the measurements: 1.001 (95 %: 0.988 to 1.015) with one thread on `bench`, 0.996 (0.983 to
+1.010) with eight threads, and the same on 40 held-out positions. The Windows packages therefore stay
 without PGO, built for `x86_64-pc-windows-gnu`. The measurements are in the
 [performance review](PERFORMANCE_REVIEW.md#profile-guided-optimization).
 
@@ -73,15 +74,17 @@ so this route was not tested.
 3. Trains it, in less than a minute here: eight self-play games from different openings with one thread
    and 20,000 nodes per move, one game with up to eight threads on a clock, one Chess960 game,
    perft and evaluation of five positions, and short games with the AVX2 and the scalar NNUE
-   code, which builds for several processors choose at the start. The positions of `bench`
-   and the 40 held-out positions of the measurements are not used.
+   code, which builds for several processors choose at the start (a build for AVX-VNNI always
+   uses its own code, so these games train that). No position of `bench` is searched, but two
+   of the five perft positions are also `bench` positions. The 40 held-out positions of the
+   measurements are not used at all.
 4. Merges the profiles with `llvm-profdata` of the toolchain.
 5. Builds the optimized engine with `-Cprofile-use` and
    `-Cllvm-args=-pgo-warn-missing-function`. Any warning, about a function without a profile
    or with a different control flow, stops the script: the profile must come from exactly
    this source and these options. A deliberately mismatched profile (other `RUSTFLAGS`) gave
-   12 such warnings.
-6. Checks the `bench` signature against the last `Bench:` in the git log.
+   11 such warnings.
+6. Checks the `bench` signature against `--bench` or the last `Bench:` in the git log.
 
 Instrumented builds, profiles and executables stay in `rust/target/pgo`, outside Git. The
 [workflow `Rust PGO`](../../.github/workflows/rust-pgo.yml) runs the script on Linux and on
@@ -92,8 +95,8 @@ Windows with `x86_64-pc-windows-gnullvm` when the Rust code changes.
 - **Not reproducible bit for bit.** The game on a clock with several threads depends on
   timing, so two trainings give different counts and different code: a line diff of the
   disassemblies of two builds has 30,817 changed lines, of about 146,500 instructions each.
-  Both have the same `bench`. A build without PGO is reproducible apart from the link time in
-  the header.
+  Both have the same `bench`. Without PGO, two builds of the same source for `windows-gnu`
+  differed only in 5 bytes of the header, the link time and the checksum.
 - **The training runs on the building computer**, which must have the instructions of
   `RUSTFLAGS`. Code that its processor cannot run, for example the AVX-VNNI code on a
   processor without it, gets no counts and is optimized as cold.

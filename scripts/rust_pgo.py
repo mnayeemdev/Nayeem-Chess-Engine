@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the Rust engine with profile-guided optimization (PGO).
 
-  python3 scripts/rust_pgo.py [--target TRIPLE] [--out DIR] [--jobs N]
+  python3 scripts/rust_pgo.py [--target TRIPLE] [--out DIR] [--jobs N] [--bench N]
 
 Works from any folder. RUSTFLAGS from the environment apply to both builds, for
 example RUSTFLAGS="-C target-cpu=x86-64-v3". The training runs on this computer,
@@ -12,13 +12,14 @@ so it must have the instructions that RUSTFLAGS require. The steps:
    version must exist ("rustup component add llvm-tools").
 2. Builds an instrumented engine.
 3. Trains it: self-play games with one thread and a fixed number of nodes, with
-   several threads on a clock, Chess960, every NNUE code path the processor has,
-   perft and evaluation. The positions of "bench" are not used, so that "bench"
-   measures positions outside the training.
+   several threads on a clock, Chess960, perft and evaluation, and short games
+   with the AVX2 and the scalar NNUE code where the build can choose them. No
+   position of "bench" is searched; two of the five perft positions are also
+   bench positions.
 4. Merges the profiles with llvm-profdata.
 5. Builds the optimized engine. A warning about missing or mismatched profiles
    is an error.
-6. Checks the bench signature against the last "Bench:" in the git log.
+6. Checks the bench signature against --bench or the last "Bench:" in the git log.
 
 The result is OUT/nayeem, or OUT/nayeem.exe on Windows; OUT is rust/target/pgo
 unless given. See docs/rust/PGO.md. Needs only the Python standard library.
@@ -123,8 +124,9 @@ def train(exe, profiles, jobs):
     """Runs the training workload; each process writes its own profile."""
     threads = max(2, min(8, os.cpu_count() or 2))
 
-    def task(name, options, work, simd=None):
-        env = dict(os.environ, LLVM_PROFILE_FILE=os.path.join(profiles, "train-%p.profraw"))
+    def task(index, name, options, work, simd=None):
+        # A file of its own for each process, also if a process number is used again
+        env = dict(os.environ, LLVM_PROFILE_FILE=os.path.join(profiles, f"train-{index}-%p.profraw"))
         env.pop("NAYEEM_SIMD", None)
         if simd:
             env["NAYEEM_SIMD"] = simd
@@ -149,7 +151,7 @@ def train(exe, profiles, jobs):
                games(OPENINGS[1:2], "go nodes 5000", 60), simd) for simd in ("avx2", "scalar")]
 
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        for line in pool.map(lambda t: task(*t), tasks):
+        for line in pool.map(lambda it: task(it[0], *it[1]), enumerate(tasks)):
             print(f"  {line}", flush=True)
 
 
@@ -195,6 +197,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(RUST, "target", "pgo"))
     parser.add_argument("--jobs", type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)),
                         help="training processes at the same time")
+    parser.add_argument("--bench", help="expected bench, by default the last one in the git log")
     args = parser.parse_args()
     out = os.path.abspath(args.out)
 
@@ -249,25 +252,35 @@ def main():
         target, os.path.join(out, "build-optimized"),
         [f"-Cprofile-use={merged}", "-Cllvm-args=-pgo-warn-missing-function"],
         os.path.join(out, "build-optimized.log"))
-    warnings = [line for line in messages.splitlines() if "warning" in line.lower()]
+    # Not the summary of cargo, "... generated N warnings"
+    warnings = [line for line in messages.splitlines()
+                if "warning" in line.lower() and not re.search(r"generated \d+ warnings?", line)]
     if warnings:
         fail(f"{len(warnings)} warnings, the profile does not match, see"
              f" {os.path.join(out, 'build-optimized.log')}:\n" + "\n".join(warnings[:5]))
 
     # 6. Bench signature
-    signature = subprocess.run([optimized, "bench"], capture_output=True, text=True).stderr
-    nodes = re.search(r"Nodes searched\s*:\s*(\d+)", signature).group(1)
-    log = subprocess.run(["git", "log", "-100", "--format=%B"], cwd=ROOT,
-                         capture_output=True, text=True).stdout
-    expected = re.search(r"^\s*[Bb]ench[ :]+([1-9][0-9]{5,7})\s*$", log, re.M)
-    if expected and expected.group(1) != nodes:
-        fail(f"bench gives {nodes}, expected {expected.group(1)}")
+    bench = subprocess.run([optimized, "bench"], capture_output=True, text=True)
+    found = re.search(r"Nodes searched\s*:\s*(\d+)", bench.stderr)
+    if bench.returncode != 0 or not found:
+        fail(f"bench failed with exit code {bench.returncode}:\n{bench.stderr[-2000:]}")
+    nodes = found.group(1)
+    expected = args.bench
+    if not expected:
+        log = subprocess.run(["git", "log", "-100", "--format=%B"], cwd=ROOT,
+                             capture_output=True, text=True).stdout
+        match = re.search(r"^\s*[Bb]ench[ :]+([1-9][0-9]{5,7})\s*$", log, re.M)
+        if not match:
+            fail("no \"Bench:\" in the git log, give the expected value with --bench")
+        expected = match.group(1)
+    if expected != nodes:
+        fail(f"bench gives {nodes}, expected {expected}")
 
     result = os.path.join(out, "nayeem" + (".exe" if "windows" in target else ""))
     shutil.copy2(optimized, result)
     with open(merged, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
-    print(f"Bench {nodes}{' as expected' if expected else ', no reference in the git log'}")
+    print(f"Bench {nodes} as expected")
     print(f"Profile {merged}, {len(raw)} files merged, SHA-256 {digest}")
     print(f"Result {result}")
 

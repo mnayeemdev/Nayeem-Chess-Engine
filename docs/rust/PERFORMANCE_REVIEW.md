@@ -36,8 +36,8 @@ processor and these builds.
   - no gain in playing strength is shown: no games were played.
 - **Most of the gap remains.** After the change the Rust engine reaches 0.944 (0.934 to 0.955)
   of the C++ baseline executable with one thread and 0.929 (0.915 to 0.941) with eight.
-- **PGO for Rust works only with another Windows target and gives no measurable gain:**
-  `x86_64-pc-windows-gnullvm` with PGO against the same without, 1.001 (0.988 to 1.015) with
+- **PGO for Rust needs another Windows target than the packages and gives no measurable
+  gain:** `x86_64-pc-windows-gnullvm` with PGO against the same without, 1.001 (0.988 to 1.015) with
   one thread and 0.996 (0.983 to 1.010) with eight, the same on held-out positions. See
   [profile-guided optimization](#profile-guided-optimization).
 
@@ -401,8 +401,9 @@ compiler found no profile for 391 functions of the engine.
 MSYS2 CLANG64 and `llvm-profdata` of the toolchain (`llvm-tools`). The MSVC target would also
 work but needs the Visual Studio Build Tools, which are not installed here (administrator
 rights and the Visual Studio licence). Training: `scripts/rust_pgo.py`, self-play games, a game
-with eight threads on a clock, Chess960, perft and evaluation. The bench positions and the 40
-UHO positions below were not used for training.
+with eight threads on a clock, Chess960, perft and evaluation. No bench position was searched,
+but two of the five perft positions are bench positions. The 40 UHO positions below were not
+used for training.
 
 **Builds**, all of the same source and with the same options for AVX-VNNI as in this review:
 
@@ -443,8 +444,8 @@ programs at 6 to 7 logical processors on average, and the clock at about 137 % w
 instead of about 170 % in the morning. Paired rounds and the ratio per cycle limit the effect.
 
 **Correctness of the PGO build:** `bench` 2253975 and no profile warning (a deliberately
-mismatched profile gave 12); unit tests of the target 18 of 18, also with assertions;
-`tests/nayeem.py` 25 of 25; `tests/differential.py` against the C++ baseline executable, every
+mismatched profile gave 11); the unit tests pass for the target, 18 of 18, also with
+assertions (they run in a build without PGO); `tests/nayeem.py` 25 of 25; `tests/differential.py` against the C++ baseline executable, every
 part, tablebases up to 5 pieces: no difference; `tests/stability.py` for 150 seconds: 98
 games with changing threads, hash and pondering, no crash, illegal move or loss on time. The
 executable imports only Windows libraries and the Universal C Runtime and runs from an empty
@@ -453,7 +454,8 @@ folder with only the Windows folders on the path.
 **Reproducibility:** two trainings give different profiles, because the game on a clock
 with eight threads depends on timing, and different code: a line diff of the two
 disassemblies has 30,817 changed lines, of about 146,500 instructions each. Both have the
-same `bench`. The build without PGO is reproducible apart from the link time.
+same `bench`. Without PGO, two builds of the same source differed only in the link time and
+checksum of the header (see [correctness](#correctness)).
 
 ## What remains
 
