@@ -6,8 +6,14 @@ and what remains. The numbers hold for this processor and these builds.
 ## Summary
 
 - **The gap is reproduced.** With one thread the Rust engine reaches 0.934 (95 %: 0.920 to
-  0.949) of the speed of the C++ baseline executable, with eight threads 0.944 (0.926 to
-  0.962). The [description of the Rust engine](README.md#speed) gave 94 % and 92 %.
+  0.949) of the speed of the C++ baseline executable. With eight threads there are two
+  separate experiments with different workloads: the first gave 0.944 (0.926 to 0.962, 8
+  rounds of `bench 64 8 1000000 default nodes`), the second, the run before the change in the
+  final comparison, 0.928 (0.914 to 0.942, 16 rounds of 12 bench positions with 1 million
+  nodes each). The [description of the Rust engine](README.md#speed) gave 94 % with one
+  thread (95 % for the build for AVX-VNNI, which is the one measured here) and 92 % with
+  eight. With one thread 94 % is inside the interval and 95 % just above it. 92 % is **not**
+  inside the interval of the first eight-thread experiment, only inside that of the second.
 - **Against GCC, much of it is profile-guided optimization.** GCC's PGO makes the C++
   baseline 3.3 % faster with one thread and 6.1 % with eight. Against the same C++ without PGO
   the Rust engine reaches 0.965 and 1.001.
@@ -19,9 +25,14 @@ and what remains. The numbers hold for this processor and these builds.
   extra time, about 8 % of the run, is spread over search, making moves, move ordering, the
   history tables and small helpers. The largest single difference, the sorting of the moves,
   is about 2 % of the run.
-- **One change is kept:** sorting the moves as the C++ engine does. With one thread it is
-  1.3 % faster (1.005 to 1.019 in 40 rounds of `tests/speed.py`). With eight threads no
-  change is measurable. Three other attempts were rejected.
+- **One change is kept:** sorting the moves as the C++ engine does. Three other attempts were
+  rejected. The gain is small and limited:
+  - about 1 % with one thread on the tested benchmark: 1.013 (1.005 to 1.019) in 40 rounds of
+    `tests/speed.py`, 1.010 (1.000 to 1.020) in the final comparison;
+  - no clear gain with eight threads: 0.999 (0.972 to 1.015) and 1.001 (0.984 to 1.018);
+  - on 40 held-out positions outside the bench the wall-clock result is inconclusive: 1.003
+    (0.988 to 1.019);
+  - no gain in playing strength is shown: no games were played.
 - **Most of the gap remains.** After the change the Rust engine reaches 0.944 (0.934 to 0.955)
   of the C++ baseline executable with one thread and 0.929 (0.915 to 0.941) with eight.
 
@@ -97,13 +108,18 @@ One thread, `bench 16 1 13`, 31 rounds:
 | Rust | 1,198,285 | 4.6 % | 0.934 (0.920 to 0.949) | 0.938 (0.931 to 0.945) |
 | Rust package | 1,215,736 | 2.7 % | 0.953 (0.939 to 0.966) | 0.944 (0.938 to 0.951) |
 
-Eight threads, `bench 64 8 1000000 default nodes`, 8 rounds:
+Eight threads, first experiment, `bench 64 8 1000000 default nodes`, 8 rounds (`raw/base-8t.jsonl`):
 
 | Engine | Nodes/second, median | To C++ GCC PGO | Per cycle |
 | --- | ---: | --- | --- |
 | C++ GCC PGO | 6,403,018 | 1 | 1 |
 | C++ GCC | 6,075,948 | 0.943 (0.919 to 0.963) | 0.940 (0.913 to 0.960) |
 | Rust | 6,022,051 | 0.944 (0.926 to 0.962) | 0.934 (0.920 to 0.951) |
+
+The second eight-thread experiment, with another workload and 16 rounds, is the "Rust before"
+row of the [final comparison](#before-and-after): 0.928 (0.914 to 0.942). The two intervals
+overlap from 0.926 to 0.942. The earlier figure of 92 % is below the first interval and inside
+the second.
 
 Against Clang, one thread 30 rounds, eight threads 6 rounds:
 
@@ -260,12 +276,22 @@ necessarily time that can be saved.
 Change in `rust/src/movepick.rs`: the first 32 moves that reach the limit are collected
 without branches, their values and moves in two separate arrays; if every move qualifies (the
 first sort of each move picker: captures, or evasions in check) they are copied without a
-partition. Each one is put at its place by
-counting the higher values and the equal values of earlier moves, a loop that LLVM turns into
-vector compares (`vpcmpgtd`, `vmovmskps`, `popcnt`). The rest goes through the insertion sort as before. Safe code, no `unsafe`.
-The values of moves are always greater than `i32::MIN` (asserted in debug builds), which the
-counting needs, as in C++. A unit test compares the result with the old insertion sort on
-40,000 random lists of 0 to 100 moves with many equal values, with and without a limit.
+partition. Each one is put at its place by counting the higher values and the equal values of
+earlier moves, a loop that LLVM turns into vector compares (`vpcmpgtd`, `vmovmskps`,
+`popcnt`). The rest goes through the insertion sort as before. Safe code, no `unsafe`. The
+values of moves are always greater than `i32::MIN`, which the counting needs, as in C++: they
+are sums of 16-bit histories with small factors, at most `1 << 28` plus a piece value for a
+capture in check (asserted in debug builds).
+
+Two unit tests compare the result, values and moves in order, with the old insertion sort:
+40,000 random lists of 0 to 100 moves with many equal values, with and without a limit; and
+every length from 0 to 70 with equal, ascending, descending and extreme values
+(`i32::MIN + 1`, `i32::MAX`) and 14 limits, so that every number of qualifying moves around
+8, 16 and 32 occurs. Against deliberately broken copies the tests fail for a wrong rule for
+equal values and for a wrong choice among the sizes 8, 16 and 32. Removing the reset of
+`values[sorted]` is not detected because it changes nothing: the value left there belongs to
+a move below the limit, so it is below every ranked value and never counted. The reset is
+kept as in the C++ engine.
 
 The hypothesis, the decision rule and the results were written into issue #19:
 
@@ -279,13 +305,24 @@ The hypothesis, the decision rule and the results were written into issue #19:
 
 The profile explains only part of it: sorting and `MovePicker::next` together take about
 0.5 % of the samples less. The rest of the gain may come from fewer mispredicted branches,
-which also slow down the code after them, or from the placement of code. It is small, about
-1 % with one thread, and with eight threads it is not measurable.
+which also slow down the code after them, or from the placement of code.
+
+What the measurements show, and what they do not:
+
+- **About 1 % with one thread on the tested benchmark**, `bench 16 1 13`: the decisive run
+  1.013 (1.005 to 1.019), the final comparison below 1.010 (1.000 to 1.020).
+- **No clear gain with eight threads:** 0.999 (0.972 to 1.015) and 1.001 (0.984 to 1.018).
+- **Inconclusive outside the bench:** on the 40 held-out UHO positions the wall-clock ratio is
+  1.003 (0.988 to 1.019). Only per clock cycle, 1.009 (1.006 to 1.012), is the interval above 1.
+- **No gain in playing strength is shown.** No games were played; the search is unchanged, so
+  any effect could only come from the speed, about 1 % with one thread.
 
 ## Before and after
 
 Without the profiler, all four engines in every round, in random order. The eight-thread
-workload differs from the one in the table of the gap before any change.
+runs here are the second eight-thread experiment: their workload and number of rounds differ
+from the first one in the table of the gap before any change, so the two "Rust before" values
+with eight threads, 0.944 there and 0.928 here, come from different experiments.
 
 One thread, `bench 16 1 13`, logical processor 4, 20 rounds:
 
@@ -321,18 +358,21 @@ nodes/s before and 296.7 million after, C++ GCC PGO 269.6 million, C++ GCC 256.6
 
 ## Correctness
 
+On the final head of the pull request, which adds the second unit test:
+
 | Check | Result |
 | --- | --- |
 | `cargo fmt --check` | passed |
 | `cargo clippy --release --all-targets --locked -- -D warnings` | passed |
-| `cargo test --release --locked` | 17 passed, including the new comparison with the insertion sort |
-| `cargo test --profile checked --locked`, with debug assertions | 17 passed |
+| `cargo test --release --locked` | 18 passed, including the two comparisons with the insertion sort |
+| `cargo test --profile checked --locked`, with debug assertions and overflow checks | 18 passed |
 | `bench 16 1 8` in the `checked` profile | finished without an assertion |
-| `bench` of the release build, and with `NAYEEM_SIMD=scalar` | 2253975 and 2253975 |
+| `bench` of the release build and of the AVX-VNNI build, each also with `NAYEEM_SIMD=scalar` | 2253975 in all four |
 | `tests/nayeem.py`: UCI and opening book | 25 of 25 passed |
-| `tests/instrumented.py --none` | not run locally: it needs the Python package `requests` and downloads; the workflow runs it on Linux |
-| `tests/differential.py` against the C++ baseline executable, all parts except tablebases, `--count 300` | no difference: perft 20 positions (13,237,177,237 nodes), 4,059 positions, 42 FENs, evaluation of 805 positions, 300 searches, 412 searches with a clock, 300 with reduced strength, 13 option changes |
+| `tests/instrumented.py --none` | not run locally: it needs the Python package `requests` and downloads; the workflow runs it on Linux (104 of 104 on the first head) |
+| `tests/differential.py` against the C++ baseline executable, every part, search, clock and strength with `--count 300`, tablebases with up to 5 pieces | no difference: perft 20 positions (13,237,177,237 nodes), 21,721 positions, 42 FENs, evaluation of 5,094 positions, 300 searches, 354 searches with a clock, 300 with reduced strength, 13 option changes, 300 positions with tablebases |
 | Fixed-depth search with one thread, Rust before, Rust after and C++ | equal node counts: 2253975 on the bench positions, 1873856 on the 40 UHO positions |
+| The measured executable | the AVX-VNNI build of the final head is the measured "Rust after" byte for byte, apart from the link time and the checksum in the header (5 bytes) |
 
 Move generation, NNUE and the multithreaded search are not changed. Searches with several
 threads ran in every measurement with eight threads without an error.
