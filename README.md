@@ -13,17 +13,24 @@ The search, the evaluation and the neural network are the work of the
 book, and is **not stronger than Stockfish**: with the default options both search
 exactly the same moves.
 
-There are two versions, which search the same. The published preview v11.0.0-rc.1 is older:
-it was made at Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseline-20261221`.
+There are two versions, which search the same. The Rust version is the one with packages:
+Nayeem 11.0.0, released on 22 December 2026. The earlier preview v11.0.0-rc.1 was made at
+Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseline-20261221`.
 
 | Version | Status | |
 | --- | --- | --- |
-| **Nayeem 11.0 Chess Engine, Rust Preview** | For public testing | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
+| **Nayeem 11.0 Chess Engine** | Release 11.0.0 | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
 | C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
-The Rust version is not faster: it reaches 92 to 97 % of the speed of the C++ version. In a
-first match of 1,000 games with one thread it scored −4.5 ± 10.5 Elo against it: not enough
-games to exclude a small loss, and no evidence that it is stronger.
+The Rust version is not faster: built for the same processor, it is 3 to 10 % slower than the
+C++ version. In a first match of 1,000 games with one thread it scored −4.5 ± 10.5 Elo against
+it: not enough games to exclude a small loss, and no evidence that it is stronger.
+
+11.0.0 was released by decision of the owner without some planned tests: the long match that
+could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without AVX2, the
+stability test of 8 hours, and a test in a second chess program (the owner used the preview
+in Fritz). See
+[Before a stable release](docs/rust/README.md#before-a-stable-release).
 
 | | |
 | --- | --- |
@@ -133,6 +140,12 @@ an error and exits when a search starts, as Stockfish does.
 
 Windows may warn about an unknown publisher, because the executable is not signed.
 
+If Fritz shows "kN" instead of "kN/s" for the engine, it probably shows the number of nodes
+instead of the speed: according to the ChessBase help, a click (Fritz 18) or right-click
+(Fritz 19) on that display switches between the two. This was not yet checked in Fritz; if it
+does not switch, please report it in #29. The speed that Nayeem reports (`nps`) was checked
+and is correct.
+
 To check it without a GUI, start `nayeem.exe` and type `uci`, `go depth 20` and `quit`.
 
 ## Tested platforms
@@ -152,10 +165,10 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
 ## Known limitations
 
 - The limits of the Rust version are in its [description](docs/rust/README.md#not-tested).
-- Use in a GUI is tested only a little. In Fritz the owner played 10 blitz games of the C++
-  version and 20 of the Rust preview against Stockfish, all ended by Fritz with agreed draws.
-  The complete test in Fritz and a second program is still open (#29). All other tests used
-  the UCI protocol directly.
+- Of the chess programs with a board, only Fritz was used, by the owner. Its PGN has 10
+  blitz games of the C++ version and 20 of the Rust preview against Stockfish, all ended by
+  Fritz with agreed draws. 11.0.0 itself was not run in Fritz, and a second program was not
+  tested (#29). All other tests used the UCI protocol directly.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
 - The book misses positions where a pawn could capture en passant but the capture is illegal,

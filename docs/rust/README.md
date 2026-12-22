@@ -5,9 +5,10 @@ in `src/`, which is derived from Stockfish. The translation has the same origin 
 licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas belongs to the
 [Stockfish developers](../../AUTHORS).
 
-**Status: preview.** The engine is complete and searches exactly what the C++ engine
-searches. It is 3 to 10 % slower than the C++ engine, depending on positions and threads. A
-first match against it gave no
+**Status: released as 11.0.0 on 22 December 2026, by decision of the owner before all
+planned tests were done** (see [Before a stable release](#before-a-stable-release)). The
+engine is complete and searches exactly what the C++ engine searches. It is 3 to 10 % slower
+than the C++ engine, depending on positions and threads. A first match against it gave no
 clear difference, but too few games to exclude a small loss. The C++ engine remains the
 reference and the fallback.
 
@@ -30,7 +31,7 @@ and is embedded unchanged.
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
 The reference is the C++ engine at Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`.
-The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
+11.0.0 was made from it. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
 Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
 
@@ -45,7 +46,8 @@ cargo build --release --locked
 ```
 
 The result is `target/release/nayeem`, or `nayeem.exe` on Windows. It runs on every 64-bit
-Intel or AMD processor and uses AVX2 and AVX-VNNI for the network if they exist. For
+Intel or AMD processor (on Windows from Windows 10 on, the minimum of Rust's target for
+Windows) and uses AVX2 and AVX-VNNI for the network if they exist. For
 processors with AVX2 and BMI2, which most have since about 2013, this build is a little
 faster:
 
@@ -179,17 +181,31 @@ nothing about strength.
 - On Linux, names of files must be valid UTF-8. On Windows, the code page of the system also
   works, as in C++.
 - `Available processors` shows the number of processors instead of a list.
+- On Windows the lines of output end with LF, those of the C++ engine with CR LF. UCI allows
+  both.
 - The environment variable `NAYEEM_SIMD` (`scalar` or `avx2`) limits the vector code, for
   tests.
 
 ## Not tested
 
 - Tablebases with 6 or more pieces, and the 5-piece tables other than the 24 tested.
-- Processors without AVX2. The code for them was run on a newer processor, and the portable
-  executable was checked for newer instructions outside of the parts that are chosen at the
-  start.
-- AMD processors, ARM, macOS and 32-bit systems. There is no AVX-512 and no NEON code.
-- Chess programs with a graphical board.
+- Processors without AVX2 (deferred by the owner, #17). The code for them was run on a newer
+  processor. Outside of the parts that are chosen at the start, the portable executable of
+  11.0.0 uses only SSE2, the SSE3 that Rust's target for 64-bit Windows 10 and later includes
+  (three instructions), `tzcnt` in the form `rep bsf`, which older processors execute as
+  `bsf`, and `xgetbv` in the detection of the processor (checked by disassembly, 22 December
+  2026).
+- AMD processors (deferred by the owner, #17), ARM, macOS and 32-bit systems. There is no
+  AVX-512 and no NEON code.
+- Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
+  deferred by the owner.
+- Chess programs with a graphical board other than Fritz, where the owner used the preview
+  v11.0.0-rc.1 (#29); 11.0.0 itself was not run in Fritz. Fritz showed "kN" for the engine on
+  the owner's computer. The `nps` that the engine reports equals `nodes` × 1000 / `time` in
+  461 lines of the 11.0.0 source and 936 lines of rc.1 and of the source before the update,
+  and agrees with a separate clock; the PGN that Fritz wrote gives kN/s for both engines.
+  According to the ChessBase help a click (Fritz 18) or right-click (Fritz 19) on the display
+  switches between speed and total nodes; that this explains it was not checked in Fritz.
 
 ## Unsafe code
 
@@ -216,13 +232,25 @@ Tables that threads use together consist of atomic integers with relaxed order, 
 5. A long stability test.
 6. No open bug that affects results or stability.
 
-State on 22 December 2026: **not met, the version stays a preview.**
+State on 22 December 2026: conditions 3 and 6 are met, 1, 4 and 5 are not, and 2 only
+partly. **The owner decided to release 11.0.0 nevertheless**, with these decisions:
+
+- The sequential match of condition 1 is deferred. The 1,000 games with one thread on equal
+  clocks are kept as preliminary evidence. They do not show that the engines are equally
+  strong, and nothing shows that the Rust engine is stronger.
+- The 100 games with eight threads bound to the performance cores count as the check for
+  crashes and losses on time with eight threads. The six losses on time of the same match
+  without binding stay in the report.
+- The tests on an AMD processor and on a processor without AVX2, and the stability test of
+  eight hours, are deferred.
+- The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
+  second program was not tested; that stays open.
 
 | Condition | State | Issue |
 | --- | --- | --- |
-| 1. Match | Open. 1,200 games, no crash; no loss on time where the engines were bound to processors. The sequential test needs the owner's decision on its bounds and 10 to 16 hours of the computer. | #23, #24 |
-| 2. Fritz and another program | Open, needs the owner. The UCI output is correct; the speed display in Fritz is not explained yet. | #29 |
+| 1. Match | Not met, deferred by the owner. 1,000 games with one thread: −4.5 ± 10.5 Elo, preliminary; the sequential test was not played. No crash or illegal move in 1,200 games; losses on time only with eight threads without binding, for both engines. | #23, #24 |
+| 2. Fritz and another program | Partly: the owner tested the preview in Fritz; no second program. The UCI output of 11.0.0 is correct, also `nps`. | #29 |
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
-| 4. Without AVX2 and AMD | Open, no such computer available | #17 |
-| 5. Long stability test | Open: the eight hours of #28 were not run; 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met: no open issue reports such a bug | |
+| 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
+| 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
+| 6. No open bug | Met: no open issue reports a bug that affects results or stability | |

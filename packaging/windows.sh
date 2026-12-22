@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds the Windows packages of the Rust engine from a clean checkout of a tag.
+# Builds the Windows packages of the Rust engine, and an archive of its source, from a clean
+# checkout of a tag.
 #
 #   packaging/windows.sh TAG OUTPUT_DIRECTORY
 #
@@ -70,6 +71,8 @@ package() {
 
 package portable ""
 package avx2 "-C target-cpu=x86-64-v3"
+# The source of the tag. The network is not in it; scripts/net.sh downloads it.
+git archive --format=zip --prefix="nayeem-$version/" -o "$out/nayeem-$version-source.zip" "$commit"
 cd "$out"
 sha256sum -- *.zip | sed 's/ \*/  /' > SHA256SUMS.txt
 cat SHA256SUMS.txt
