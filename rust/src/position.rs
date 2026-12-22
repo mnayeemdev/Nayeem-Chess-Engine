@@ -18,6 +18,15 @@ const PIECE_TO_CHAR: &[u8; 16] = b" PNBRQK  pnbrqk ";
 /// Without the last entry, which the FEN parser must not accept.
 const FEN_PIECES: &[u8] = b" PNBRQK  pnbrqk";
 
+/// The keys of a new position by which the shared histories are found, as
+/// `pawn_key`, `minor_piece_key` and `non_pawn_key` return them.
+#[derive(Clone, Copy)]
+pub struct HistoryKeys {
+    pub pawn: Key,
+    pub minor_piece: Key,
+    pub non_pawn: [Key; 2],
+}
+
 /// The part of the state that is copied to the next position first.
 #[derive(Clone, Copy, Default)]
 struct Carried {
@@ -1066,15 +1075,16 @@ impl Position {
     }
 
     /// Makes a legal move and records in `d` what the evaluation needs.
-    /// `on_keys` is called with the moved piece and its destination as soon as
-    /// the new keys are known, to load memory early.
+    /// `on_keys` is called with the keys of the shared histories, the moved
+    /// piece and its destination as soon as the keys are known, to load memory
+    /// early.
     #[inline(always)]
     pub fn do_move_tracked(
         &mut self,
         m: Move,
         gives_check: bool,
         d: &mut Dirties,
-        on_keys: impl FnOnce(&Position, Piece, Square),
+        on_keys: impl FnOnce(HistoryKeys, Piece, Square),
     ) {
         self.do_move_impl::<true>(m, gives_check, d, on_keys);
     }
@@ -1084,7 +1094,7 @@ impl Position {
         m: Move,
         gives_check: bool,
         d: &mut Dirties,
-        on_keys: impl FnOnce(&Position, Piece, Square),
+        on_keys: impl FnOnce(HistoryKeys, Piece, Square),
     ) {
         debug_assert!(m.is_ok());
         let us = self.side_to_move;
@@ -1221,12 +1231,20 @@ impl Position {
             }
         }
 
+        // From the local keys, so that the loads need not wait for the new state
+        let side = them as Key;
+        let keys = HistoryKeys {
+            pawn: c.pawn_key ^ side,
+            minor_piece: c.minor_piece_key ^ side,
+            non_pawn: [c.non_pawn_key[0] ^ side, c.non_pawn_key[1] ^ side],
+        };
+        on_keys(keys, pc, to);
+
         self.idx = (self.idx + 1) & (MAX_HIST - 1);
         let st = self.st_mut();
         st.c = c;
         st.key = k;
         self.side_to_move = them;
-        on_keys(self, pc, to);
 
         if kind != CASTLING {
             let to_pc = if kind == PROMOTION { make_piece(us, m.promotion_type()) } else { pc };

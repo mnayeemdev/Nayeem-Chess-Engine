@@ -1055,8 +1055,8 @@ impl<'a> Search<'a> {
 
         let dirties = self.accumulators.push(self.pos);
         let shared = self.shared;
-        self.pos.do_move_tracked(m, gives_check, dirties, |pos, pc, to| {
-            shared.prefetch(pos, pc, to);
+        self.pos.do_move_tracked(m, gives_check, dirties, |keys, pc, to| {
+            shared.prefetch(keys, pc, to);
         });
         let node = self.node_mut(ss);
         node.current_move = m;
