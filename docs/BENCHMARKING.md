@@ -112,7 +112,7 @@ Results, Elo of the first engine with its 95 % interval:
 - **B:** the Rust engine is between −15 and +6 Elo of the C++ engine at this time control.
   That is an estimate, not a decision: it does not exclude a loss of more than 3 Elo. It does
   not show that both are equally strong. The ChessBase engines used 14 to 18 logical
-  processors from 09:53:38 to 09:55:38 and 5 to 8 from 09:59:39 to 10:07:09; without the 118
+  processors from 09:54:08 to 09:55:38 and 5 to 8 from 09:59:39 to 10:07:09; without the 118
   pairs that overlap 09:53:30 to 10:07:30, B gives −5.0 (−16.7 to +6.7). In A2 they were idle,
   in A they used about 4.
 - **C failed:** six losses on time, four of the C++ engine and two of the Rust engine, by 15

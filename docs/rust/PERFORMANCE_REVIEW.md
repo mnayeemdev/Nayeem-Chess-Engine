@@ -552,8 +552,8 @@ What this shows:
 - **The C++ engine became slower with 4 and 8 threads** (0.94 to 0.97 in three of the four
   workloads). Its two executables are separate PGO builds, so the update and the build are
   not separated here, and this is not attributed to either. It is why Rust against C++ is
-  higher than before with 4 and 8 threads: the reference became slower, not the Rust engine
-  faster.
+  higher than before with 4 threads and on the held-out positions with 8: the reference became
+  slower, not the Rust engine faster.
 - **One shift against the C++ engine:** with one thread on the bench positions the gap per
   cycle grew from 0.963 to 0.936, and the intervals do not overlap. Here the Rust engine lost
   more per node through the update than the C++ engine (0.924 against 0.953). The held-out
