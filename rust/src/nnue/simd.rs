@@ -85,8 +85,8 @@ pub fn update_in_place(isa: Isa, acc: &mut Accumulation, removed: &[&Row], added
         Isa::Scalar => scalar::apply(acc, removed, added),
         #[cfg(target_arch = "x86_64")]
         _ => {
-            // One pointer for reading and writing: a separate `&raw const` would
-            // lose its permission when the `&raw mut` is taken.
+            // One pointer for reading and writing: under Stacked Borrows a separate
+            // `&raw const` would lose its permission when the `&raw mut` is taken.
             let acc = &raw mut acc.0;
             unsafe { avx2::apply(acc.cast_const(), acc, removed, added) }
         }
