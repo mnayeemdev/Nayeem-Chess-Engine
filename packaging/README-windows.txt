@@ -7,7 +7,7 @@ against that version showed no clear difference, but it was too short to show th
 are equally strong. It is not stronger than Stockfish.
 
 Which package
-  portable  Every 64-bit Windows computer. Uses AVX2 if the processor has it.
+  portable  Every computer with 64-bit Windows 10 or 11. Uses AVX2 if the processor has it.
   avx2      Processors with AVX2 and BMI2, most since about 2013. A little faster. If the
             engine does not start, use the portable package.
 
@@ -20,9 +20,10 @@ Fritz and ChessBase
   2. Choose "Create UCI Engine" in the engine section of the menu or the Home tab.
   3. Select nayeem.exe, wait until the name appears, and confirm.
   4. Set Hash and Threads in the engine parameters.
-  5. If Fritz shows "kN" for the engine, that is the number of nodes searched so far.
-     According to the help of Fritz, a click (Fritz 18) or right-click (Fritz 19) on this
-     display switches to the speed in kN/s.
+  5. If Fritz shows "kN" for the engine instead of "kN/s", it probably shows the number of
+     nodes instead of the speed: according to the help of Fritz, a click (Fritz 18) or
+     right-click (Fritz 19) on this display switches between the two. This was not yet
+     checked in Fritz. If it does not switch, please report it (issue 29).
 
 Arena, Cute Chess, En Croissant and other UCI programs
   Add nayeem.exe as a new engine with the protocol UCI.
@@ -40,13 +41,15 @@ Opening book
 
 Known limits
   - Threads are not bound to processors. This matters only on computers with several
-    processors. In a test with 8 threads and 10 s + 0.1 s per game on a processor with
-    performance and efficiency cores, both versions of Nayeem, Rust and C++, lost some
-    games on time when the games were not bound to the performance cores.
+    processors.
+  - On a processor with performance and efficiency cores, both versions of Nayeem, Rust
+    and C++, lost some games on time in a test with 8 threads and 10 s + 0.1 s per game,
+    when the games were not bound to the performance cores.
   - Deferred by the owner, not done for this version: a long match that could exclude a
     loss of more than 3 Elo against the C++ version, tests on AMD processors and on
-    processors without AVX2, a stability test of 8 hours, and a test in a chess program
-    other than Fritz.
+    processors without AVX2, a stability test of 8 hours, and a test in a second chess
+    program. The owner used the preview 11.0.0-rc.1 in Fritz; this version was not run in
+    Fritz.
   - Not tested: tablebases with 6 or more pieces. Of those with 5 pieces, 24 were tested.
   - All: https://github.com/mnayeemdev/Nayeem-Chess-Engine/blob/@TAG@/docs/rust/README.md
 

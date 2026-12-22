@@ -188,19 +188,22 @@ nothing about strength.
 ## Not tested
 
 - Tablebases with 6 or more pieces, and the 5-piece tables other than the 24 tested.
-- Processors without AVX2 (deferred by the owner, #17). The code for them was run on a newer processor, and the portable
-  executable was checked for newer instructions outside of the parts that are chosen at the
-  start.
+- Processors without AVX2 (deferred by the owner, #17). The code for them was run on a newer
+  processor. Outside of the parts that are chosen at the start, the portable executable of
+  11.0.0 uses only SSE2, the SSE3 that Rust's target for 64-bit Windows 10 and later includes
+  (three instructions), and `tzcnt` in the form `rep bsf`, which older processors execute as
+  `bsf` (checked by disassembly, 22 December 2026).
 - AMD processors (deferred by the owner, #17), ARM, macOS and 32-bit systems. There is no
   AVX-512 and no NEON code.
 - Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
   deferred by the owner.
-- Chess programs with a graphical board other than Fritz, where the owner used it (#29).
-  Fritz showed "kN" for the engine on the owner's computer. The `nps` that the engine
-  reports was checked in 1,387 lines against `nodes` and `time` and against a separate
-  clock, and the PGN that Fritz wrote gives kN/s for both engines. According to the ChessBase
-  help a click (Fritz 18) or right-click (Fritz 19) on the display switches between speed and
-  total nodes; that this explains it was not checked in Fritz.
+- Chess programs with a graphical board other than Fritz, where the owner used the preview
+  v11.0.0-rc.1 (#29); 11.0.0 itself was not run in Fritz. Fritz showed "kN" for the engine on
+  the owner's computer. The `nps` that the engine reports equals `nodes` × 1000 / `time` in
+  461 lines of the 11.0.0 source and 936 lines of rc.1 and of the source before the update,
+  and agrees with a separate clock; the PGN that Fritz wrote gives kN/s for both engines.
+  According to the ChessBase help a click (Fritz 18) or right-click (Fritz 19) on the display
+  switches between speed and total nodes; that this explains it was not checked in Fritz.
 
 ## Unsafe code
 
@@ -238,12 +241,13 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
   without binding stay in the report.
 - The tests on an AMD processor and on a processor without AVX2, and the stability test of
   eight hours, are deferred.
-- The owner tested the engine in Fritz. A second program was not tested; that stays open.
+- The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
+  second program was not tested; that stays open.
 
 | Condition | State | Issue |
 | --- | --- | --- |
 | 1. Match | Not met, deferred by the owner. 1,000 games with one thread: −4.5 ± 10.5 Elo, preliminary; the sequential test was not played. No crash or illegal move in 1,200 games; losses on time only with eight threads without binding, for both engines. | #23, #24 |
-| 2. Fritz and another program | Partly: Fritz tested by the owner, no second program. The UCI output is correct, also `nps`. | #29 |
+| 2. Fritz and another program | Partly: the owner tested the preview in Fritz; no second program. The UCI output of 11.0.0 is correct, also `nps`. | #29 |
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
