@@ -933,7 +933,7 @@ impl Position {
         &self,
         pc: Piece,
         s: Square,
-        dts: &mut ArrayVec<DirtyThreat, 96>,
+        dts: &mut ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>,
         no_rays: Bitboard,
     ) {
         let occupied = self.pieces();
@@ -943,7 +943,7 @@ impl Position {
         let pt = type_of(pc);
         let sliders = (self.typ2(BISHOP, QUEEN) & bishop) | (self.typ2(ROOK, QUEEN) & rook);
 
-        let process_sliders = |dts: &mut ArrayVec<DirtyThreat, 96>, direct: bool| {
+        let process_sliders = |dts: &mut ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>, direct: bool| {
             let mut b = sliders;
             while b != 0 {
                 let slider_sq = pop_lsb(&mut b);
