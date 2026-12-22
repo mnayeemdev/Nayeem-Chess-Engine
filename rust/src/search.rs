@@ -95,6 +95,8 @@ struct Node {
     cutoff_count: i32,
     reduction: i32,
     prior_null_fail_high: i32,
+    /// The best gain in static evaluation of a reduced successor so far
+    eval_record: Value,
     in_check: bool,
     tt_pv: bool,
     tt_hit: bool,
@@ -113,6 +115,7 @@ const EMPTY_NODE: Node = Node {
     cutoff_count: 0,
     reduction: 0,
     prior_null_fail_high: 0,
+    eval_record: VALUE_ZERO,
     in_check: false,
     tt_pv: false,
     tt_hit: false,
@@ -1290,6 +1293,7 @@ impl<'a> Search<'a> {
         self.node_mut(ss).stat_score = 0;
         self.node_mut(ss + 2).cutoff_count = 0;
         self.node_mut(ss + 1).prior_null_fail_high = 0;
+        self.node_mut(ss).eval_record = VALUE_NONE;
 
         let mut best_value = -VALUE_INFINITE;
         let mut max_value = VALUE_INFINITE;
@@ -1352,6 +1356,23 @@ impl<'a> Search<'a> {
         }
         if prior_reduction >= 2 && depth >= 2 && eval_change > 166 {
             depth -= 1;
+        }
+        // A reduced move whose gain in static evaluation beats that of every
+        // reduced move before it gets one ply back. The moves of a singular
+        // search do not count.
+        if prior_reduction >= 1
+            && !in_check
+            && !previous.in_check
+            && previous.excluded_move.is_none()
+        {
+            let gain = -eval_change;
+            let record = &mut self.node_mut(ss - 1).eval_record;
+            if !is_valid(*record) {
+                *record = gain;
+            } else if gain > *record {
+                *record = gain;
+                depth += 1;
+            }
         }
 
         // Step 6. Cutoff with the value from the table
