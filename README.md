@@ -14,22 +14,26 @@ book, and is **not stronger than Stockfish**: with the default options both sear
 exactly the same moves.
 
 There are two versions, which search the same. The Rust version is the one with packages:
-Nayeem 11.0.0, released on 22 December 2026. The earlier preview v11.0.0-rc.1 was made at
-Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseline-20261221`.
+Nayeem 11.0.1, a speed update of 11.0.0 (22 December 2026) with the same search. The earlier
+preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like the tag
+`nayeem-cpp-baseline-20261221`.
 
 | Version | Status | |
 | --- | --- | --- |
-| **Nayeem 11.0 Chess Engine** | Release 11.0.0 | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
+| **Nayeem 11.0 Chess Engine** | Release 11.0.1 | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
 | C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
-The Rust version is not faster: built for the same processor, it is 3 to 10 % slower than the
-C++ version. In a first match of 1,000 games with one thread it scored −4.5 ± 10.5 Elo against
-it: not enough games to exclude a small loss, and no evidence that it is stronger.
+The Rust version is not faster than Stockfish: built for the same processor, 11.0.1 reaches
+about 97 to 99 % of the speed of official Stockfish of the same version, which is built with
+profile-guided optimization. 11.0.0 was 3 to 10 % slower than the C++ version of this project;
+11.0.1 was not measured against it. In a first match of 1,000 games with one thread, 11.0.0
+scored −4.5 ± 10.5 Elo against the C++ version: not enough games to exclude a small loss, and
+no evidence that it is stronger.
 
 11.0.0 was released by decision of the owner without some planned tests: the long match that
-could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without AVX2, the
-stability test of 8 hours, and a test in a second chess program (the owner used the preview
-in Fritz). See
+could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without
+AVX2, the stability test of 8 hours, and a test in a second chess program (the owner used the
+preview in Fritz). 11.0.1 changes only the speed; these tests are still missing. See
 [Before a stable release](docs/rust/README.md#before-a-stable-release).
 
 | | |

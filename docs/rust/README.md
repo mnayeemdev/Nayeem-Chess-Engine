@@ -120,8 +120,8 @@ the Rust build does not have. Speed of the Rust build for AVX-VNNI compared with
 | 4 | 92 % (89 to 94 %) | 97 % (94 to 99 %) |
 | 8 | 93 % (89 to 96 %) | 96 % (93 to 99 %) |
 
-These numbers are for 11.0.0. Five later changes, not in a release yet, make the Rust engine
-about 2 to 4 % faster without changing the search: three from the second round of the
+These numbers are for 11.0.0. Five later changes, in 11.0.1, make the Rust engine about 2 to 4 %
+faster without changing the search: three from the second round of the
 performance review (PR #46) and two from the third. They were measured on 23 December 2026
 against **official Stockfish `358d1948`** with GCC PGO and the same network, not against the
 Nayeem C++ engine of the table above. The other programs on the computer could not be closed,
@@ -129,7 +129,7 @@ so each Rust version ran at the same time as Stockfish, on its own processors, w
 swapped every round. With eight threads the two engines shared the performance cores. All Rust
 versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 
-| Threads | Positions | 11.0.0 | With PR #46 | With all five changes |
+| Threads | Positions | 11.0.0 | With PR #46 | 11.0.1 |
 | --- | --- | --- | --- | --- |
 | 1 | bench | 94.8 % (94.5 to 95.2 %) | 95.4 % (95.1 to 95.7 %) | 97.4 % (97.1 to 97.7 %) |
 | 1 | 40 outside the bench | 95.9 % (95.6 to 96.2 %) | 96.9 % (96.6 to 97.1 %) | 98.8 % (98.4 to 99.1 %) |
@@ -268,6 +268,10 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
   eight hours, are deferred.
 - The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
   second program was not tested; that stays open.
+
+11.0.1, prepared on 23 December 2026, changes only the speed, with the same search. It leaves
+every condition as it was for 11.0.0, and 11.0.1 was not run in Fritz either. Its publication
+needs the same decision of the owner.
 
 | Condition | State | Issue |
 | --- | --- | --- |
