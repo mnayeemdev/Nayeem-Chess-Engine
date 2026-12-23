@@ -27,6 +27,18 @@ The script alternates the engines and gives the median of the ratios within the 
 cores, bind the engines to the same fast ones with `--cpus`. Use `--threads 8 --hash 128` for
 several threads, where the node counts vary and the interval is wider.
 
+If other programs keep running, the engines one after the other see different loads, and two
+identical executables can differ by 3 %. Then run them at the same time, each on its own
+processors, with one group per engine separated by `/`:
+
+```bash
+python3 tests/speed.py <baseline> <changed engine> --rounds 40 --cpus 0/2
+python3 tests/speed.py <baseline> <changed engine> --rounds 20 --threads 4 --hash 64 --cpus 0,2,4,6/8,10,12,14
+```
+
+The groups change places every round. Check the method first with two copies of the same
+executable: the interval must contain 1.
+
 A change counts as faster if the whole interval is above 1. If it is close, repeat with more
 rounds. For the search for bottlenecks, use a sampling profiler on `bench` and state its share
 of the time before and after the change.
