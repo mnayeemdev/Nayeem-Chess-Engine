@@ -21,6 +21,7 @@ compares the time for the same work. A faster engine is not automatically a stro
 """
 
 import argparse
+import concurrent.futures
 import ctypes
 import os
 import pathlib
@@ -73,6 +74,25 @@ def result(engine, process):
     return nodes, nps
 
 
+def together(engines, args, n):
+    """One round with all engines at the same time, engine i on group (i + n) % k. The
+    order of the starts rotates as well, so that no engine always starts first."""
+    k = len(engines)
+    processes = [None] * k
+    try:
+        for i in [(n + j) % k for j in range(k)]:
+            processes[i] = launch(engines[i], args, args.cpus[(i + n) % k])
+        # All outputs are read at the same time: an engine whose output filled the pipe
+        # would otherwise wait inside its measured time until the engines before it ended
+        with concurrent.futures.ThreadPoolExecutor(k) as pool:
+            return list(pool.map(result, engines, processes))
+    finally:
+        for process in processes:
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait()
+
+
 def start(engine, args):
     """Seconds until the engine is ready with its network, and memory in MB."""
     begin = time.perf_counter()
@@ -106,20 +126,20 @@ def main():
     )
     args = parser.parse_args()
     engines = [str(pathlib.Path(e).resolve()) for e in args.engines]
-    together = len(args.cpus) > 1
-    if together and len(args.cpus) != len(engines):
+    at_once = len(args.cpus) > 1
+    if at_once and len(args.cpus) != len(engines):
         parser.error("--cpus needs one group of processors for each engine")
-    if together and args.rounds % len(engines):
+    if at_once and len({c for g in args.cpus for c in g}) != sum(map(len, args.cpus)):
+        parser.error("the groups of processors must not overlap")
+    if at_once and args.rounds % len(engines):
         parser.error("the number of rounds must be a multiple of the number of engines")
 
     starts = [[start(e, args) for _ in range(5)] for e in engines]
     results = [[] for _ in engines]
     for n in range(args.rounds):
-        if together:
-            k = len(engines)
-            processes = [launch(e, args, args.cpus[(i + n) % k]) for i, e in enumerate(engines)]
-            for i, process in enumerate(processes):
-                results[i].append(result(engines[i], process))
+        if at_once:
+            for i, r in enumerate(together(engines, args, n)):
+                results[i].append(r)
             continue
         order = list(range(len(engines)))
         for i in order[:: 1 if n % 2 else -1]:
@@ -127,12 +147,12 @@ def main():
 
     rng = random.Random(1)
     cpus = "/".join(",".join(map(str, g)) for g in args.cpus) or "any"
-    mode = ", at the same time" if together else ""
+    mode = ", at the same time" if at_once else ""
     print(f"{args.rounds} rounds{mode}, bench {args.hash} {args.threads} {args.depth}, cpus {cpus}")
     for i, engine in enumerate(engines):
         nps = [r[1] for r in results[i]]
         ratios = [a[1] / b[1] for a, b in zip(results[i], results[0])]
-        if together:
+        if at_once:
             # One ratio per rotation of the groups, so that faster groups cancel out
             k = len(engines)
             ratios = [statistics.geometric_mean(ratios[j : j + k]) for j in range(0, len(ratios), k)]
