@@ -357,10 +357,25 @@ fn write_ranked<const N: usize>(
         debug_assert!(v > i32::MIN);
         // Counts higher values, and equal values of earlier moves: those are
         // above v - 1. Without branches, so that the compiler uses vectors.
-        let rank: u32 = (0..N).map(|j| (values[j] > v - (j < i) as i32) as u32).sum();
+        // The -1 for the earlier moves comes from a table and not from comparing
+        // positions: the compiler compared `usize` positions in 64-bit lanes,
+        // with two to three times the instructions for 16 and 32 moves.
+        let earlier: &[i32; N] = EARLIER[RANKED - i..].first_chunk().expect("i < N <= RANKED");
+        let rank: u32 = values.iter().zip(earlier).map(|(&w, &e)| (w > v + e) as u32).sum();
         moves[rank as usize] = ScoredMove { value: v, mv: kept[i] };
     }
 }
+
+/// From `RANKED - i` on: -1 for the `i` moves before move `i`, then 0.
+const EARLIER: [i32; 2 * RANKED] = {
+    let mut earlier = [0; 2 * RANKED];
+    let mut j = 0;
+    while j < RANKED {
+        earlier[j] = -1;
+        j += 1;
+    }
+    earlier
+};
 
 #[cfg(test)]
 mod tests {

@@ -9,11 +9,19 @@ median of the ratios to the reference within the rounds, with a 95 % bootstrap i
 processors with different kinds of cores. Also prints the time from the start of the
 program to "readyok", and the largest memory use. Close other programs before measuring.
 
+If other programs cannot be closed, --cpus with one group of processors per engine, separated
+by "/", for example "0/2" or "0,2,4,6/8,10,12,14", runs the engines of a round at the same
+time, each on its own group, and rotates the groups from round to round. The engines then
+share the load of other programs, and each group serves each engine equally often. The
+ratio is then computed per full rotation, as the geometric mean of its rounds, so that a
+faster group does not count. Use groups of the same kind of core.
+
 With one thread, engines with equal search have equal node counts, so the ratio also
 compares the time for the same work. A faster engine is not automatically a stronger one.
 """
 
 import argparse
+import concurrent.futures
 import ctypes
 import os
 import pathlib
@@ -50,16 +58,39 @@ def peak_memory(process):
     return counters[1] / 2**20
 
 
-def bench(engine, args):
+def launch(engine, args, cpus):
     command = [engine, "bench", str(args.hash), str(args.threads), str(args.depth)]
     process = subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
     )
-    bind(process, args.cpus)
+    bind(process, cpus)
+    return process
+
+
+def result(engine, process):
     output = process.communicate()[1]
     assert process.returncode == 0, f"{engine}: exit code {process.returncode}\n{output[-300:]}"
     nodes, nps = (int(re.search(rf"{t}\s*: (\d+)", output)[1]) for t in ("Nodes searched", "Nodes/second"))
     return nodes, nps
+
+
+def together(engines, args, n):
+    """One round with all engines at the same time, engine i on group (i + n) % k. The
+    order of the starts rotates as well, so that no engine always starts first."""
+    k = len(engines)
+    processes = [None] * k
+    try:
+        for i in [(n + j) % k for j in range(k)]:
+            processes[i] = launch(engines[i], args, args.cpus[(i + n) % k])
+        # All outputs are read at the same time: an engine whose output filled the pipe
+        # would otherwise wait inside its measured time until the engines before it ended
+        with concurrent.futures.ThreadPoolExecutor(k) as pool:
+            return list(pool.map(result, engines, processes))
+    finally:
+        for process in processes:
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait()
 
 
 def start(engine, args):
@@ -90,22 +121,41 @@ def main():
     parser.add_argument("--depth", type=int, default=13)
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--hash", type=int, default=16)
-    parser.add_argument("--cpus", type=lambda s: [int(c) for c in s.split(",")], default=[])
+    parser.add_argument(
+        "--cpus", type=lambda s: [[int(c) for c in g.split(",")] for g in s.split("/")], default=[[]]
+    )
     args = parser.parse_args()
     engines = [str(pathlib.Path(e).resolve()) for e in args.engines]
+    at_once = len(args.cpus) > 1
+    if at_once and len(args.cpus) != len(engines):
+        parser.error("--cpus needs one group of processors for each engine")
+    if at_once and len({c for g in args.cpus for c in g}) != sum(map(len, args.cpus)):
+        parser.error("the groups of processors must not overlap")
+    if at_once and args.rounds % len(engines):
+        parser.error("the number of rounds must be a multiple of the number of engines")
 
     starts = [[start(e, args) for _ in range(5)] for e in engines]
     results = [[] for _ in engines]
     for n in range(args.rounds):
+        if at_once:
+            for i, r in enumerate(together(engines, args, n)):
+                results[i].append(r)
+            continue
         order = list(range(len(engines)))
         for i in order[:: 1 if n % 2 else -1]:
-            results[i].append(bench(engines[i], args))
+            results[i].append(result(engines[i], launch(engines[i], args, args.cpus[0])))
 
     rng = random.Random(1)
-    print(f"{args.rounds} rounds, bench {args.hash} {args.threads} {args.depth}, cpus {args.cpus or 'any'}")
+    cpus = "/".join(",".join(map(str, g)) for g in args.cpus) or "any"
+    mode = ", at the same time" if at_once else ""
+    print(f"{args.rounds} rounds{mode}, bench {args.hash} {args.threads} {args.depth}, cpus {cpus}")
     for i, engine in enumerate(engines):
         nps = [r[1] for r in results[i]]
         ratios = [a[1] / b[1] for a, b in zip(results[i], results[0])]
+        if at_once:
+            # One ratio per rotation of the groups, so that faster groups cancel out
+            k = len(engines)
+            ratios = [statistics.geometric_mean(ratios[j : j + k]) for j in range(0, len(ratios), k)]
         samples = sorted(
             statistics.median(rng.choices(ratios, k=len(ratios))) for _ in range(2000)
         )

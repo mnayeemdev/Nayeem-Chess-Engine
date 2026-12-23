@@ -9,7 +9,7 @@
 use std::sync::atomic::{AtomicI16, Ordering::Relaxed};
 
 use crate::memory::{self, Buffer, LargeBox, Zeroed};
-use crate::position::Position;
+use crate::position::{HistoryKeys, Position};
 use crate::tt::prefetch;
 use crate::types::*;
 
@@ -169,7 +169,11 @@ impl SharedHistories {
     }
     #[inline(always)]
     pub fn pawn(&self, pos: &Position) -> &PawnHistory {
-        &self.pawn[(pos.pawn_key() >> 1) as usize & (self.pawn.len() - 1)]
+        self.pawn_by_key(pos.pawn_key())
+    }
+    #[inline(always)]
+    fn pawn_by_key(&self, key: Key) -> &PawnHistory {
+        &self.pawn[(key >> 1) as usize & (self.pawn.len() - 1)]
     }
     #[inline(always)]
     fn correction(&self, key: Key) -> &CorrectionBundle {
@@ -190,11 +194,11 @@ impl SharedHistories {
 
     /// Loads what the search will need for a new position.
     #[inline(always)]
-    pub fn prefetch(&self, pos: &Position, pc: Piece, to: Square) {
-        prefetch(&self.pawn(pos)[piece_to(pc, to)]);
-        prefetch(self.correction(pos.pawn_key()));
-        prefetch(self.correction(pos.minor_piece_key()));
-        prefetch(self.correction(pos.non_pawn_key(WHITE)));
-        prefetch(self.correction(pos.non_pawn_key(BLACK)));
+    pub fn prefetch(&self, keys: HistoryKeys, pc: Piece, to: Square) {
+        prefetch(&self.pawn_by_key(keys.pawn)[piece_to(pc, to)]);
+        prefetch(self.correction(keys.pawn));
+        prefetch(self.correction(keys.minor_piece));
+        prefetch(self.correction(keys.non_pawn[WHITE]));
+        prefetch(self.correction(keys.non_pawn[BLACK]));
     }
 }
