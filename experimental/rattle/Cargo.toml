@@ -1,0 +1,32 @@
+# Cargo workspace for the rustc check of the Rattle prototype only. Rattle itself
+# builds with Bazel (see the DRAFT BUILD.bazel files) and has no Cargo.
+#
+# The profiles make rustc behave like Rattle's Rust dialect: integer overflow and
+# shift overflow panic (as does a bad index, as always in Rust), and a panic aborts.
+
+[workspace]
+members = ["board", "position", "movegen", "perft"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[profile.dev]
+overflow-checks = true
+panic = "abort"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+overflow-checks = true
+debug-assertions = false
+panic = "abort"
+
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+new_without_default = "allow"
+manual_range_contains = "allow"

@@ -1,0 +1,19 @@
+# DRAFT. Never run. See ../MODULE.bazel and ../README.md.
+# Rules and attributes as in rattle/docs/REFERENCE.md and
+# rattle/tests/runner/stack/BUILD.bazel at Rattle commit 3237c149.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "board",
+    # The statics are computed by `const fn`s that call the library, such as
+    # `wrapping_add` and `wrapping_mul`.
+    const_eval = True,
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "board_test",
+    size = "small",
+    crate = ":board",
+)

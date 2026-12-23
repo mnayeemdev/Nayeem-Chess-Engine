@@ -1,0 +1,32 @@
+# DRAFT. Never run. See ../MODULE.bazel and ../README.md.
+
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+DEPS = [
+    "//board",
+    "//movegen",
+    "//position",
+    "@rattle//library/std",
+]
+
+# Unproved and optimized, to run and test first, as Rattle's
+# skills/rattle/references/large.md advises. Rattle guarantees nothing for an
+# unproved build, not even memory safety.
+rattle_binary(
+    name = "perft.unproved",
+    const_eval = True,
+    o3 = True,
+    proved = False,
+    whole_program = True,
+    deps = DEPS,
+)
+
+# The proved build. Without contracts, a proof would show only the absence of
+# undefined behaviour, not that the counts are right. The build fails unless
+# every proof checks.
+rattle_binary(
+    name = "perft",
+    const_eval = True,
+    o3 = True,
+    deps = DEPS,
+)

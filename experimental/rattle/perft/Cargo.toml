@@ -1,0 +1,19 @@
+[package]
+name = "perft"
+description = "Rattle prototype: a perft program with UCI-like commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "perft"
+path = "src/main.rs"
+
+[dependencies]
+board = { path = "../board" }
+position = { path = "../position" }
+movegen = { path = "../movegen" }
+
+[lints]
+workspace = true
