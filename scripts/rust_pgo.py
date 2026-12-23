@@ -148,7 +148,7 @@ def train(exe, profiles, jobs):
     ]
     # The code for processors without AVX-VNNI or AVX2, if this build has it
     tasks += [(f"game, NNUE code {simd}", {"Hash": 16},
-               games(OPENINGS[1:2], "go nodes 5000", 60), simd) for simd in ("avx2", "scalar")]
+               games(OPENINGS[1:2], "go nodes 5000", 60), simd) for simd in ("avx2", "ssse3", "scalar")]
 
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for line in pool.map(lambda it: task(it[0], *it[1]), enumerate(tasks)):

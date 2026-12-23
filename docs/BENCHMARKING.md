@@ -47,8 +47,11 @@ code of the network in the same executable:
 python3 tests/speed.py nayeem.exe nayeem.exe --simd scalar/ssse3 --rounds 40 --cpus 0/2
 ```
 
-Such a result holds for this processor. A processor without AVX2 has other caches and
-another core, so the ratio there can differ.
+Use the build without target flags, as in the portable package: a build for AVX-VNNI ignores
+`NAYEEM_SIMD`, and a build for AVX2 compiles the other code with AVX2 too. The script checks
+with the command `compiler` that each engine uses the code it was given. Such a result holds
+for this processor. A processor without AVX2 has other caches and another core, so the ratio
+there can differ.
 
 A change counts as faster if the whole interval is above 1. If it is close, repeat with more
 rounds. For the search for bottlenecks, use a sampling profiler on `bench` and state its share

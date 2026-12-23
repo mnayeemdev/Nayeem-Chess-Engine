@@ -19,7 +19,10 @@ faster group does not count. Use groups of the same kind of core.
 
 --simd sets the environment variable NAYEEM_SIMD of each engine, separated by "/" in the
 order of the engines, to compare the code for different processors, for example
-"scalar/ssse3". An empty entry runs that engine without the variable.
+"scalar/ssse3". An empty entry runs that engine without the variable. The script checks with
+the command "compiler" that each engine uses the code it was given: a build for AVX-VNNI
+ignores the variable. Only the build without target flags compiles the code as a processor
+without AVX2 gets it.
 
 With one thread, engines with equal search have equal node counts, so the ratio also
 compares the time for the same work. A faster engine is not automatically a stronger one.
@@ -61,6 +64,33 @@ def peak_memory(process):
     if not ctypes.windll.psapi.GetProcessMemoryInfo(handle, counters, size):
         raise ctypes.WinError()
     return counters[1] / 2**20
+
+
+# Values of NAYEEM_SIMD and the code that the engine names for them
+SIMD = {"": None, "scalar": "scalar", "ssse3": "SSSE3", "avx2": "AVX2"}
+
+
+def simd_list(text):
+    entries = text.split("/")
+    for entry in entries:
+        if entry not in SIMD:
+            choices = ", ".join(map(repr, SIMD))
+            raise argparse.ArgumentTypeError(f"{entry!r} is not one of {choices}")
+    return entries
+
+
+def check_simd(engine, args, i):
+    """Stops if engine i does not use the code that --simd gives it."""
+    expected = SIMD[args.simd[i]]
+    if expected is None:
+        return
+    output = subprocess.run(
+        [engine, "compiler"], capture_output=True, text=True, env=environment(args, i), check=True
+    ).stdout
+    found = re.search(r"Instructions for the NNUE\s*: (.+)", output)
+    found = found[1].strip() if found else "nothing"
+    if found != expected:
+        sys.exit(f"{engine} with NAYEEM_SIMD={args.simd[i]} uses {found}, not {expected}")
 
 
 def environment(args, i):
@@ -145,11 +175,13 @@ def main():
     parser.add_argument(
         "--cpus", type=lambda s: [[int(c) for c in g.split(",")] for g in s.split("/")], default=[[]]
     )
-    parser.add_argument("--simd", type=lambda s: s.split("/"))
+    parser.add_argument("--simd", type=simd_list)
     args = parser.parse_args()
     engines = [str(pathlib.Path(e).resolve()) for e in args.engines]
     if args.simd and len(args.simd) != len(engines):
         parser.error("--simd needs one entry for each engine")
+    for i, engine in enumerate(engines if args.simd else []):
+        check_simd(engine, args, i)
     at_once = len(args.cpus) > 1
     if at_once and len(args.cpus) != len(engines):
         parser.error("--cpus needs one group of processors for each engine")

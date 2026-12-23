@@ -208,8 +208,9 @@ jobs:
           $ENGINE bench 2>&1 > /dev/null | tee bench.txt
           grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
           # The code for processors without AVX2: SSSE3, and scalar without SSSE3
-          for simd in ssse3 scalar; do
-            NAYEEM_SIMD=$simd $ENGINE bench 2>&1 > /dev/null | tee bench.txt
+          for simd in SSSE3 scalar; do
+            NAYEEM_SIMD=${simd,,} $ENGINE compiler | grep -E "^Instructions for the NNUE +: $simd$"
+            NAYEEM_SIMD=${simd,,} $ENGINE bench 2>&1 > /dev/null | tee bench.txt
             grep -E "^Nodes searched +: $benchref[[:space:]]*$" bench.txt
           done
 

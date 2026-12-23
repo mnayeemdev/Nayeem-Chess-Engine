@@ -7,8 +7,9 @@
 //! instructions. All variants give the same integers.
 //!
 //! A build for a certain processor uses the vector code directly. Otherwise the
-//! processor is asked when the network is loaded. Processors without AVX2 use
-//! 128 bit vectors with SSSE3, which keep the order of the scalar code.
+//! processor is asked when the network is loaded. Processors with SSSE3 but
+//! without AVX2 use 128 bit vectors, which keep the order of the scalar code.
+//! Processors without SSSE3 use the scalar code.
 
 use super::{Accumulation, L1, L2, L3, LayerStack, Row, Transformed};
 
@@ -41,14 +42,21 @@ impl Isa {
             Ok("avx2") => Isa::Avx2,
             _ => Isa::AvxVnni,
         };
+        let best = [Isa::AvxVnni, Isa::Avx2, Isa::Ssse3].into_iter();
+        best.filter(|&isa| isa <= limit).find(|isa| isa.available()).unwrap_or(Isa::Scalar).select()
+    }
+
+    /// Whether the processor has the instructions of this variant.
+    fn available(self) -> bool {
         #[cfg(target_arch = "x86_64")]
-        if is_x86_feature_detected!("avx2") {
-            let vnni = is_x86_feature_detected!("avxvnni");
-            return limit.min(if vnni { Isa::AvxVnni } else { Isa::Avx2 }).select();
-        } else if is_x86_feature_detected!("ssse3") {
-            return limit.min(Isa::Ssse3).select();
-        }
-        limit.min(Isa::Scalar).select()
+        return match self {
+            Isa::Scalar => true,
+            Isa::Ssse3 => is_x86_feature_detected!("ssse3"),
+            Isa::Avx2 => is_x86_feature_detected!("avx2"),
+            Isa::AvxVnni => is_x86_feature_detected!("avx2") && is_x86_feature_detected!("avxvnni"),
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        return self == Isa::Scalar;
     }
 
     /// The variant to use, known to the compiler if the build is made for a
