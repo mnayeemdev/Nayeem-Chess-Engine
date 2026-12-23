@@ -14,13 +14,14 @@ book, and is **not stronger than Stockfish**: with the default options both sear
 exactly the same moves.
 
 There are two versions, which search the same. The Rust version is the one with packages:
-Nayeem 11.0.1, a speed update of 11.0.0 (22 December 2026) with the same search. The earlier
+Nayeem 11.0.1 (23 December 2026), a speed update of 11.0.0 (22 December 2026) with the same
+search. The earlier
 preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like the tag
 `nayeem-cpp-baseline-20261221`.
 
 | Version | Status | |
 | --- | --- | --- |
-| **Nayeem 11.0 Chess Engine** | Release 11.0.1 | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
+| **Nayeem 11.0.1 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
 | C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster than Stockfish: built for the same processor, 11.0.1 reaches
@@ -35,7 +36,8 @@ no evidence that it is stronger.
 11.0.0 was released by decision of the owner without some planned tests: the long match that
 could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without
 AVX2, the stability test of 8 hours, and a test in a second chess program (the owner used the
-preview in Fritz). 11.0.1 changes only the speed; these tests are still missing. See
+preview in Fritz). 11.0.1 was released the same way and changes only the speed; these tests are
+still missing. See
 [Before a stable release](docs/rust/README.md#before-a-stable-release).
 
 | | |
@@ -139,7 +141,7 @@ an error and exits when a search starts, as Stockfish does.
 1. Put `nayeem.exe` in a folder where it can stay, for example `C:\Chess\Nayeem`.
 2. In the program choose **Create UCI Engine**, which is in the engine section of the
    menu or the Home tab depending on the version.
-3. Select `nayeem.exe`, wait until the name "Nayeem 11.0 Chess Engine" appears, or "Nayeem
+3. Select `nayeem.exe`, wait until the name "Nayeem 11.0.1 Chess Engine" appears, or "Nayeem
    Chess Engine" for the C++ version, and confirm.
 4. Choose the engine like any other, as opponent or as kibitzer. Set `Hash` and
    `Threads` in its engine parameters.

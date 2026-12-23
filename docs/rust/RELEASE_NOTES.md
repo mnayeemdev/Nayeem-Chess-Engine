@@ -4,10 +4,11 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
-## 11.0.1, not released yet
+## 11.0.1, 23 December 2026
 
 A speed update of the Rust engine. The search is unchanged: `bench` is still 2363272, and with
-one thread 11.0.1 searches exactly the same nodes as 11.0.0. Changes since
+one thread 11.0.1 searches exactly the same nodes as 11.0.0. The owner decided to publish it
+with the same tests deferred as for 11.0.0, listed under "Still deferred". Changes since
 [11.0.0](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.0):
 
 **Speed.** Five changes from the second and third round of the performance review (#19), none
@@ -37,7 +38,11 @@ processor and the settings there are not known, and one thread instead of severa
 similar ratio. The package README now explains how to see the code and the number of threads in
 the output of the engine. The AVX2 and AVX-VNNI code is as fast as before the SSSE3 code,
 except with eight threads on the 40 positions outside the bench: 0.4 % slower with AVX2 and
-0.2 % with AVX-VNNI, about as much as two identical programs differed there.
+0.2 % with AVX-VNNI (95 % intervals 0.995 to 0.998 and 0.997 to 0.999), about as much as two
+identical programs differed there (0.998, 0.994 to 1.000). Differences this small are at the
+limit of the method with eight threads, and most likely come from where the code lies in
+memory. Criterion 3 of #49, no interval entirely below 1, is therefore not met in these 2 of
+22 workloads; the owner accepted that as an exception.
 
 Speed compared with official Stockfish `358d1948`, built with GCC and profile-guided
 optimization, with the same network, on an Intel Core i9-14900HX. Both versions of Nayeem were
@@ -93,8 +98,10 @@ measurements while other programs are running, and select the network code of ea
 (#17), the stability test of eight hours (#28), and a test in a second chess program (#29).
 11.0.1 was not run in Fritz.
 
-**Not changed.** The search, the network, the UCI options, the opening book, and the name the
-engine reports, "Nayeem 11.0 Chess Engine".
+**Name.** The engine reports its full version, "Nayeem 11.0.1 Chess Engine", instead of
+"Nayeem 11.0 Chess Engine".
+
+**Not changed.** The search, the network, the UCI options and the opening book.
 
 ## 11.0.0, 22 December 2026
 

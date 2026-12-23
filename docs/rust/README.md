@@ -5,11 +5,11 @@ in `src/`, which is derived from Stockfish. The translation has the same origin 
 licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas belongs to the
 [Stockfish developers](../../AUTHORS).
 
-**Status: released as 11.0.0 on 22 December 2026, by decision of the owner before all
-planned tests were done** (see [Before a stable release](#before-a-stable-release)). 11.0.1,
-a speed update with the same search, is prepared and waits for the decision of the owner. The
-engine is complete and searches exactly what the C++ engine searches. 11.0.0 was 3 to 10 %
-slower than the C++ engine, depending on positions and threads; 11.0.1 reaches 97 to 99 % of
+**Status: released as 11.0.1 on 23 December 2026, a speed update of 11.0.0 (22 December 2026)
+with the same search. The owner decided to release both before all planned tests were done**
+(see [Before a stable release](#before-a-stable-release)). The engine is complete and searches
+exactly what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine,
+depending on positions and threads; 11.0.1 reaches 97 to 99 % of
 the speed of official Stockfish, which is built with profile-guided optimization. A first match
 against the C++ engine gave no clear difference, but too few games to exclude a small loss. The
 C++ engine remains the reference and the fallback.
@@ -281,9 +281,9 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
 - The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
   second program was not tested; that stays open.
 
-11.0.1, prepared on 23 December 2026, changes only the speed, with the same search, and adds
+11.0.1, released on 23 December 2026, changes only the speed, with the same search, and adds
 SSSE3 code for processors without AVX2. It leaves every condition as it was for 11.0.0, and
-11.0.1 was not run in Fritz either. Its publication needs the same decision of the owner.
+11.0.1 was not run in Fritz either. The owner decided to release it nevertheless.
 
 | Condition | State | Issue |
 | --- | --- | --- |

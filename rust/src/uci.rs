@@ -26,7 +26,7 @@ use crate::types::*;
 pub const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 const HELP: &str = "
-Nayeem 11.0 Chess Engine is a UCI chess engine for playing and analyzing.
+Nayeem Chess Engine is a UCI chess engine for playing and analyzing.
 It is derived from Stockfish, https://github.com/official-stockfish/Stockfish
 It is released as free software licensed under the GNU GPLv3 License.
 It is normally used with a graphical user interface (GUI) and implements
