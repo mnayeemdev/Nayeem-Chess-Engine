@@ -229,7 +229,8 @@ nothing about strength.
   11.0.0 uses only SSE2, the SSE3 that Rust's target for 64-bit Windows 10 and later includes
   (three instructions), `tzcnt` in the form `rep bsf`, which older processors execute as
   `bsf`, and `xgetbv` in the detection of the processor (checked by disassembly, 22 December
-  2026).
+  2026). In 11.0.1 the same check found only one new instruction, the 72 `pmaddubsw` of the
+  SSSE3 code, which is also chosen at the start (23 December 2026).
 - AMD processors (deferred by the owner, #17), ARM, macOS and 32-bit systems. There is no
   AVX-512 and no NEON code.
 - Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
@@ -281,9 +282,10 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
 - The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
   second program was not tested; that stays open.
 
-11.0.1, released on 23 December 2026, changes only the speed, with the same search, and adds
-SSSE3 code for processors without AVX2. It leaves every condition as it was for 11.0.0, and
-11.0.1 was not run in Fritz either. The owner decided to release it nevertheless.
+11.0.1, released on 23 December 2026, changes only the speed, with the same search, adds
+SSSE3 code for processors without AVX2 and reports its full version in its name. It leaves
+every condition as it was for 11.0.0, and 11.0.1 was not run in Fritz either. The owner decided
+to release it nevertheless.
 
 | Condition | State | Issue |
 | --- | --- | --- |

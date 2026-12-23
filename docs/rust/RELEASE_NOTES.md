@@ -41,13 +41,13 @@ except with eight threads on the 40 positions outside the bench: 0.4 % slower wi
 0.2 % with AVX-VNNI (95 % intervals 0.995 to 0.998 and 0.997 to 0.999), about as much as two
 identical programs differed there (0.998, 0.994 to 1.000). Differences this small are at the
 limit of the method with eight threads, and most likely come from where the code lies in
-memory. Criterion 3 of #49, no interval entirely below 1, is therefore not met in these 2 of
-22 workloads; the owner accepted that as an exception.
+memory. Criterion 3 of #49, no interval entirely below 1, is therefore not met in these two
+workloads; the owner accepted that as an exception.
 
 Speed compared with official Stockfish `358d1948`, built with GCC and profile-guided
-optimization, with the same network, on an Intel Core i9-14900HX. Both versions of Nayeem were
-built for AVX-VNNI, and each ran at the same time as Stockfish, on its own processors; with eight
-threads the two engines shared the performance cores:
+optimization, with the same network, on an Intel Core i9-14900HX with Windows 11. Both versions
+of Nayeem were built for AVX-VNNI, and each ran at the same time as Stockfish, on its own
+processors; with eight threads the two engines shared the performance cores:
 
 | Threads | Positions | 11.0.0 | 11.0.1 |
 | --- | --- | --- | --- |
