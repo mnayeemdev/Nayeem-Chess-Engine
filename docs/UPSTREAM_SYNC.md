@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `358d194869379c360bc59992efd73783fbd203ee`
-- Date and bench: 2026-12-21, 2363272
-- Ledger complete up to: `358d1948` (2026-12-21)
+- Integrated commit: `a41917b9d4936b8a10b9b78d7b835b662fd762da`
+- Date and bench: 2026-12-23, 2812857
+- Ledger complete up to: `a41917b9` (2026-12-23)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -46,6 +46,13 @@ class from the names of the files until the commit has a line in the ledger.
 | `7323f328` | 2026-12-21 | Simplify Stockfish installation on Android | build | Not applicable | Not applicable | Changes only the release workflows of Stockfish, which were removed here. Bench unchanged. |
 | `468ae11e` | 2026-12-21 | Hindsight depth increase for a record eval gain | search | Ported | Ported | `search.cpp`, `search.h`. New bench 2363272. C++: #42, merge `77b4fd0a`, on `master` as `73d23b6e`. Rust: #43, `6b39b28e`. |
 | `358d1948` | 2026-12-21 | Remove a redundant condition | search | Ported | Ported | `search.cpp`. Bench unchanged, but searches with mate scores change. C++: #42, merge `77b4fd0a`, on `master` as `73d23b6e`. Rust: #43, `663232cc`. |
+| `9cc0b3d5` | 2026-12-23 | Update default net to nn-c4ea7c94357a.nnue | NNUE | Ported | Pending | `evaluate.h`, `AUTHORS`. Fine-tune of `nn-f12a5c2e781c.nnue`, same size and architecture. SHA-256 `c4ea7c94357a467cbdf5b658634a7318b37dff6ff58c6cc2185e7e21199fb96f`. New bench 2812857. C++: #53. |
+| `f8b11a84` | 2026-12-23 | Load the embedded network straight into shared memory | NNUE | Ported | Pending | `engine.cpp`, `engine.h`, `nnue/network.*`, `numa.h`, `shm*.h`. Loading of the network shared between processes, no functional change. C++: #53. |
+| `1ab525ea` | 2026-12-23 | Simplify SystemWideSharedConstant backend visitation | NNUE | Ported | Pending | `shm.h`, `AUTHORS`. Code structure, no functional change. C++: #53. |
+| `2651b743` | 2026-12-23 | Remove implied ttHit checks | search | Ported | Pending | `search.cpp`. No functional change. C++: #53. |
+| `2f24354c` | 2026-12-23 | Avoid duplicate accumulator registers on GCC | performance | Ported | Pending | `nnue/nnue_accumulator.cpp`. Code for GCC, no functional change. C++: #53. |
+| `2c1bfa01` | 2026-12-23 | Fix overflow in check_time() with very large node limits | correctness | Ported | Pending | `search.cpp`, `AUTHORS`. With node limits above 2^41 the time was checked at every node; the moves stay the same. C++: #53. |
+| `a41917b9` | 2026-12-23 | Use GCC 16 in CI / NDK 30 (Clang 21) | build | Not applicable | Not applicable | Changes only the workflows of Stockfish, which were removed here. Bench unchanged. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).

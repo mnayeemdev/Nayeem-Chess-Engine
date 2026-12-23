@@ -8,16 +8,18 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `358d194869379c360bc59992efd73783fbd203ee` |
-| Commit date | 2026-12-21 15:30:37 +0100 |
-| Subject | Remove a redundant condition |
-| Bench | 2363272, from `468ae11e`, the last commit before the pin that changed the bench |
-| Network | `nn-f12a5c2e781c.nnue` |
+| Commit | `a41917b9d4936b8a10b9b78d7b835b662fd762da` |
+| Commit date | 2026-12-23 18:14:21 +0100 |
+| Subject | Use GCC 16 in CI / NDK 30 (Clang 21) |
+| Bench | 2812857, from `9cc0b3d5`, the last commit before the pin that changed the bench |
+| Network | `nn-c4ea7c94357a.nnue` |
 
 This is a development version newer than Stockfish 19, not a release. The migration of
 21 December 2026 pinned `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20, bench
 2253975), the tip of `master` at that time. The update of 22 December 2026 moved the pin to
-`358d1948`, the tip of `master` that day, see [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+`358d1948`, the tip of `master` that day. The update of 24 December 2026 moved it to `a41917b9`,
+the tip of `master` that day, with the network `nn-c4ea7c94357a.nnue`. See
+[UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
 [LEGACY_CUSTOMIZATION_AUDIT.md](LEGACY_CUSTOMIZATION_AUDIT.md).
@@ -48,7 +50,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat 358d194869379c360bc59992efd73783fbd203ee HEAD
+git diff --stat a41917b9d4936b8a10b9b78d7b835b662fd762da HEAD
 ```
 
 | Files | Change |

@@ -6,7 +6,8 @@ created, so it is not contained in the tagged source itself.
 It describes the baseline of 21 December 2026. Since 22 December 2026 the reference is
 Stockfish `358d1948` with bench 2363272, tag `nayeem-cpp-baseline-20261222`, see
 [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md). Its executables were built and tested locally, but not
-archived as described below.
+archived as described below. Pull request #53 moves the reference to Stockfish `a41917b9` with
+the network `nn-c4ea7c94357a.nnue` and bench 2812857.
 
 | | |
 | --- | --- |
