@@ -131,12 +131,12 @@ versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 
 | Threads | Positions | 11.0.0 | With PR #46 | With all five changes |
 | --- | --- | --- | --- | --- |
-| 1 | bench | 94.8 % (94.5 to 95.2 %) | 95.4 % (95.1 to 95.7 %) | 97.4 % (97.1 to 97.8 %) |
-| 1 | 40 outside the bench | 95.9 % (95.7 to 96.2 %) | 96.9 % (96.6 to 97.1 %) | 98.8 % (98.4 to 99.1 %) |
+| 1 | bench | 94.8 % (94.5 to 95.2 %) | 95.4 % (95.1 to 95.7 %) | 97.4 % (97.1 to 97.7 %) |
+| 1 | 40 outside the bench | 95.9 % (95.6 to 96.2 %) | 96.9 % (96.6 to 97.1 %) | 98.8 % (98.4 to 99.1 %) |
 | 4 | bench | 93.7 % (93.3 to 94.2 %) | 95.5 % (95.1 to 95.9 %) | 96.6 % (95.9 to 97.2 %) |
-| 4 | 40 outside the bench | 96.0 % (95.6 to 96.4 %) | 97.1 % (96.7 to 97.3 %) | 98.3 % (97.9 to 98.7 %) |
-| 8 | bench | 93.7 % (93.4 to 94.0 %) | 95.6 % (95.0 to 96.2 %) | 96.8 % (96.5 to 97.1 %) |
-| 8 | 40 outside the bench | 96.7 % (96.5 to 96.9 %) | 98.1 % (98.0 to 98.3 %) | 99.4 % (99.3 to 99.5 %) |
+| 4 | 40 outside the bench | 96.0 % (95.6 to 96.4 %) | 97.0 % (96.7 to 97.3 %) | 98.3 % (97.9 to 98.7 %) |
+| 8 | bench | 93.7 % (93.4 to 94.0 %) | 95.6 % (95.1 to 96.1 %) | 96.8 % (96.5 to 97.1 %) |
+| 8 | 40 outside the bench | 96.7 % (96.5 to 96.9 %) | 98.1 % (98.0 to 98.2 %) | 99.4 % (99.3 to 99.5 %) |
 
 The Rust engine is still slower than official Stockfish. See [the third round of the
 performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
