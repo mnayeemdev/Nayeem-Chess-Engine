@@ -7,7 +7,8 @@ It describes the baseline of 21 December 2026. From 22 December 2026 the referen
 Stockfish `358d1948` with bench 2363272, tag `nayeem-cpp-baseline-20261222`, the C++ source of
 11.0.0 and 11.0.1. Its executables were built and tested locally, but not archived as described
 below. Pull request #54 moves the reference to Stockfish `a41917b9` with the network
-`nn-c4ea7c94357a.nnue` and bench 2812857, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
+`nn-c4ea7c94357a.nnue` and bench 2812857, tag `nayeem-cpp-baseline-20261224`, see
+[UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
 
 | | |
 | --- | --- |

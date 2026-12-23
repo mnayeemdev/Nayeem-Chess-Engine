@@ -186,9 +186,11 @@ class TestUci(unittest.TestCase):
         with Engine() as engine:
             engine.send("uci")
             output = engine.until("uciok")
-            # The C++ engine, or the Rust port with its version number
+            # The C++ engine, or the Rust port with its version number, which may have a
+            # pre-release part such as "-dev"
             name = next(line for line in output if line.startswith("id name "))
-            self.assertRegex(name, r"^id name Nayeem (11\.0(\.\d+)? )?Chess Engine( |$)")
+            version = r"11\.0(\.\d+)?(-[0-9A-Za-z.]+)?"
+            self.assertRegex(name, rf"^id name Nayeem ({version} )?Chess Engine( |$)")
             author = next(line for line in output if line.startswith("id author "))
             self.assertIn("Mohamed Nayeem", author)
             self.assertIn("the Stockfish developers", author)
