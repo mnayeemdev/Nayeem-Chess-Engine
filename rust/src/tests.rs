@@ -48,7 +48,7 @@ fn network(isa: Isa) -> Box<Network> {
 
 /// The variants that this processor can run.
 fn variants() -> Vec<Isa> {
-    let all = [Isa::Scalar, Isa::Avx2, Isa::AvxVnni];
+    let all = [Isa::Scalar, Isa::Ssse3, Isa::Avx2, Isa::AvxVnni];
     all.into_iter().filter(|&isa| isa <= Isa::detect()).collect()
 }
 

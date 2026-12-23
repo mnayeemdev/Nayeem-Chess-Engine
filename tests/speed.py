@@ -2,6 +2,7 @@
 """Compares the speed of engines with paired measurements.
 
   python speed.py REFERENCE ENGINE... [--rounds N] [--depth N] [--threads N] [--cpus LIST]
+                  [--simd LIST]
 
 Every round runs "bench" once with each engine, in alternating order. The result is the
 median of the ratios to the reference within the rounds, with a 95 % bootstrap interval.
@@ -15,6 +16,13 @@ time, each on its own group, and rotates the groups from round to round. The eng
 share the load of other programs, and each group serves each engine equally often. The
 ratio is then computed per full rotation, as the geometric mean of its rounds, so that a
 faster group does not count. Use groups of the same kind of core.
+
+--simd sets the environment variable NAYEEM_SIMD of each engine, separated by "/" in the
+order of the engines, to compare the code for different processors, for example
+"scalar/ssse3". An empty entry runs that engine without the variable. The script checks with
+the command "compiler" that each engine uses the code it was given: a build for AVX-VNNI
+ignores the variable. Only the build without target flags compiles the code as a processor
+without AVX2 gets it.
 
 With one thread, engines with equal search have equal node counts, so the ratio also
 compares the time for the same work. A faster engine is not automatically a stronger one.
@@ -58,10 +66,51 @@ def peak_memory(process):
     return counters[1] / 2**20
 
 
-def launch(engine, args, cpus):
+# Values of NAYEEM_SIMD and the code that the engine names for them
+SIMD = {"": None, "scalar": "scalar", "ssse3": "SSSE3", "avx2": "AVX2"}
+
+
+def simd_list(text):
+    entries = text.split("/")
+    for entry in entries:
+        if entry not in SIMD:
+            choices = ", ".join(map(repr, SIMD))
+            raise argparse.ArgumentTypeError(f"{entry!r} is not one of {choices}")
+    return entries
+
+
+def check_simd(engine, args, i):
+    """Stops if engine i does not use the code that --simd gives it."""
+    expected = SIMD[args.simd[i]]
+    if expected is None:
+        return
+    output = subprocess.run(
+        [engine, "compiler"], capture_output=True, text=True, env=environment(args, i), check=True
+    ).stdout
+    found = re.search(r"Instructions for the NNUE\s*: (.+)", output)
+    found = found[1].strip() if found else "nothing"
+    if found != expected:
+        sys.exit(f"{engine} with NAYEEM_SIMD={args.simd[i]} uses {found}, not {expected}")
+
+
+def environment(args, i):
+    """The environment of engine i, with its entry of --simd as NAYEEM_SIMD."""
+    env = {k: v for k, v in os.environ.items() if k.upper() != "NAYEEM_SIMD"}
+    simd = args.simd[i] if args.simd else os.environ.get("NAYEEM_SIMD")
+    if simd:
+        env["NAYEEM_SIMD"] = simd
+    return env
+
+
+def launch(engine, args, cpus, i):
     command = [engine, "bench", str(args.hash), str(args.threads), str(args.depth)]
     process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=environment(args, i),
     )
     bind(process, cpus)
     return process
@@ -81,7 +130,7 @@ def together(engines, args, n):
     processes = [None] * k
     try:
         for i in [(n + j) % k for j in range(k)]:
-            processes[i] = launch(engines[i], args, args.cpus[(i + n) % k])
+            processes[i] = launch(engines[i], args, args.cpus[(i + n) % k], i)
         # All outputs are read at the same time: an engine whose output filled the pipe
         # would otherwise wait inside its measured time until the engines before it ended
         with concurrent.futures.ThreadPoolExecutor(k) as pool:
@@ -93,10 +142,12 @@ def together(engines, args, n):
                 process.wait()
 
 
-def start(engine, args):
+def start(engine, args, i):
     """Seconds until the engine is ready with its network, and memory in MB."""
     begin = time.perf_counter()
-    process = subprocess.Popen([engine], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    process = subprocess.Popen(
+        [engine], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=environment(args, i)
+    )
     options = f"setoption name Threads value {args.threads}\nsetoption name Hash value {args.hash}\n"
     process.stdin.write(f"uci\n{options}isready\n")
     process.stdin.flush()
@@ -124,8 +175,13 @@ def main():
     parser.add_argument(
         "--cpus", type=lambda s: [[int(c) for c in g.split(",")] for g in s.split("/")], default=[[]]
     )
+    parser.add_argument("--simd", type=simd_list)
     args = parser.parse_args()
     engines = [str(pathlib.Path(e).resolve()) for e in args.engines]
+    if args.simd and len(args.simd) != len(engines):
+        parser.error("--simd needs one entry for each engine")
+    for i, engine in enumerate(engines if args.simd else []):
+        check_simd(engine, args, i)
     at_once = len(args.cpus) > 1
     if at_once and len(args.cpus) != len(engines):
         parser.error("--cpus needs one group of processors for each engine")
@@ -134,7 +190,7 @@ def main():
     if at_once and args.rounds % len(engines):
         parser.error("the number of rounds must be a multiple of the number of engines")
 
-    starts = [[start(e, args) for _ in range(5)] for e in engines]
+    starts = [[start(e, args, i) for _ in range(5)] for i, e in enumerate(engines)]
     results = [[] for _ in engines]
     for n in range(args.rounds):
         if at_once:
@@ -143,13 +199,15 @@ def main():
             continue
         order = list(range(len(engines)))
         for i in order[:: 1 if n % 2 else -1]:
-            results[i].append(result(engines[i], launch(engines[i], args, args.cpus[0])))
+            results[i].append(result(engines[i], launch(engines[i], args, args.cpus[0], i)))
 
     rng = random.Random(1)
     cpus = "/".join(",".join(map(str, g)) for g in args.cpus) or "any"
     mode = ", at the same time" if at_once else ""
     print(f"{args.rounds} rounds{mode}, bench {args.hash} {args.threads} {args.depth}, cpus {cpus}")
     for i, engine in enumerate(engines):
+        if args.simd:
+            engine = f"{engine} (NAYEEM_SIMD={args.simd[i] or 'unset'})"
         nps = [r[1] for r in results[i]]
         ratios = [a[1] / b[1] for a, b in zip(results[i], results[0])]
         if at_once:
