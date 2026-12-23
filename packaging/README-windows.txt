@@ -8,7 +8,9 @@ are equally strong. It is not stronger than Stockfish.
 
 Which package
   portable  Every computer with 64-bit Windows 10 or 11 (tested on Windows 11). Uses AVX2
-            if the processor has it.
+            if the processor has it, otherwise SSSE3 (Intel since the Core 2; AMD apart
+            from Athlon 64, Phenom, Athlon II and the first A-series), otherwise the slower
+            scalar code.
   avx2      Processors with AVX2 and BMI2, most since about 2013. A little faster. If the
             engine does not start, use the portable package.
 
@@ -25,6 +27,19 @@ Fritz and ChessBase
      nodes instead of the speed: according to the help of Fritz, a click (Fritz 18) or
      right-click (Fritz 19) on this display switches between the two. This was not yet
      checked in Fritz. If it does not switch, please report it (issue 29).
+
+Speed
+  The speed that a chess program shows depends on the processor, on Threads and on other
+  programs running at the same time. Nayeem starts with 1 thread, as Stockfish does; set
+  Threads in the engine parameters. According to the ChessBase help, Fritz, ChessBase and
+  Playchess use the number of threads set for a UCI engine as it is. To see what the engine
+  uses, look for these lines at the start of a search, or type "go depth 10" after starting
+  nayeem.exe:
+    info string Using 1 thread
+    info string NNUE evaluation using ... AVX2)
+  The last word is AVX-VNNI, AVX2, SSSE3 or scalar. Up to 11.0.0 the portable package used
+  the slow scalar code on processors without AVX2. The SSSE3 code was about 3.4 times as
+  fast in a test on one computer, on which it was selected for the test.
 
 Arena, Cute Chess, En Croissant and other UCI programs
   Add nayeem.exe as a new engine with the protocol UCI.

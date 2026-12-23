@@ -47,7 +47,7 @@ cargo build --release --locked
 
 The result is `target/release/nayeem`, or `nayeem.exe` on Windows. It runs on every 64-bit
 Intel or AMD processor (on Windows from Windows 10 on, the minimum of Rust's target for
-Windows) and uses AVX2 and AVX-VNNI for the network if they exist. For
+Windows) and uses SSSE3, AVX2 or AVX-VNNI for the network, the best that exists. For
 processors with AVX2 and BMI2, which most have since about 2013, this build is a little
 faster:
 
@@ -73,7 +73,7 @@ tablebases.
 | Check | Result |
 | --- | --- |
 | `bench` | 2363272 nodes, as in C++, on Windows and Linux (2253975 up to `10aa82cd`) |
-| The same with scalar, AVX2 and AVX-VNNI code | 2363272 each |
+| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2363272 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
@@ -206,8 +206,8 @@ nothing about strength.
 - `Available processors` shows the number of processors instead of a list.
 - On Windows the lines of output end with LF, those of the C++ engine with CR LF. UCI allows
   both.
-- The environment variable `NAYEEM_SIMD` (`scalar` or `avx2`) limits the vector code, for
-  tests.
+- The environment variable `NAYEEM_SIMD` (`scalar`, `ssse3` or `avx2`) limits the vector
+  code, for tests.
 
 ## Not tested
 
@@ -237,7 +237,7 @@ Rust needs `unsafe` where the compiler cannot check a condition. All places were
 
 | Place | Why |
 | --- | --- |
-| `nnue/simd` | AVX2 and AVX-VNNI. Chosen only after the processor was asked. Every variant is compared with the scalar code. |
+| `nnue/simd` | SSSE3, AVX2 and AVX-VNNI. Chosen only after the processor was asked. Every variant is compared with the scalar code. |
 | `memory` | Zeroed large tables, in large pages where the system allows it |
 | `syzygy` | Memory-mapped files. All reads from them are checked against the size. |
 | `movegen`, `movepick`, `nnue/features` | Lists of fixed size that are not initialized first |

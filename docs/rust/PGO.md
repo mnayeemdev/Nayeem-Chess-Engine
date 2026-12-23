@@ -81,7 +81,7 @@ tests and imported only Windows libraries, not even the Universal C Runtime.
 2. Builds an instrumented engine with `-Cprofile-generate`.
 3. Trains it, in less than a minute here: eight self-play games from different openings with one thread
    and 20,000 nodes per move, one game with up to eight threads on a clock, one Chess960 game,
-   perft and evaluation of five positions, and short games with the AVX2 and the scalar NNUE
+   perft and evaluation of five positions, and short games with the AVX2, the SSSE3 and the scalar NNUE
    code, which builds for several processors choose at the start (a build for AVX-VNNI always
    uses its own code, so these games train that). No position of `bench` is searched, but two
    of the five perft positions are also `bench` positions. The 40 held-out positions of the

@@ -1,8 +1,8 @@
 # Performance review of the Rust engine
 
-Issue #19, and issue #20 for profile-guided optimization. Measured on 22 and 23 December 2026 on one
-computer. Where the time goes, what was tried, and what remains. The numbers hold for this
-processor and these builds.
+Issue #19, issue #20 for profile-guided optimization, and issue #49 for processors without AVX2.
+Measured on 22 and 23 December 2026 on one computer. Where the time goes, what was tried, and what
+remains. The numbers hold for this processor and these builds.
 
 ## Summary
 
@@ -74,6 +74,16 @@ processor and these builds.
   - Other programs kept the computer busy, so both engines ran at the same time on their own
     processors.
   - See [the third round](#third-round-1101).
+- **Fourth round, processors without AVX2 (23 December 2026):**
+  - After a report of low speed on Playchess, the portable package was found to use the scalar
+    code of the network on processors without AVX2, at about a quarter of the speed.
+  - New SSSE3 code for them, with the same results: on this processor, with the code selected
+    for the test, 3.4 times as fast as the scalar code with one thread, 3.0 with four and 2.2
+    with eight, and about as fast as Stockfish's build for SSE4.1.
+  - The AVX2 and AVX-VNNI code is not slower.
+  - Whether this explains the report is not known: the tester's processor and settings are
+    not known, and one thread instead of several would give a similar ratio.
+  - See [the fourth round](#fourth-round-processors-without-avx2).
 
 ## Versions
 
@@ -1035,8 +1045,149 @@ logs are in `validation/`.
 - The AVX-VNNI build of these checks has the same machine code (`.text`) as the build that was
   measured.
 
+## Fourth round: processors without AVX2
+
+Issue #49, measured on 23 December 2026 for version 11.0.1. A tester reported on Playchess that
+Nayeem showed 220 to 300 kN/s, against 900 to 1,500 kN/s for the engines he usually runs there.
+His processor, package and settings are not known, so the report itself could not be reproduced.
+
+**What was checked.**
+- The engine's own output was already verified for 11.0.0: `nps` equals `nodes * 1000 / time`
+  in every full `info` line at 1, 4 and 8 threads, and agrees with a separate clock (#29).
+- The ChessBase help does not say whether the kN/s display is computed by the program or taken
+  from `info nps`. It says that a click switches between total nodes and nodes per second, and
+  that the number of threads set by the user for a UCI engine is used as it is ("Smart CPU
+  usage" in the [Playchess help](https://help.chessbase.com/playchess/7/eng/000571.htm)).
+  Nayeem starts with `Threads` 1, as Stockfish does. An engine with one thread shows far
+  fewer nodes per second than one with all cores.
+- **On processors without AVX2 the portable package used the scalar code of the network.** On
+  the i9-14900HX, the 11.0.0 portable package with `NAYEEM_SIMD=scalar` reached 0.218 of its
+  normal speed (248,765 against 1,138,926 nodes per second, one unpaired run of the bench), and
+  the network took 88 % of the time, 62 % in its first layer. Stockfish has builds for SSE4.1
+  and SSE2. Nayeem had nothing between AVX2 and scalar code.
+
+Either cause fits the report. Which one applies there is not known. The package README now
+explains both and how to see them: the engine writes `info string Using 1 thread` and
+`info string NNUE evaluation using ... (..., SSSE3)` at the start of each search.
+
+**The change.** A third variant of the network code, `Isa::Ssse3`, uses 128-bit vectors with SSE2
+and the SSSE3 instruction `pmaddubsw`, which Intel processors have since the Core 2 and AMD
+processors since the FX and the E-series of 2011 (not the Athlon 64, Phenom, Athlon II and the
+first A-series, which keep the scalar code). It is chosen at the start like AVX2. With 128-bit vectors the instructions keep the
+order of the values, so the network is stored as for the scalar code. It gives the same integers
+as the other variants. In the portable build its 72 `pmaddubsw` are the only new instructions
+above SSE2 outside the AVX code. The others were there before: `tzcnt`, which older processors
+execute as `bsf`, three SSE3 instructions of Rust's target for Windows, and `xgetbv` for the
+feature detection.
+
+**Method.** Measured with both engines at the same time, as in the third round, on this processor
+with the code selected by `NAYEEM_SIMD`. The Rust builds are the portable build without target
+flags, as in the package, so that the code is compiled as a processor without AVX2 gets it.
+Stockfish `358d1948` was built with GCC 16.2.0 and PGO (`make profile-build`) for
+`x86-64-sse41-popcnt` and for `x86-64` (SSE2), the official builds for processors without AVX2.
+A processor without AVX2 has other caches and another core, so these ratios hold for this
+processor only. No processor without AVX2 was available (#17).
+
+| Name | Build |
+| --- | --- |
+| 11.0.0 | the published packages, `ccaafe40` |
+| Before | `fb019174`, `master` with #46 and #47 |
+| SSSE3 | `211c7695`, the new code on `fb019174` |
+
+Results (nodes per second, 95 % intervals). One thread: 10 pairs of rounds; four and eight: 5.
+With eight threads the two engines share the performance cores, one thread of each per core.
+
+| Workload | SSSE3 against Before with scalar | Against Stockfish SSE4.1 | Against Stockfish SSE2 |
+| --- | --- | --- | --- |
+| 1 thread, bench | **3.405** (3.379 to 3.434) | 1.009 (1.006 to 1.012) | 1.302 (1.298 to 1.306) |
+| 1 thread, held out | **3.364** (3.345 to 3.382) | 1.028 (1.026 to 1.030) | 1.348 (1.343 to 1.354) |
+| 4 threads, bench | **2.997** (2.964 to 3.026) | 1.016 (0.991 to 1.047) | |
+| 4 threads, held out | **3.023** (2.921 to 3.131) | 1.017 (1.001 to 1.037) | |
+| 8 threads, bench | **2.163** (2.121 to 2.206) | 1.001 (0.998 to 1.005) | |
+| 8 threads, held out | **2.147** (2.140 to 2.154) | 1.021 (1.018 to 1.023) | |
+
+The 11.0.0 portable package with the scalar code against the new portable build with SSSE3, one
+thread: 3.447 (3.414 to 3.484) on the bench and 3.439 (3.381 to 3.492) held out.
+
+So on this processor the SSSE3 code is about as fast as Stockfish's build for SSE4.1, which also
+uses `popcnt`: 1.001 to 1.028, and one interval (four threads, bench) contains 1. Stockfish's
+build for SSE2 has no SSSE3 and is slower. That is no claim about a real processor without
+AVX2.
+
+**No slowdown elsewhere.** The new code against `fb019174`, one thread, 10 pairs of rounds:
+
+| Build | Bench | Held out |
+| --- | --- | --- |
+| portable (AVX-VNNI chosen at the start) | 0.998 (0.995 to 1.001) | 0.998 (0.997 to 1.000) |
+| `-C target-cpu=x86-64-v3`, as the avx2 package | 1.001 (0.998 to 1.003) | 1.002 (0.999 to 1.006) |
+| AVX-VNNI | 0.999 (0.994 to 1.006) | 0.998 (0.993 to 1.002) |
+
+No interval is entirely below 1.
+
+`tests/speed.py --simd scalar/ssse3 --cpus 0/2` with Before and the final build `aeb35dc1`, one
+thread, 40 rounds: **3.393** (3.343 to 3.613). During part of this run another program used up
+to 9 cores, which lowered both speeds.
+
+**Against the packages of 11.0.0.** Builds of the new code with the flags of the two packages
+against the published packages of 11.0.0, both at the same time. The 11.0.1 builds are
+`211c7695`; with eight threads the run was repeated with `aeb35dc1`, because another program
+started during the first one (1.033 and 1.031 there):
+
+| Package | Threads | Bench | Held out |
+| --- | --- | --- | --- |
+| avx2 | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
+| avx2 | 4 | 1.031 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
+| avx2 | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
+| portable | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
+| portable, scalar against SSSE3 | 1 | 3.447 (3.414 to 3.484) | 3.439 (3.381 to 3.492) |
+
+**Against official Stockfish with AVX-VNNI**, the final AVX-VNNI build `aeb35dc1` against the
+Stockfish build of the second and third round. A first attempt ran while another program used
+about 9 cores (spread of 7 to 10 % per pair of rounds) and is not used:
+
+| Workload | Final build against Stockfish |
+| --- | --- |
+| 1 thread, bench | 0.973 (0.968 to 0.978) |
+| 1 thread, held out | 0.985 (0.981 to 0.990) |
+| 4 threads, bench | 0.969 (0.957 to 0.983) |
+| 4 threads, held out | 0.984 (0.974 to 0.994) |
+| 8 threads, bench | 0.966 (0.958 to 0.974) |
+| 8 threads, held out | 0.994 (0.991 to 0.995) |
+
+These agree with the third round within the intervals: the Rust engine is still 0.6 to 3.4 %
+slower than official Stockfish, and the goal of 1 % faster was not reached.
+
+**Rejected:** 16 vectors per tile instead of 8 in the accumulator update: 0.971 (0.968 to 0.974)
+on the bench, 0.971 (0.969 to 0.974) held out. x86-64 has 16 vector registers, so the tile and
+the temporaries do not fit (branch `exp/1101-sse-regs16`).
+
+### Correctness
+
+All checks ran on `aeb35dc1`, the new code with the corrections of the review. The logs are in
+`validation/`.
+- `cargo fmt --check`, `cargo clippy --release --all-targets --locked -- -D warnings`: no
+  findings. `cargo test --release`: 18 of 18, among them the agreement of the scalar, SSSE3,
+  AVX2 and AVX-VNNI network code on 92 stacks of evaluations, and incremental against full
+  evaluation for each variant.
+- Each of the three builds (portable, `x86-64-v3` as the avx2 package, AVX-VNNI) names the code
+  that `NAYEEM_SIMD` selects (the AVX-VNNI build always uses its own) and gives `bench` 2363272
+  with every one of them.
+- `tests/differential.py` against the C++ engine `77b4fd0a`, all parts except tablebases, once
+  with the portable build and `NAYEEM_SIMD=ssse3`, once with the AVX-VNNI build: no difference.
+  Each time perft on 20 positions (13,237,177,237 nodes), 21,606 positions, 42 FENs, 5,308
+  evaluations, 400 searches, 394 with the clock, 100 with reduced strength and 78 after changes
+  of options.
+- `tests/nayeem.py`: 25 of 25 on the portable build, on the portable build with
+  `NAYEEM_SIMD=ssse3`, and on the `x86-64-v3` build.
+- `tests/stability.py` for 120 seconds against the C++ engine, portable build with
+  `NAYEEM_SIMD=ssse3`: 307 games, no crash, illegal move or loss on time.
+- The instructions above SSE2 in the portable build were listed by function (`objdump`); the
+  only new ones are the 72 `pmaddubsw` of the SSSE3 code.
+
 ## What remains
 
+- **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
+  (Athlon 64, Phenom, Athlon II, the first A-series) still use the scalar code.
 - **Against official Stockfish with GCC PGO, 0.6 to 3.6 %** after the third round: 0.6 to 1.7 %
   on the held-out positions and 2.7 to 3.6 % on the bench positions. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
@@ -1086,11 +1237,13 @@ python3 ../tests/speed.py <original> <changed> --rounds 40 --cpus 4
 python3 ../tests/speed.py <original> <changed> --rounds 20 --threads 8 --hash 128 --cpus 0,2,4,6,8,10,12,14
 # The same while other programs run (third round): both engines at the same time
 python3 ../tests/speed.py <original> <changed> --rounds 40 --cpus 0/2
+# The code for processors without AVX2 (fourth round), in the build without target flags
+python3 ../tests/speed.py nayeem.exe nayeem.exe --simd scalar/ssse3 --rounds 40 --cpus 0/2
 ```
 
 The raw results, the profiles, the patches of the rejected changes and the scripts of the
 harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (first round)
-and `dist/perf-19-20261222/` (second round) and `dist/perf-1101-20261223/` (third round) on the
-computer that measured. Official Stockfish
+and `dist/perf-19-20261222/` (second round), `dist/perf-1101-20261223/` (third round) and
+`dist/perf-1101-sse-20261223/` (fourth round) on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and
 `libc++.dll` on the `PATH` to run.
