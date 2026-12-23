@@ -32,8 +32,9 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`.
-11.0.0 was made from it. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
+The reference is the C++ engine at Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`
+(#54). 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
+`nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
 Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
 
@@ -70,12 +71,15 @@ without times and speeds. The numbers are the sum of several runs, up to Stockfi
 After the update to `358d1948` the parts of `tests/differential.py` were run again on 22
 December 2026, with no difference: perft, 21,623 positions, the FENs, `eval` of 5,418 positions, 400 searches, 412
 with clocks, 100 with Skill Level, the option changes and 2,000 positions with 5-piece
-tablebases.
+tablebases. After the update to `a41917b9` they were run again on 24 December 2026, with no
+difference: perft, 21,721 positions, the FENs, `eval` of 5,305 positions, 400 searches, 424 with
+clocks, 100 with Skill Level, the option changes and 2,000 positions with tablebases of up to 4
+pieces.
 
 | Check | Result |
 | --- | --- |
-| `bench` | 2363272 nodes, as in C++, on Windows and Linux (2253975 up to `10aa82cd`) |
-| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2363272 each |
+| `bench` | 2812857 nodes, as in C++, on Windows and Linux (2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
+| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2812857 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
