@@ -51,7 +51,8 @@ Code.
 Published tags and packages are never replaced. If a release has a serious problem, mark it on
 its page, point to the version before it, and publish a corrected version with a new number.
 The C++ engine at `nayeem-cpp-baseline-20261221` is the fallback for the published preview
-v11.0.0-rc.1, the one at `nayeem-cpp-baseline-20261222` for 11.0.0 and the current source.
+v11.0.0-rc.1, the one at `nayeem-cpp-baseline-20261222` for 11.0.0 and 11.0.1. The current source
+is newer (Stockfish `a41917b9`), its C++ engine is the fallback for builds from it.
 
 [issues]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/issues?q=label%3Aroadmap
 [project]: https://github.com/users/mnayeemdev/projects/7

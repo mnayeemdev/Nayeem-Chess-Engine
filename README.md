@@ -21,7 +21,7 @@ tag `nayeem-cpp-baseline-20261221`.
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.0.1 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
-| C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
+| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `a41917b9`. The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster than Stockfish: built for the same processor, 11.0.1 reaches
 about 97 to 99 % of the speed of official Stockfish of the same version, which is built with
