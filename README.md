@@ -25,9 +25,9 @@ preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like the tag
 
 The Rust version is not faster than Stockfish: built for the same processor, 11.0.1 reaches
 about 97 to 99 % of the speed of official Stockfish of the same version, which is built with
-profile-guided optimization. On processors without AVX2 the portable package of 11.0.1 uses new
-SSSE3 code instead of the scalar code of 11.0.0: 3.4 times as fast in a test on one computer,
-where it was selected for the test. 11.0.0 was 3 to 10 % slower than the C++ version of this
+profile-guided optimization. On processors without AVX2 the portable package of 11.0.1 uses
+SSSE3 code, if the processor has it, instead of the scalar code of 11.0.0: with one thread 3.4
+times as fast in a test on one computer, where it was selected for the test. 11.0.0 was 3 to 10 % slower than the C++ version of this
 project; 11.0.1 was not measured against it. In a first match of 1,000 games with one thread, 11.0.0
 scored −4.5 ± 10.5 Elo against the C++ version: not enough games to exclude a small loss, and
 no evidence that it is stronger.

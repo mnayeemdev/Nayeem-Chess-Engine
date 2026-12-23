@@ -25,16 +25,19 @@ of which changes the search:
 
 **Processors without AVX2.** The portable package used the scalar code of the network on
 processors without AVX2, at about a quarter of the speed. It now uses new code with SSSE3 there,
-which gives the same results (#49, #50). Processors without SSSE3 (Athlon 64, Phenom, Athlon II,
-the first A-series) keep the scalar code. No processor without AVX2 was available, so the new code
-was measured on the test computer, selected with `NAYEEM_SIMD`. There it was 3.4 times as fast as
-the scalar code with one thread, 3.0 times with four and 2.2 times with eight, and about as fast
-as official Stockfish's build for SSE4.1 (1.001 to 1.028 of its speed). On a real processor
-without AVX2 the ratios can differ. This followed a report of 220 to 300 kN/s on Playchess
+which gives the same results (#49, #50). Processors without SSSE3 (older AMD processors such as
+Athlon 64, Athlon II, Phenom and the first A-series) keep the scalar code. No processor without
+AVX2 was available, so the new code was measured on the test computer, selected with
+`NAYEEM_SIMD`. There it was 3.4 times as fast as the scalar code with one thread, 3.0 times with
+four and 2.2 times with eight, and about as fast as a build of official Stockfish for SSE4.1,
+made with GCC and profile-guided optimization (1.001 to 1.028 of its speed). On a real
+processor without AVX2 the ratios can differ. This followed a report of 220 to 300 kN/s on Playchess
 against 900 to 1,500 kN/s for other engines. Whether it explains that report is not known: the
 processor and the settings there are not known, and one thread instead of several gives a
 similar ratio. The package README now explains how to see the code and the number of threads in
-the output of the engine. The code for processors with AVX2 is not slower.
+the output of the engine. The AVX2 and AVX-VNNI code is as fast as before the SSSE3 code,
+except with eight threads on the 40 positions outside the bench: 0.4 % slower with AVX2 and
+0.2 % with AVX-VNNI, about as much as two identical programs differed there.
 
 Speed compared with official Stockfish `358d1948`, built with GCC and profile-guided
 optimization, with the same network, on an Intel Core i9-14900HX. Both versions of Nayeem were
@@ -52,28 +55,32 @@ threads the two engines shared the performance cores:
 
 Builds of 11.0.1 with the flags of the two packages against the published packages of 11.0.0,
 on the same computer, both at the same time on their own processors (nodes per second, 95 %
-intervals):
+intervals). Both packages choose AVX-VNNI on this processor; the rows with AVX2 and with the
+code for processors without AVX2 select it with `NAYEEM_SIMD`:
 
-| Package | Threads | Bench | 40 outside the bench |
+| Package and code | Threads | Bench | 40 outside the bench |
 | --- | --- | --- | --- |
-| avx2 | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
-| avx2 | 4 | 1.031 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
-| avx2 | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
-| portable | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
-| portable, code for processors without AVX2 | 1 | 3.447 (3.414 to 3.484) | 3.439 (3.381 to 3.492) |
+| avx2, AVX-VNNI | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
+| avx2, AVX-VNNI | 4 | 1.030 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
+| avx2, AVX-VNNI | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
+| avx2, AVX2 | 1 | 1.021 (1.019 to 1.023) | 1.020 (1.017 to 1.024) |
+| avx2, AVX2 | 4 | 1.031 (1.019 to 1.043) | 1.025 (1.019 to 1.032) |
+| avx2, AVX2 | 8 | 1.021 (1.019 to 1.024) | 1.027 (1.026 to 1.028) |
+| portable, AVX-VNNI | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
+| portable, AVX2 | 1 | 1.034 (1.030 to 1.038) | 1.030 (1.027 to 1.033) |
+| portable, scalar (11.0.0) against SSSE3 (11.0.1) | 1 | 3.447 (3.414 to 3.483) | 3.439 (3.381 to 3.492) |
 
-In the last row 11.0.0 runs its scalar code and 11.0.1 its SSSE3 code, both selected with
-`NAYEEM_SIMD` on this processor, which has AVX2. The eight-thread row of the avx2 package was
-measured with the final code; the other rows with the same code before the last corrections of
-the review, which do not change the code that runs during a search.
+The AVX-VNNI rows with one and four threads and the last row were measured with the code of
+11.0.1 before the last corrections of the review, which do not change the code that runs during
+a search; the other rows with the final code.
 
 The comparison with Stockfish above was repeated with the final code of 11.0.1: 97.3 % and
 98.5 % with one thread, 96.9 % and 98.4 % with four, 96.6 % and 99.4 % with eight, the same
 within the intervals.
 
-11.0.1 is about 2 to 4 % faster than 11.0.0 on processors with AVX2, and still 0.6 to 3.4 %
-slower than official Stockfish. The goal of 1 % faster than Stockfish was not reached. No games
-were played, so nothing is claimed about playing strength. Details:
+11.0.1 is about 2 to 4 % faster than 11.0.0 with the AVX2 and the AVX-VNNI code, and still 0.6
+to 3.4 % slower than official Stockfish. The goal of 1 % faster than Stockfish was not reached.
+No games were played, so nothing is claimed about playing strength. Details:
 [the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101) and
 [the fourth](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
 

@@ -141,14 +141,14 @@ versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 | 8 | 40 outside the bench | 96.7 % (96.5 to 96.9 %) | 98.1 % (98.0 to 98.2 %) | 99.4 % (99.3 to 99.5 %) |
 
 The Rust engine is still slower than official Stockfish. Builds of 11.0.1 with the flags of
-the packages were also measured against the packages of 11.0.0: 2.1 to 3.9 % faster with AVX2,
-see the [release notes](RELEASE_NOTES.md).
+the packages were also measured against the packages of 11.0.0: 2.0 to 3.9 % faster with the
+AVX2 and the AVX-VNNI code, see the [release notes](RELEASE_NOTES.md).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
-with one thread and about as fast as official Stockfish's build for SSE4.1; it was not measured
-on a processor without AVX2. Processors without SSSE3 keep the scalar code. See
+with one thread and about as fast as a build of official Stockfish for SSE4.1; it was not
+measured on a processor without AVX2. Processors without SSSE3 keep the scalar code. See
 [the fourth round of the performance review](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
 
 See [the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
