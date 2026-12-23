@@ -227,8 +227,8 @@ impl RootMove {
         debug_assert!(self.pv.len() == 1);
         pos.do_move(self.pv[0]);
         if !pos.is_draw(1) {
-            let (hit, data, _) = tt.probe(pos.key());
-            if hit && data.mv.is_some() && pos.legal(data.mv) {
+            let (_, data, _) = tt.probe(pos.key());
+            if data.mv.is_some() && pos.legal(data.mv) {
                 self.pv.push(data.mv);
             }
         }
@@ -564,6 +564,13 @@ fn value_from_tt(v: Value, ply: i32, rule50: i32) -> Value {
         return v + ply;
     }
     v
+}
+
+/// How many nodes the main thread searches before it checks the limits again. With a node limit
+/// at least every 0.1 % of the nodes. The minimum is taken in 64 bits: above 2^41 nodes the
+/// quotient does not fit into an `i32`.
+fn calls_between_checks(nodes: u64) -> i32 {
+    if nodes != 0 { (nodes / 1024).min(512) as i32 } else { 512 }
 }
 
 #[inline(always)]
@@ -1326,11 +1333,11 @@ impl<'a> Search<'a> {
             unadjusted_eval = static_eval;
             eval = static_eval;
         } else {
-            unadjusted_eval = if tt_hit && is_valid(tt.eval) { tt.eval } else { self.evaluate() };
+            unadjusted_eval = if is_valid(tt.eval) { tt.eval } else { self.evaluate() };
             static_eval = corrected(unadjusted_eval, correction_value);
             eval = static_eval;
             // The value in the table can be a better evaluation
-            if tt_hit && supports_eval_adjustment(&tt, static_eval) {
+            if supports_eval_adjustment(&tt, static_eval) {
                 eval = tt.value;
             }
             if !tt_hit {
@@ -2057,11 +2064,11 @@ impl<'a> Search<'a> {
         let mut futility_base = -VALUE_INFINITE;
         if !in_check {
             let correction_value = self.correction_value(ss);
-            unadjusted_eval = if tt_hit && is_valid(tt.eval) { tt.eval } else { self.evaluate() };
+            unadjusted_eval = if is_valid(tt.eval) { tt.eval } else { self.evaluate() };
             let static_eval = corrected(unadjusted_eval, correction_value);
             self.node_mut(ss).static_eval = static_eval;
             best_value = static_eval;
-            if tt_hit && supports_eval_adjustment(&tt, static_eval) && !is_decisive(tt.value) {
+            if supports_eval_adjustment(&tt, static_eval) && !is_decisive(tt.value) {
                 best_value = tt.value;
             }
             if best_value >= beta {
@@ -2185,9 +2192,8 @@ impl<'a> Search<'a> {
 
     #[cold]
     fn check_limits(&mut self) {
-        // With a node limit check at least every 0.1% of the nodes
         let limit = self.limits.nodes;
-        self.manager.calls = if limit != 0 { ((limit / 1024) as i32).min(512) } else { 512 };
+        self.manager.calls = calls_between_checks(limit);
         let elapsed = self.elapsed();
         if self.cx.signals.pondering() {
             return;
@@ -2274,5 +2280,20 @@ impl<'a> Search<'a> {
 impl SearchContext {
     fn skill(&self) -> Skill {
         Skill::new(self.options.skill_level, self.options.elo)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::calls_between_checks;
+
+    #[test]
+    fn limits_are_checked_often_enough_with_any_node_limit() {
+        assert_eq!(calls_between_checks(0), 512);
+        assert_eq!(calls_between_checks(100_000), 97);
+        assert_eq!(calls_between_checks(2_000_000_000_000), 512);
+        // Before Stockfish 2c1bfa01 this gave a negative count and a check at every node
+        assert_eq!(calls_between_checks(3_000_000_000_000), 512);
+        assert_eq!(calls_between_checks(u64::MAX), 512);
     }
 }
