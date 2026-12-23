@@ -6,11 +6,13 @@ licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas be
 [Stockfish developers](../../AUTHORS).
 
 **Status: released as 11.0.0 on 22 December 2026, by decision of the owner before all
-planned tests were done** (see [Before a stable release](#before-a-stable-release)). The
-engine is complete and searches exactly what the C++ engine searches. It is 3 to 10 % slower
-than the C++ engine, depending on positions and threads. A first match against it gave no
-clear difference, but too few games to exclude a small loss. The C++ engine remains the
-reference and the fallback.
+planned tests were done** (see [Before a stable release](#before-a-stable-release)). 11.0.1,
+a speed update with the same search, is prepared and waits for the decision of the owner. The
+engine is complete and searches exactly what the C++ engine searches. 11.0.0 was 3 to 10 %
+slower than the C++ engine, depending on positions and threads; 11.0.1 reaches 97 to 99 % of
+the speed of official Stockfish, which is built with profile-guided optimization. A first match
+against the C++ engine gave no clear difference, but too few games to exclude a small loss. The
+C++ engine remains the reference and the fallback.
 
 ## What is written in Rust
 
@@ -138,8 +140,18 @@ versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 | 8 | bench | 93.7 % (93.4 to 94.0 %) | 95.6 % (95.1 to 96.1 %) | 96.8 % (96.5 to 97.1 %) |
 | 8 | 40 outside the bench | 96.7 % (96.5 to 96.9 %) | 98.1 % (98.0 to 98.2 %) | 99.4 % (99.3 to 99.5 %) |
 
-The Rust engine is still slower than official Stockfish. See [the third round of the
-performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
+The Rust engine is still slower than official Stockfish. Builds of 11.0.1 with the flags of
+the packages were also measured against the packages of 11.0.0: 2.1 to 3.9 % faster with AVX2,
+see the [release notes](RELEASE_NOTES.md).
+
+**Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
+network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
+processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
+with one thread and about as fast as official Stockfish's build for SSE4.1; it was not measured
+on a processor without AVX2. Processors without SSSE3 keep the scalar code. See
+[the fourth round of the performance review](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
+
+See [the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
 [the second round](PERFORMANCE_REVIEW.md#second-round-against-official-stockfish) for the
 measurement of PR #46 alone.
 
@@ -269,9 +281,9 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
 - The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
   second program was not tested; that stays open.
 
-11.0.1, prepared on 23 December 2026, changes only the speed, with the same search. It leaves
-every condition as it was for 11.0.0, and 11.0.1 was not run in Fritz either. Its publication
-needs the same decision of the owner.
+11.0.1, prepared on 23 December 2026, changes only the speed, with the same search, and adds
+SSSE3 code for processors without AVX2. It leaves every condition as it was for 11.0.0, and
+11.0.1 was not run in Fritz either. Its publication needs the same decision of the owner.
 
 | Condition | State | Issue |
 | --- | --- | --- |

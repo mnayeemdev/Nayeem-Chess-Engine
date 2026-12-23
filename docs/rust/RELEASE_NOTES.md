@@ -20,7 +20,21 @@ of which changes the search:
 - the ranked sort of the moves reads the −1 for earlier moves from a table, which the compiler
   turns into 32-bit vector code instead of 64-bit code (#47);
 - the prefetch of the history tables uses the keys of the new position directly, instead of
-  reading them back from memory before it has been written (#47).
+  reading them back from memory right after they were stored in parts, which made the loads
+  wait (#47).
+
+**Processors without AVX2.** The portable package used the scalar code of the network on
+processors without AVX2, at about a quarter of the speed. It now uses new code with SSSE3 there,
+which gives the same results (#49, #50). Processors without SSSE3 (Athlon 64, Phenom, Athlon II,
+the first A-series) keep the scalar code. No processor without AVX2 was available, so the new code
+was measured on the test computer, selected with `NAYEEM_SIMD`. There it was 3.4 times as fast as
+the scalar code with one thread, 3.0 times with four and 2.2 times with eight, and about as fast
+as official Stockfish's build for SSE4.1 (1.001 to 1.028 of its speed). On a real processor
+without AVX2 the ratios can differ. This followed a report of 220 to 300 kN/s on Playchess
+against 900 to 1,500 kN/s for other engines. Whether it explains that report is not known: the
+processor and the settings there are not known, and one thread instead of several gives a
+similar ratio. The package README now explains how to see the code and the number of threads in
+the output of the engine. The code for processors with AVX2 is not slower.
 
 Speed compared with official Stockfish `358d1948`, built with GCC and profile-guided
 optimization, with the same network, on an Intel Core i9-14900HX. Both versions of Nayeem were
@@ -36,13 +50,36 @@ threads the two engines shared the performance cores:
 | 8 | bench | 93.7 % | 96.8 % (96.5 to 97.1 %) |
 | 8 | 40 outside the bench | 96.7 % | 99.4 % (99.3 to 99.5 %) |
 
-11.0.1 is about 2 to 4 % faster than 11.0.0 and still 0.6 to 3.4 % slower than official
-Stockfish. The goal of 1 % faster than Stockfish was not reached. No games were played, so
-nothing is claimed about playing strength. Details:
-[the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101).
+Builds of 11.0.1 with the flags of the two packages against the published packages of 11.0.0,
+on the same computer, both at the same time on their own processors (nodes per second, 95 %
+intervals):
+
+| Package | Threads | Bench | 40 outside the bench |
+| --- | --- | --- | --- |
+| avx2 | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
+| avx2 | 4 | 1.031 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
+| avx2 | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
+| portable | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
+| portable, code for processors without AVX2 | 1 | 3.447 (3.414 to 3.484) | 3.439 (3.381 to 3.492) |
+
+In the last row 11.0.0 runs its scalar code and 11.0.1 its SSSE3 code, both selected with
+`NAYEEM_SIMD` on this processor, which has AVX2. The eight-thread row of the avx2 package was
+measured with the final code; the other rows with the same code before the last corrections of
+the review, which do not change the code that runs during a search.
+
+The comparison with Stockfish above was repeated with the final code of 11.0.1: 97.3 % and
+98.5 % with one thread, 96.9 % and 98.4 % with four, 96.6 % and 99.4 % with eight, the same
+within the intervals.
+
+11.0.1 is about 2 to 4 % faster than 11.0.0 on processors with AVX2, and still 0.6 to 3.4 %
+slower than official Stockfish. The goal of 1 % faster than Stockfish was not reached. No games
+were played, so nothing is claimed about playing strength. Details:
+[the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101) and
+[the fourth](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
 
 **Tests.** `tests/speed.py` can run two engines at the same time on their own processors, for
-measurements while other programs are running.
+measurements while other programs are running, and select the network code of each engine with
+`--simd`. CI runs `bench` with the SSSE3 and the scalar code.
 
 **Still deferred.** As for 11.0.0: the sequential match that could exclude a loss of more than
 3 Elo against the C++ engine, the tests on an AMD processor and on a processor without AVX2
