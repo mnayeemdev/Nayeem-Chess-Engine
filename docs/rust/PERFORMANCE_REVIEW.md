@@ -80,7 +80,9 @@ remains. The numbers hold for this processor and these builds.
   - New SSSE3 code for them, with the same results: on this processor, with the code selected
     for the test, 3.4 times as fast as the scalar code with one thread, 3.0 with four and 2.2
     with eight, and about as fast as Stockfish's build for SSE4.1.
-  - The AVX2 and AVX-VNNI code is not slower.
+  - The AVX2 and AVX-VNNI code is as fast as before, except with eight threads on the
+    held-out positions: 0.4 % slower with AVX2 and 0.2 % with AVX-VNNI. Two identical
+    programs differed by 0.2 % there.
   - Whether this explains the report is not known: the tester's processor and settings are
     not known, and one thread instead of several would give a similar ratio.
   - See [the fourth round](#fourth-round-processors-without-avx2).
@@ -1072,11 +1074,12 @@ explains both and how to see them: the engine writes `info string Using 1 thread
 
 **The change.** A third variant of the network code, `Isa::Ssse3`, uses 128-bit vectors with SSE2
 and the SSSE3 instruction `pmaddubsw`, which Intel processors have since the Core 2 and AMD
-processors since the FX and the E-series of 2011 (not the Athlon 64, Phenom, Athlon II and the
-first A-series, which keep the scalar code). It is chosen at the start like AVX2. With 128-bit vectors the instructions keep the
-order of the values, so the network is stored as for the scalar code. It gives the same integers
-as the other variants. In the portable build its 72 `pmaddubsw` are the only new instructions
-above SSE2 outside the AVX code. The others were there before: `tzcnt`, which older processors
+processors since Bobcat and Bulldozer (2011). Older AMD processors of the K8 and K10 families,
+such as Athlon 64, Athlon II, Phenom, Sempron, Turion and the first A- and E2-series, lack it
+and keep the scalar code. It is chosen at the start like AVX2. With 128-bit vectors the
+instructions keep the order of the values, so the network is stored as for the scalar code. It
+gives the same integers as the other variants. In the portable build its 72 `pmaddubsw` are the
+only new instructions above SSE2 outside the AVX code. The others were there before: `tzcnt`, which older processors
 execute as `bsf`, three SSE3 instructions of Rust's target for Windows, and `xgetbv` for the
 feature detection.
 
@@ -1101,56 +1104,88 @@ With eight threads the two engines share the performance cores, one thread of ea
 | --- | --- | --- | --- |
 | 1 thread, bench | **3.405** (3.379 to 3.434) | 1.009 (1.006 to 1.012) | 1.302 (1.298 to 1.306) |
 | 1 thread, held out | **3.364** (3.345 to 3.382) | 1.028 (1.026 to 1.030) | 1.348 (1.343 to 1.354) |
-| 4 threads, bench | **2.997** (2.964 to 3.026) | 1.016 (0.991 to 1.047) | |
-| 4 threads, held out | **3.023** (2.921 to 3.131) | 1.017 (1.001 to 1.037) | |
-| 8 threads, bench | **2.163** (2.121 to 2.206) | 1.001 (0.998 to 1.005) | |
-| 8 threads, held out | **2.147** (2.140 to 2.154) | 1.021 (1.018 to 1.023) | |
+| 4 threads, bench | **2.997** (2.964 to 3.026) | 1.016 (0.991 to 1.047) | 1.262 (1.251 to 1.275) |
+| 4 threads, held out | **3.023** (2.921 to 3.131) | 1.017 (1.000 to 1.037) | 1.288 (1.282 to 1.294) |
+| 8 threads, bench | **2.163** (2.121 to 2.206) | 1.001 (0.998 to 1.005) | 1.166 (1.156 to 1.176) |
+| 8 threads, held out | **2.147** (2.140 to 2.154) | 1.021 (1.018 to 1.023) | 1.191 (1.188 to 1.194) |
+
+The comparison with Stockfish's SSE2 build with four and eight threads was made with the final
+build `aeb35dc1`.
 
 The 11.0.0 portable package with the scalar code against the new portable build with SSSE3, one
-thread: 3.447 (3.414 to 3.484) on the bench and 3.439 (3.381 to 3.492) held out.
+thread: 3.447 (3.414 to 3.483) on the bench and 3.439 (3.381 to 3.492) held out.
 
 So on this processor the SSSE3 code is about as fast as Stockfish's build for SSE4.1, which also
 uses `popcnt`: 1.001 to 1.028, and one interval (four threads, bench) contains 1. Stockfish's
 build for SSE2 has no SSSE3 and is slower. That is no claim about a real processor without
 AVX2.
 
-**No slowdown elsewhere.** The new code against `fb019174`, one thread, 10 pairs of rounds:
+**The code for processors with AVX2.** This processor has AVX-VNNI, so every build chooses
+AVX-VNNI at the start unless `NAYEEM_SIMD=avx2` selects the AVX2 code. The new code against
+`fb019174`:
 
-| Build | Bench | Held out |
-| --- | --- | --- |
-| portable (AVX-VNNI chosen at the start) | 0.998 (0.995 to 1.001) | 0.998 (0.997 to 1.000) |
-| `-C target-cpu=x86-64-v3`, as the avx2 package | 1.001 (0.998 to 1.003) | 1.002 (0.999 to 1.006) |
-| AVX-VNNI | 0.999 (0.994 to 1.006) | 0.998 (0.993 to 1.002) |
+| Build and code | Threads | Bench | Held out |
+| --- | --- | --- | --- |
+| portable, AVX-VNNI | 1 | 0.998 (0.995 to 1.001) | 0.998 (0.997 to 1.000) |
+| portable, AVX2 | 1 | 1.011 (1.005 to 1.018) | 1.002 (0.998 to 1.006) |
+| `x86-64-v3` (the avx2 package), AVX-VNNI | 1 | 1.001 (0.998 to 1.003) | 1.002 (0.999 to 1.006) |
+| `x86-64-v3`, AVX2 | 1 | 1.001 (0.998 to 1.004) | 1.005 (1.000 to 1.011) |
+| `x86-64-v3`, AVX2 | 4 | 1.008 (0.998 to 1.020) | 1.000 (0.983 to 1.014) |
+| `x86-64-v3`, AVX2 | 8 | 0.998 (0.994 to 1.001) | **0.996 (0.995 to 0.998)** |
+| AVX-VNNI build | 1 | 0.999 (0.994 to 1.006) | 0.998 (0.993 to 1.002) |
+| AVX-VNNI build | 8 | 1.000 (0.998 to 1.002) | **0.998 (0.997 to 0.999)** |
+| A/A: two identical copies of the final `x86-64-v3` build, AVX2 | 8 | 1.001 (0.998 to 1.003) | 0.998 (0.994 to 1.000) |
 
-No interval is entirely below 1.
+One thread: 10 pairs of rounds, four threads: 5, eight threads: 15. The rows with AVX-VNNI and
+one thread are `211c7695`, the others the final build `aeb35dc1`.
+
+**Two intervals lie entirely below 1**, both with eight threads on the held-out positions. In the
+AVX-VNNI build the new code is never run and the program differs by 192 bytes. A difference of
+0.2 % there therefore comes from where the code lies in memory, and two identical programs
+differed as much. For the AVX2 code, a first run with 5 pairs of rounds gave 0.995 (0.995 to
+0.996). **Criterion 3 of #49 (no interval entirely below 1) is therefore not met in these two
+cases.** In every other workload the AVX2 and AVX-VNNI code is as fast as before.
+
+**Rejected:** keeping the compiler from inlining the SSSE3 code into the update of the
+accumulator in the `x86-64-v3` build (`#[inline(never)]`, branch `exp/1101-sse-noinline`).
+There SSSE3 is enabled for the whole program, and the update contained the SSSE3 code next to
+the AVX2 code. Against the final build it gained 1.003 (1.002 to 1.004) with AVX2, eight
+threads and the held-out positions, but lost 0.997 (0.995 to 0.999) with AVX-VNNI, one thread
+and the held-out positions. It moved the loss to another workload.
 
 `tests/speed.py --simd scalar/ssse3 --cpus 0/2` with Before and the final build `aeb35dc1`, one
 thread, 40 rounds: **3.393** (3.343 to 3.613). During part of this run another program used up
 to 9 cores, which lowered both speeds.
 
 **Against the packages of 11.0.0.** Builds of the new code with the flags of the two packages
-against the published packages of 11.0.0, both at the same time. The 11.0.1 builds are
-`211c7695`; with eight threads the run was repeated with `aeb35dc1`, because another program
-started during the first one (1.033 and 1.031 there):
+against the published packages of 11.0.0, both at the same time. Both packages choose AVX-VNNI on
+this processor; the rows with AVX2 select it with `NAYEEM_SIMD`. The AVX-VNNI rows with one and
+four threads are `211c7695`; with eight threads that run was repeated with `aeb35dc1`, because
+another program started during the first one (1.033 and 1.031 there). The other rows are
+`aeb35dc1`:
 
-| Package | Threads | Bench | Held out |
+| Package and code | Threads | Bench | Held out |
 | --- | --- | --- | --- |
-| avx2 | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
-| avx2 | 4 | 1.031 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
-| avx2 | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
-| portable | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
-| portable, scalar against SSSE3 | 1 | 3.447 (3.414 to 3.484) | 3.439 (3.381 to 3.492) |
+| avx2, AVX-VNNI | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
+| avx2, AVX-VNNI | 4 | 1.030 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
+| avx2, AVX-VNNI | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
+| avx2, AVX2 | 1 | 1.021 (1.019 to 1.023) | 1.020 (1.017 to 1.024) |
+| avx2, AVX2 | 4 | 1.031 (1.019 to 1.043) | 1.025 (1.019 to 1.032) |
+| avx2, AVX2 | 8 | 1.021 (1.019 to 1.024) | 1.027 (1.026 to 1.028) |
+| portable, AVX-VNNI | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
+| portable, AVX2 | 1 | 1.034 (1.030 to 1.038) | 1.030 (1.027 to 1.033) |
+| portable, scalar against SSSE3 | 1 | 3.447 (3.414 to 3.483) | 3.439 (3.381 to 3.492) |
 
 **Against official Stockfish with AVX-VNNI**, the final AVX-VNNI build `aeb35dc1` against the
 Stockfish build of the second and third round. A first attempt ran while another program used
-about 9 cores (spread of 7 to 10 % per pair of rounds) and is not used:
+about 9 cores, with a spread of 7 to 10 % per pair of rounds with one thread, and is not used:
 
 | Workload | Final build against Stockfish |
 | --- | --- |
-| 1 thread, bench | 0.973 (0.968 to 0.978) |
+| 1 thread, bench | 0.973 (0.968 to 0.977) |
 | 1 thread, held out | 0.985 (0.981 to 0.990) |
 | 4 threads, bench | 0.969 (0.957 to 0.983) |
-| 4 threads, held out | 0.984 (0.974 to 0.994) |
+| 4 threads, held out | 0.984 (0.973 to 0.994) |
 | 8 threads, bench | 0.966 (0.958 to 0.974) |
 | 8 threads, held out | 0.994 (0.991 to 0.995) |
 
@@ -1163,8 +1198,9 @@ the temporaries do not fit (branch `exp/1101-sse-regs16`).
 
 ### Correctness
 
-All checks ran on `aeb35dc1`, the new code with the corrections of the review. The logs are in
-`validation/`.
+All checks ran on `aeb35dc1`, the new code with the corrections of the review, except the list
+of instructions, which was made with the build of `211c7695` and repeated with the same counts
+on the portable package of the release candidate. The logs are in `validation/`.
 - `cargo fmt --check`, `cargo clippy --release --all-targets --locked -- -D warnings`: no
   findings. `cargo test --release`: 18 of 18, among them the agreement of the scalar, SSSE3,
   AVX2 and AVX-VNNI network code on 92 stacks of evaluations, and incremental against full
@@ -1187,9 +1223,14 @@ All checks ran on `aeb35dc1`, the new code with the corrections of the review. T
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
-  (Athlon 64, Phenom, Athlon II, the first A-series) still use the scalar code.
-- **Against official Stockfish with GCC PGO, 0.6 to 3.6 %** after the third round: 0.6 to 1.7 %
-  on the held-out positions and 2.7 to 3.6 % on the bench positions. Against the same C++
+  (older AMD processors of the K8 and K10 families) still use the scalar code.
+- **Eight threads on the held-out positions:** the AVX2 and the AVX-VNNI code of `aeb35dc1` was
+  0.4 and 0.2 % slower than before the SSSE3 code, about as much as two identical programs
+  differed. Most likely this comes from where the code lies in memory. Hardware counters could
+  confirm that, see below. Criterion 3 of #49 is not met there; the owner decides.
+- **Against official Stockfish with GCC PGO, 0.6 to 3.4 % slower**, in the third round and again
+  with the final code: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 % on the bench
+  positions. Equal speed would need 0.6 to 3.6 % more. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
   round; it was not measured again. It is spread over search, making moves, the history tables
   and small helpers. To narrow it further, the hot functions would have to be compared

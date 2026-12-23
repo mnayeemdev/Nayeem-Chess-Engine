@@ -1,16 +1,17 @@
 Nayeem 11.0 Chess Engine (@VERSION@)
 ====================================
 
-A free UCI chess engine by Mohamed Nayeem, derived from Stockfish and written in Rust. It
-is a little slower than the C++ version of this project. A first match of 1,000 games
-against that version showed no clear difference, but it was too short to show that both
-are equally strong. It is not stronger than Stockfish.
+A free UCI chess engine by Mohamed Nayeem, derived from Stockfish and written in Rust.
+Version 11.0.0 was 3 to 10 % slower than the C++ version of this project; later versions
+were not measured against it. A first match of 1,000 games of 11.0.0 against the C++
+version showed no clear difference, but it was too short to show that both are equally
+strong. It is not stronger than Stockfish.
 
 Which package
   portable  Every computer with 64-bit Windows 10 or 11 (tested on Windows 11). Uses AVX2
-            if the processor has it, otherwise SSSE3 (Intel since the Core 2; AMD apart
-            from Athlon 64, Phenom, Athlon II and the first A-series), otherwise the slower
-            scalar code.
+            if the processor has it, otherwise SSSE3 (Intel since the Core 2, AMD since
+            Bulldozer and Bobcat), otherwise the slower scalar code (older AMD processors
+            such as Athlon 64, Athlon II, Phenom and the first A-series).
   avx2      Processors with AVX2 and BMI2, most since about 2013. A little faster. If the
             engine does not start, use the portable package.
 
@@ -38,8 +39,8 @@ Speed
     info string Using 1 thread
     info string NNUE evaluation using ... AVX2)
   The last word is AVX-VNNI, AVX2, SSSE3 or scalar. Up to 11.0.0 the portable package used
-  the slow scalar code on processors without AVX2. The SSSE3 code was about 3.4 times as
-  fast in a test on one computer, on which it was selected for the test.
+  the slow scalar code on processors without AVX2. With one thread the SSSE3 code was
+  about 3.4 times as fast in a test on one computer, on which it was selected for the test.
 
 Arena, Cute Chess, En Croissant and other UCI programs
   Add nayeem.exe as a new engine with the protocol UCI.
