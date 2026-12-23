@@ -121,6 +121,7 @@ class Engine {
 
    private:
     std::optional<std::string> open_book();
+    LazyNumaReplicatedSystemWide<Eval::NNUE::Network> load_default_network();
 
     const std::filesystem::path binaryDirectory;
 
