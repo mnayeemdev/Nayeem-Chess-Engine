@@ -14,22 +14,29 @@ book, and is **not stronger than Stockfish**: with the default options both sear
 exactly the same moves.
 
 There are two versions, which search the same. The Rust version is the one with packages:
-Nayeem 11.0.0, released on 22 December 2026. The earlier preview v11.0.0-rc.1 was made at
-Stockfish `10aa82cd` and searches like the tag `nayeem-cpp-baseline-20261221`.
+Nayeem 11.0.1 (23 December 2026), a speed update of 11.0.0 (22 December 2026) with the same
+search. The earlier preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like the
+tag `nayeem-cpp-baseline-20261221`.
 
 | Version | Status | |
 | --- | --- | --- |
-| **Nayeem 11.0 Chess Engine** | Release 11.0.0 | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
+| **Nayeem 11.0.1 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). [Download][releases] · [Results and limits](docs/rust/README.md) |
 | C++ engine | Reference and fallback | In [`src/`](src), tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
-The Rust version is not faster: built for the same processor, it is 3 to 10 % slower than the
-C++ version. In a first match of 1,000 games with one thread it scored −4.5 ± 10.5 Elo against
-it: not enough games to exclude a small loss, and no evidence that it is stronger.
+The Rust version is not faster than Stockfish: built for the same processor, 11.0.1 reaches
+about 97 to 99 % of the speed of official Stockfish of the same version, which is built with
+profile-guided optimization. On processors without AVX2 the portable package of 11.0.1 uses
+SSSE3 code, if the processor has it, instead of the scalar code of 11.0.0: with one thread 3.4
+times as fast in a test on one computer, where it was selected for the test. 11.0.0 was 3 to
+10 % slower than the C++ version of this project; 11.0.1 was not measured against it. In a
+first match of 1,000 games with one thread, 11.0.0 scored −4.5 ± 10.5 Elo against the C++
+version: not enough games to exclude a small loss, and no evidence that it is stronger.
 
 11.0.0 was released by decision of the owner without some planned tests: the long match that
-could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without AVX2, the
-stability test of 8 hours, and a test in a second chess program (the owner used the preview
-in Fritz). See
+could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without
+AVX2, the stability test of 8 hours, and a test in a second chess program (the owner used the
+preview in Fritz). 11.0.1 was released the same way and changes only the speed and the name;
+these tests are still missing. See
 [Before a stable release](docs/rust/README.md#before-a-stable-release).
 
 | | |
@@ -133,7 +140,7 @@ an error and exits when a search starts, as Stockfish does.
 1. Put `nayeem.exe` in a folder where it can stay, for example `C:\Chess\Nayeem`.
 2. In the program choose **Create UCI Engine**, which is in the engine section of the
    menu or the Home tab depending on the version.
-3. Select `nayeem.exe`, wait until the name "Nayeem 11.0 Chess Engine" appears, or "Nayeem
+3. Select `nayeem.exe`, wait until the name "Nayeem 11.0.1 Chess Engine" appears, or "Nayeem
    Chess Engine" for the C++ version, and confirm.
 4. Choose the engine like any other, as opponent or as kibitzer. Set `Hash` and
    `Threads` in its engine parameters.
@@ -167,8 +174,8 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
 - The limits of the Rust version are in its [description](docs/rust/README.md#not-tested).
 - Of the chess programs with a board, only Fritz was used, by the owner. Its PGN has 10
   blitz games of the C++ version and 20 of the Rust preview against Stockfish, all ended by
-  Fritz with agreed draws. 11.0.0 itself was not run in Fritz, and a second program was not
-  tested (#29). All other tests used the UCI protocol directly.
+  Fritz with agreed draws. 11.0.0 and 11.0.1 were not run in Fritz, and a second program was
+  not tested (#29). All other tests used the UCI protocol directly.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
 - The book misses positions where a pawn could capture en passant but the capture is illegal,

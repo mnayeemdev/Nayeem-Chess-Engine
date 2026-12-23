@@ -24,7 +24,7 @@ use crate::tt::TranspositionTable;
 use crate::types::*;
 use crate::uci::{START_FEN, say, say_info, to_move};
 
-const NAME: &str = "Nayeem 11.0 Chess Engine";
+const NAME: &str = "Nayeem 11.0.1 Chess Engine";
 const AUTHORS: &str =
     "Mohamed Nayeem, based on Stockfish by the Stockfish developers (see AUTHORS file)";
 const MAX_HASH_MB: i64 = 33554432;
@@ -513,6 +513,12 @@ fn idle<T>(shared: &mut Arc<T>) -> &mut T {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name_carries_the_version() {
+        let version = env!("CARGO_PKG_VERSION").split('-').next().unwrap();
+        assert!(name().starts_with(&format!("Nayeem {version} Chess Engine")), "{}", name());
+    }
 
     #[test]
     fn numa_policies() {

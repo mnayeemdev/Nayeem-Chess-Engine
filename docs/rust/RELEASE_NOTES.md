@@ -4,6 +4,105 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
+## 11.0.1, 23 December 2026
+
+A speed update of the Rust engine. The search is unchanged: `bench` is still 2363272, and with
+one thread 11.0.1 searches exactly the same nodes as 11.0.0. The owner decided to publish it
+with the same tests deferred as for 11.0.0, listed under "Still deferred". Changes since
+[11.0.0](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.0):
+
+**Speed.** Five changes from the second and third round of the performance review (#19), none
+of which changes the search:
+- the accumulator updates of the network use one list of at most 151 rows per side, so
+  `evaluate` needs no stack probes and no zeroed temporary memory (#46);
+- one transformed network input per accumulator stack, instead of clearing 1 KB for every
+  evaluation (#46);
+- `Position` on cache lines of its own, against false sharing between threads (#46);
+- the ranked sort of the moves reads the −1 for earlier moves from a table, which the compiler
+  turns into 32-bit vector code instead of 64-bit code (#47);
+- the prefetch of the history tables uses the keys of the new position directly, instead of
+  reading them back from memory right after they were stored in parts, which made the loads
+  wait (#47).
+
+**Processors without AVX2.** The portable package used the scalar code of the network on
+processors without AVX2, at about a quarter of the speed. It now uses new code with SSSE3 there,
+which gives the same results (#49, #50). Processors without SSSE3 (older AMD processors such as
+Athlon 64, Athlon II, Phenom and the first A-series) keep the scalar code. No processor without
+AVX2 was available, so the new code was measured on the test computer, selected with
+`NAYEEM_SIMD`. There it was 3.4 times as fast as the scalar code with one thread, 3.0 times with
+four and 2.2 times with eight, and about as fast as a build of official Stockfish for SSE4.1,
+made with GCC and profile-guided optimization (1.001 to 1.028 of its speed). On a real
+processor without AVX2 the ratios can differ. This followed a report of 220 to 300 kN/s on Playchess
+against 900 to 1,500 kN/s for other engines. Whether it explains that report is not known: the
+processor and the settings there are not known, and one thread instead of several gives a
+similar ratio. The package README now explains how to see the code and the number of threads in
+the output of the engine. The AVX2 and AVX-VNNI code is as fast as before the SSSE3 code,
+except with eight threads on the 40 positions outside the bench: 0.4 % slower with AVX2 and
+0.2 % with AVX-VNNI (95 % intervals 0.995 to 0.998 and 0.997 to 0.999), about as much as two
+identical programs differed there (0.998, 0.994 to 1.000). Differences this small are at the
+limit of the method with eight threads, and most likely come from where the code lies in
+memory. Criterion 3 of #49, no interval entirely below 1, is therefore not met in these two
+workloads; the owner accepted that as an exception.
+
+Speed compared with official Stockfish `358d1948`, built with GCC and profile-guided
+optimization, with the same network, on an Intel Core i9-14900HX with Windows 11. Both versions
+of Nayeem were built for AVX-VNNI, and each ran at the same time as Stockfish, on its own
+processors; with eight threads the two engines shared the performance cores:
+
+| Threads | Positions | 11.0.0 | 11.0.1 |
+| --- | --- | --- | --- |
+| 1 | bench | 94.8 % | 97.4 % (97.1 to 97.7 %) |
+| 1 | 40 outside the bench | 95.9 % | 98.8 % (98.4 to 99.1 %) |
+| 4 | bench | 93.7 % | 96.6 % (95.9 to 97.2 %) |
+| 4 | 40 outside the bench | 96.0 % | 98.3 % (97.9 to 98.7 %) |
+| 8 | bench | 93.7 % | 96.8 % (96.5 to 97.1 %) |
+| 8 | 40 outside the bench | 96.7 % | 99.4 % (99.3 to 99.5 %) |
+
+Builds of 11.0.1 with the flags of the two packages against the published packages of 11.0.0,
+on the same computer, both at the same time on their own processors (nodes per second, 95 %
+intervals). Both packages choose AVX-VNNI on this processor; the rows with AVX2 and with the
+code for processors without AVX2 select it with `NAYEEM_SIMD`:
+
+| Package and code | Threads | Bench | 40 outside the bench |
+| --- | --- | --- | --- |
+| avx2, AVX-VNNI | 1 | 1.026 (1.023 to 1.029) | 1.021 (1.015 to 1.027) |
+| avx2, AVX-VNNI | 4 | 1.030 (1.025 to 1.036) | 1.039 (1.024 to 1.052) |
+| avx2, AVX-VNNI | 8 | 1.026 (1.018 to 1.037) | 1.035 (1.030 to 1.040) |
+| avx2, AVX2 | 1 | 1.021 (1.019 to 1.023) | 1.020 (1.017 to 1.024) |
+| avx2, AVX2 | 4 | 1.031 (1.019 to 1.043) | 1.025 (1.019 to 1.032) |
+| avx2, AVX2 | 8 | 1.021 (1.019 to 1.024) | 1.027 (1.026 to 1.028) |
+| portable, AVX-VNNI | 1 | 1.034 (1.032 to 1.037) | 1.029 (1.024 to 1.034) |
+| portable, AVX2 | 1 | 1.034 (1.030 to 1.038) | 1.030 (1.027 to 1.033) |
+| portable, scalar (11.0.0) against SSSE3 (11.0.1) | 1 | 3.447 (3.414 to 3.483) | 3.439 (3.381 to 3.492) |
+
+The AVX-VNNI rows with one and four threads and the last row were measured with the code of
+11.0.1 before the last corrections of the review, which do not change the code that runs during
+a search; the other rows with the final code.
+
+The comparison with Stockfish above was repeated with the final code of 11.0.1: 97.3 % and
+98.5 % with one thread, 96.9 % and 98.4 % with four, 96.6 % and 99.4 % with eight, the same
+within the intervals.
+
+11.0.1 is about 2 to 4 % faster than 11.0.0 with the AVX2 and the AVX-VNNI code, and still 0.6
+to 3.4 % slower than official Stockfish. The goal of 1 % faster than Stockfish was not reached.
+No games were played, so nothing is claimed about playing strength. Details:
+[the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101) and
+[the fourth](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
+
+**Tests.** `tests/speed.py` can run two engines at the same time on their own processors, for
+measurements while other programs are running, and select the network code of each engine with
+`--simd`. CI runs `bench` with the SSSE3 and the scalar code.
+
+**Still deferred.** As for 11.0.0: the sequential match that could exclude a loss of more than
+3 Elo against the C++ engine, the tests on an AMD processor and on a processor without AVX2
+(#17), the stability test of eight hours (#28), and a test in a second chess program (#29).
+11.0.1 was not run in Fritz.
+
+**Name.** The engine reports its full version, "Nayeem 11.0.1 Chess Engine", instead of
+"Nayeem 11.0 Chess Engine".
+
+**Not changed.** The search, the network, the UCI options and the opening book.
+
 ## 11.0.0, 22 December 2026
 
 The first release of the Rust engine that is not a preview. The owner decided to publish it

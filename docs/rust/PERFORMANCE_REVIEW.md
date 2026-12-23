@@ -1144,7 +1144,8 @@ AVX-VNNI build the new code is never run and the program differs by 192 bytes. A
 0.2 % there therefore comes from where the code lies in memory, and two identical programs
 differed as much. For the AVX2 code, a first run with 5 pairs of rounds gave 0.995 (0.995 to
 0.996). **Criterion 3 of #49 (no interval entirely below 1) is therefore not met in these two
-cases.** In every other workload the AVX2 and AVX-VNNI code is as fast as before.
+cases.** In every other workload the AVX2 and AVX-VNNI code is as fast as before. The owner
+accepted the two cases as an exception to criterion 3 on 23 December 2026.
 
 **Rejected:** keeping the compiler from inlining the SSSE3 code into the update of the
 accumulator in the `x86-64-v3` build (`#[inline(never)]`, branch `exp/1101-sse-noinline`).
@@ -1227,7 +1228,8 @@ on the portable package of the release candidate. The logs are in `validation/`.
 - **Eight threads on the held-out positions:** the AVX2 and the AVX-VNNI code of `aeb35dc1` was
   0.4 and 0.2 % slower than before the SSSE3 code, about as much as two identical programs
   differed. Most likely this comes from where the code lies in memory. Hardware counters could
-  confirm that, see below. Criterion 3 of #49 is not met there; the owner decides.
+  confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
+  exception on 23 December 2026.
 - **Against official Stockfish with GCC PGO, 0.6 to 3.4 % slower**, in the third round and again
   with the final code: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 % on the bench
   positions. Equal speed would need 0.6 to 3.6 % more. Against the same C++

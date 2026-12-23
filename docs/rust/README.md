@@ -5,12 +5,14 @@ in `src/`, which is derived from Stockfish. The translation has the same origin 
 licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas belongs to the
 [Stockfish developers](../../AUTHORS).
 
-**Status: released as 11.0.0 on 22 December 2026, by decision of the owner before all
-planned tests were done** (see [Before a stable release](#before-a-stable-release)). The
-engine is complete and searches exactly what the C++ engine searches. It is 3 to 10 % slower
-than the C++ engine, depending on positions and threads. A first match against it gave no
-clear difference, but too few games to exclude a small loss. The C++ engine remains the
-reference and the fallback.
+**Status: released as 11.0.1 on 23 December 2026, a speed update of 11.0.0 (22 December 2026)
+with the same search. The owner decided to release both before all planned tests were done**
+(see [Before a stable release](#before-a-stable-release)). The engine is complete and searches
+exactly what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine,
+depending on positions and threads; 11.0.1 reaches 97 to 99 % of
+the speed of official Stockfish, which is built with profile-guided optimization. A first match
+against the C++ engine gave no clear difference, but too few games to exclude a small loss. The
+C++ engine remains the reference and the fallback.
 
 ## What is written in Rust
 
@@ -120,8 +122,8 @@ the Rust build does not have. Speed of the Rust build for AVX-VNNI compared with
 | 4 | 92 % (89 to 94 %) | 97 % (94 to 99 %) |
 | 8 | 93 % (89 to 96 %) | 96 % (93 to 99 %) |
 
-These numbers are for 11.0.0. Five later changes, not in a release yet, make the Rust engine
-about 2 to 4 % faster without changing the search: three from the second round of the
+These numbers are for 11.0.0. Five later changes, in 11.0.1, make the Rust engine about 2 to 4 %
+faster without changing the search: three from the second round of the
 performance review (PR #46) and two from the third. They were measured on 23 December 2026
 against **official Stockfish `358d1948`** with GCC PGO and the same network, not against the
 Nayeem C++ engine of the table above. The other programs on the computer could not be closed,
@@ -129,7 +131,7 @@ so each Rust version ran at the same time as Stockfish, on its own processors, w
 swapped every round. With eight threads the two engines shared the performance cores. All Rust
 versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 
-| Threads | Positions | 11.0.0 | With PR #46 | With all five changes |
+| Threads | Positions | 11.0.0 | With PR #46 | 11.0.1 |
 | --- | --- | --- | --- | --- |
 | 1 | bench | 94.8 % (94.5 to 95.2 %) | 95.4 % (95.1 to 95.7 %) | 97.4 % (97.1 to 97.7 %) |
 | 1 | 40 outside the bench | 95.9 % (95.6 to 96.2 %) | 96.9 % (96.6 to 97.1 %) | 98.8 % (98.4 to 99.1 %) |
@@ -138,8 +140,18 @@ versions were built for AVX-VNNI; "11.0.0" is the same source as the release:
 | 8 | bench | 93.7 % (93.4 to 94.0 %) | 95.6 % (95.1 to 96.1 %) | 96.8 % (96.5 to 97.1 %) |
 | 8 | 40 outside the bench | 96.7 % (96.5 to 96.9 %) | 98.1 % (98.0 to 98.2 %) | 99.4 % (99.3 to 99.5 %) |
 
-The Rust engine is still slower than official Stockfish. See [the third round of the
-performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
+The Rust engine is still slower than official Stockfish. Builds of 11.0.1 with the flags of
+the packages were also measured against the packages of 11.0.0: 2.0 to 3.9 % faster with the
+AVX2 and the AVX-VNNI code, see the [release notes](RELEASE_NOTES.md).
+
+**Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
+network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
+processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
+with one thread and about as fast as a build of official Stockfish for SSE4.1; it was not
+measured on a processor without AVX2. Processors without SSSE3 keep the scalar code. See
+[the fourth round of the performance review](PERFORMANCE_REVIEW.md#fourth-round-processors-without-avx2).
+
+See [the third round of the performance review](PERFORMANCE_REVIEW.md#third-round-1101), and
 [the second round](PERFORMANCE_REVIEW.md#second-round-against-official-stockfish) for the
 measurement of PR #46 alone.
 
@@ -217,7 +229,8 @@ nothing about strength.
   11.0.0 uses only SSE2, the SSE3 that Rust's target for 64-bit Windows 10 and later includes
   (three instructions), `tzcnt` in the form `rep bsf`, which older processors execute as
   `bsf`, and `xgetbv` in the detection of the processor (checked by disassembly, 22 December
-  2026).
+  2026). In 11.0.1 the same check found only one new instruction, the 72 `pmaddubsw` of the
+  SSSE3 code, which is also chosen at the start (23 December 2026).
 - AMD processors (deferred by the owner, #17), ARM, macOS and 32-bit systems. There is no
   AVX-512 and no NEON code.
 - Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
@@ -268,6 +281,11 @@ partly. **The owner decided to release 11.0.0 nevertheless**, with these decisio
   eight hours, are deferred.
 - The owner tested the preview v11.0.0-rc.1 in Fritz; 11.0.0 itself was not run there. A
   second program was not tested; that stays open.
+
+11.0.1, released on 23 December 2026, changes only the speed, with the same search, adds
+SSSE3 code for processors without AVX2 and reports its full version in its name. It leaves
+every condition as it was for 11.0.0, and 11.0.1 was not run in Fritz either. The owner decided
+to release it nevertheless.
 
 | Condition | State | Issue |
 | --- | --- | --- |

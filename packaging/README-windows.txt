@@ -1,5 +1,5 @@
-Nayeem 11.0 Chess Engine (@VERSION@)
-====================================
+Nayeem @VERSION@ Chess Engine
+==========================
 
 A free UCI chess engine by Mohamed Nayeem, derived from Stockfish and written in Rust.
 Version 11.0.0 was 3 to 10 % slower than the C++ version of this project; later versions
