@@ -1,0 +1,22 @@
+# DRAFT. Never run: no Rattle compiler and no Bazel were available when it was
+# written. Modelled on rattle/tests/outside/MODULE.bazel of
+# https://github.com/anthropics/rattle at commit
+# 3237c1496bb7566637d2bacf51c67d8c984d4e56 (research preview).
+#
+# Nayeem Chess Engine, Rattle dialect prototype.
+# Copyright (C) 2026 Mohamed Nayeem
+# Licensed under the GNU General Public License, version 3 or later. See Copying.txt.
+
+"""This folder as a Bazel module of its own that uses Rattle's rules (DRAFT).
+
+`bazel build --nobuild //perft` in this folder would check that it can, as
+rattle/tests/outside does. See README.md.
+"""
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # DRAFT: the folder `rattle` inside a checkout of anthropics/rattle whose
+    # toolchain has been built. This path is a placeholder.
+    path = "/opt/rattle/rattle",
+)

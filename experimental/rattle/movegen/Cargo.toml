@@ -1,0 +1,17 @@
+[package]
+name = "movegen"
+description = "Rattle prototype, module 3: legal move generation, perft and move notation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+board = { path = "../board" }
+position = { path = "../position" }
+
+[lints]
+workspace = true

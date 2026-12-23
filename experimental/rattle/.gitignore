@@ -1,0 +1,6 @@
+# Bazel (see the DRAFT MODULE.bazel)
+/bazel-*
+/MODULE.bazel.lock
+
+# Cargo, for the rustc check
+/target

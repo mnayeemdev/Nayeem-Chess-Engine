@@ -1,0 +1,13 @@
+# DRAFT. Never run. See ../MODULE.bazel and ../README.md.
+# Its tests are in //movegen, to keep this crate under about a thousand lines.
+
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "position",
+    const_eval = True,
+    deps = [
+        "//board",
+        "@rattle//library/std",
+    ],
+)

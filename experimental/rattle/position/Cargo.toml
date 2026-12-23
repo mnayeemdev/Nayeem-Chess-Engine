@@ -1,0 +1,16 @@
+[package]
+name = "position"
+description = "Rattle prototype, module 4: the position, FEN, incremental key and do/undo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+board = { path = "../board" }
+
+[lints]
+workspace = true

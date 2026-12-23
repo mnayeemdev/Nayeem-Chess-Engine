@@ -1,0 +1,21 @@
+# DRAFT. Never run. See ../MODULE.bazel and ../README.md.
+
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "movegen",
+    const_eval = True,
+    deps = [
+        "//board",
+        "//position",
+        "@rattle//library/std",
+    ],
+)
+
+# The tests of this crate and of //position, with perft to depth 3 and 4 under
+# checks at every node.
+rattle_test(
+    name = "movegen_test",
+    size = "medium",
+    crate = ":movegen",
+)
