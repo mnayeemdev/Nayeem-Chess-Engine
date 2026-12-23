@@ -34,7 +34,7 @@ python3 ../tests/differential.py <C++ engine> target/release/nayeem
 ## Rules
 
 - `Bench: <nodes>` in a commit message is the reference for the CI, which takes the latest one.
-  It is 2363272 (Stockfish 358d1948) until a new Stockfish commit is integrated.
+  It is 2812857 (Stockfish a41917b9) until a new Stockfish commit is integrated.
 - Investigate a difference between the engines. Do not change the expected result.
 - Never merge a C++ commit of Stockfish into the Rust code, port it by hand.
   See docs/UPSTREAM_SYNC.md.

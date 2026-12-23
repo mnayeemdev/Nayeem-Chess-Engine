@@ -41,10 +41,13 @@ these tests are still missing. See
 
 | | |
 | --- | --- |
-| Based on Stockfish commit | [`358d194869379c360bc59992efd73783fbd203ee`][pin] |
-| Commit date | 2026-12-21 (development version after Stockfish 19) |
-| Network | `nn-f12a5c2e781c.nnue` |
-| Bench | 2363272, identical to upstream |
+| Based on Stockfish commit | [`a41917b9d4936b8a10b9b78d7b835b662fd762da`][pin] |
+| Commit date | 2026-12-23 (development version after Stockfish 19) |
+| Network | `nn-c4ea7c94357a.nnue` |
+| Bench | 2812857, identical to upstream |
+
+The table describes the source. The packages of 11.0.1 are older: Stockfish `358d1948`, network
+`nn-f12a5c2e781c.nnue`, bench 2363272.
 
 The engine has no graphical board. Use it with a UCI program such as Fritz, ChessBase,
 Arena, Cute Chess or En Croissant.
@@ -127,7 +130,7 @@ make -j profile-build ARCH=native
 
 ## Network
 
-The engine needs the network `nn-f12a5c2e781c.nnue`. `make` downloads it from the
+The engine needs the network `nn-c4ea7c94357a.nnue`. `make` downloads it from the
 Stockfish servers, checks it against the SHA-256 in its name and embeds it in the
 executable. A finished executable needs no other file. The network is not stored in this
 repository.
@@ -211,7 +214,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
 [releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
-[pin]: https://github.com/official-stockfish/Stockfish/commit/358d194869379c360bc59992efd73783fbd203ee
+[pin]: https://github.com/official-stockfish/Stockfish/commit/a41917b9d4936b8a10b9b78d7b835b662fd762da
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
 [odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt
