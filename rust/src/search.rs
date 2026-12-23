@@ -227,8 +227,8 @@ impl RootMove {
         debug_assert!(self.pv.len() == 1);
         pos.do_move(self.pv[0]);
         if !pos.is_draw(1) {
-            let (hit, data, _) = tt.probe(pos.key());
-            if hit && data.mv.is_some() && pos.legal(data.mv) {
+            let (_, data, _) = tt.probe(pos.key());
+            if data.mv.is_some() && pos.legal(data.mv) {
                 self.pv.push(data.mv);
             }
         }
@@ -1326,11 +1326,11 @@ impl<'a> Search<'a> {
             unadjusted_eval = static_eval;
             eval = static_eval;
         } else {
-            unadjusted_eval = if tt_hit && is_valid(tt.eval) { tt.eval } else { self.evaluate() };
+            unadjusted_eval = if is_valid(tt.eval) { tt.eval } else { self.evaluate() };
             static_eval = corrected(unadjusted_eval, correction_value);
             eval = static_eval;
             // The value in the table can be a better evaluation
-            if tt_hit && supports_eval_adjustment(&tt, static_eval) {
+            if supports_eval_adjustment(&tt, static_eval) {
                 eval = tt.value;
             }
             if !tt_hit {
@@ -2057,11 +2057,11 @@ impl<'a> Search<'a> {
         let mut futility_base = -VALUE_INFINITE;
         if !in_check {
             let correction_value = self.correction_value(ss);
-            unadjusted_eval = if tt_hit && is_valid(tt.eval) { tt.eval } else { self.evaluate() };
+            unadjusted_eval = if is_valid(tt.eval) { tt.eval } else { self.evaluate() };
             let static_eval = corrected(unadjusted_eval, correction_value);
             self.node_mut(ss).static_eval = static_eval;
             best_value = static_eval;
-            if tt_hit && supports_eval_adjustment(&tt, static_eval) && !is_decisive(tt.value) {
+            if supports_eval_adjustment(&tt, static_eval) && !is_decisive(tt.value) {
                 best_value = tt.value;
             }
             if best_value >= beta {
