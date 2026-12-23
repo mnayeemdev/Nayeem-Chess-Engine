@@ -1221,6 +1221,82 @@ on the portable package of the release candidate. The logs are in `validation/`.
 - The instructions above SSE2 in the portable build were listed by function (`objdump`); the
   only new ones are the 72 `pmaddubsw` of the SSSE3 code.
 
+## Fifth round: after the update to Stockfish a41917b9
+
+24 December 2026, Rust `721cdc6c` against official Stockfish `a41917b9` with GCC PGO, both with
+`nn-c4ea7c94357a.nnue` and bench 2812857. After the update the Rust engine reached 95.2 to
+97.1 % of Stockfish at 1, 4 and 8 threads (see [the Rust README](README.md#speed)), 1 to 2 points
+less than 11.0.1 against its Stockfish, because Stockfish `2f24354c` makes the code of GCC about
+2 % faster. That change works around a weakness of GCC (each accumulator register was carried
+twice); upstream found Clang's code unchanged, and Rust is compiled by LLVM like Clang, so there
+is nothing to port.
+
+### Profiles
+
+Two profiles of each engine with the sampling profiler, `bench 16 1 16` on logical processor 4,
+in the order Rust, Stockfish, Stockfish, Rust: 9.5 s for Rust and 8.95 s for Stockfish, about
+0.94. The Stockfish build had line tables (`CXXFLAGS=-g`; `EXTRACXXFLAGS` is replaced by
+`profile-build`), with 64 bytes more code than the measured build. `addr2line` gives files and
+lines for it but no function names, so compiled functions were taken from the symbol table.
+
+GCC and LLVM inline differently, so the time was counted in three ways. By compiled function,
+search, move ordering and position queries together are equal (3,020 against 3,047 ms); the
+whole difference of about 550 ms is in the network and in making moves, which GCC partly inlines
+into each other. Counting each sample for the innermost frame in a main source file, with
+helpers (types, bitboards, attacks, `misc.h`, `position.h`) counted for their caller:
+
+| Area | Stockfish, ms | Rust, ms | Difference |
+| --- | ---: | ---: | ---: |
+| Network | 4,520 | 4,695 | +175 |
+| Position | 1,492 | 1,664 | +172 |
+| History tables | 247 | 423 | +176 |
+| Search | 1,242 | 1,284 | +42 |
+| Move ordering | 703 | 635 | −68 |
+| Move generation | 313 | 346 | +33 |
+| Hash table | 300 | 253 | −47 |
+| Other | 134 | 200 | +66 |
+| Total | 8,951 | 9,500 | +549 |
+
+Inside the network, the accumulator updates with their bookkeeping are equal (2,533 against
+2,520 ms; Stockfish has both in one file). The rest is spread: changed features +89 ms (620
+against 709), layers +54 (1,118 against 1,172), transformation +47 (248 against 295). The
+transformation and the record of non-zero inputs use the same instructions in both engines.
+By logical function of `position.cpp` and `position.rs`, with inlined helpers, position differs
+by only 62 ms, 95 of them in the helpers that Stockfish keeps in `position.h`. The history
+difference is mostly where the wait after a prefetch is booked: Stockfish books 272 ms on its
+prefetch instruction (`misc.h:127`), Rust on the loads in `history.rs`. As in the earlier rounds
+the gap is spread over many places of 30 to 90 ms; there is no single cause.
+
+### Candidates
+
+Each was built alone on `721cdc6c`, gave bench 2812857 and was measured against the unchanged
+build with the concurrent paired method, 20 pairs of rounds with one thread. An A/A comparison of
+two builds of the same code (`f462bf7c` and `721cdc6c`) gave 1.0031 (0.9991 to 1.0071) and 1.0023
+(0.9966 to 1.0090), wider than in the third round: the emulator used more of the processor.
+
+| Change | Build | Threads | Bench positions | Held out | Decision |
+| --- | --- | --- | --- | --- | --- |
+| `Changes::add` and `remove` check their capacity with `debug_assert!` instead of `assert!`, as Stockfish's `ValueList` does; the index stays bounds-checked | AVX-VNNI | 1 | 0.9971 (0.9937 to 1.0006) | 1.0053 (1.0007 to 1.0104) | Rejected |
+| `-C llvm-args=-inline-threshold=500`, the value Stockfish's Makefile passes to Clang; 21 % more code | AVX-VNNI | 1 | 1.0051 (1.0010 to 1.0096) | 1.0090 (1.0048 to 1.0131) | |
+| | AVX-VNNI, repeated | 1 | 1.0032 (0.9977 to 1.0081) | 1.0086 (0.9993 to 1.0193) | |
+| | AVX-VNNI | 4 | 1.0087 (0.9975 to 1.0219) | 1.0131 (1.0058 to 1.0205) | |
+| | AVX-VNNI | 8 | 1.0072 (1.0044 to 1.0111) | 1.0036 (1.0004 to 1.0062) | |
+| | portable package | 1 | 1.0053 (1.0003 to 1.0095) | 1.0103 (1.0040 to 1.0180) | |
+| | portable, SSSE3 code | 1 | 1.0111 (1.0060 to 1.0165) | 1.0068 (1.0014 to 1.0117) | |
+| | avx2 package | 1 | 0.9955 (0.9893 to 1.0018) | 1.0010 (0.9957 to 1.0071) | |
+| | avx2 package, repeated | 1 | 0.9945 (0.9859 to 1.0020) | 0.9984 (0.9934 to 1.0035) | |
+| | avx2 package | 8 | 1.0039 (0.9994 to 1.0085) | 0.9983 (0.9964 to 1.0001) | Not adopted |
+
+The inline threshold makes the AVX-VNNI build and the portable package 0.3 to 1.3 % faster, but
+not the avx2 package, which most processors with AVX2 use. Builds of the same code with
+different placement in memory have differed by 1 to 2 % in the earlier rounds, and the flag
+changes the placement of almost everything. A gain that appears in some builds and not in others
+of the same size may come from placement, and may disappear with the next change to the code.
+It stays out until a change in the code itself, for example inlining hints for the functions that
+profit, shows the same gain in every package.
+
+The profiles, scripts, builds and measurements are in `dist/perf-round5-20261224/`.
+
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
@@ -1230,9 +1306,11 @@ on the portable package of the release candidate. The logs are in `validation/`.
   differed. Most likely this comes from where the code lies in memory. Hardware counters could
   confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
   exception on 23 December 2026.
-- **Against official Stockfish with GCC PGO, 0.6 to 3.4 % slower**, in the third round and again
-  with the final code: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 % on the bench
-  positions. Equal speed would need 0.6 to 3.6 % more. Against the same C++
+- **Against official Stockfish with GCC PGO, 2.9 to 4.8 % slower** at Stockfish `a41917b9`
+  (fifth round), after 0.6 to 3.4 % at `358d1948` (third round, and again with the final code
+  of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 % on the bench positions).
+  Stockfish's own change `2f24354c` made its GCC code about 2 % faster. The goal of #19, 1 %
+  faster than Stockfish, needs 4 to 6 % more. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
   round; it was not measured again. It is spread over search, making moves, the history tables
   and small helpers. To narrow it further, the hot functions would have to be compared
@@ -1249,7 +1327,9 @@ on the portable package of the release candidate. The logs are in `validation/`.
   - the layout of `DirtyPiece`;
   - the growth of the history code from one to eight threads, which comes from the shared
     tables and is the same in Stockfish.
-- **No candidate of the third round is left.** The three other changes whose intervals were
+- **No candidate of the third or fifth round is left.** The fifth round found no single cause
+  in new profiles against Stockfish `a41917b9`, and its two candidates were not kept.
+- **Third round:** The three other changes whose intervals were
   entirely above 1 alone gave nothing on top of the kept changes, or made them slower.
 - **Busy computer.** With both engines running at the same time, gains of 0.5 % can be shown
   even while other programs run: the intervals of 20 pairs of rounds with one thread are ±0.2 to
