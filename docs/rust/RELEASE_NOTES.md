@@ -4,6 +4,27 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
+## 11.0.2-dev, not released
+
+Builds of `master` since 24 December 2026. Not a release: there are no packages, and nothing here
+has been tested beyond the checks of the pull requests. Changes since 11.0.1:
+
+**Stockfish `a41917b9`** (#52, #54, #55). Both engines follow official Stockfish of 23 December
+2026, with its new network `nn-c4ea7c94357a.nnue`. `bench` is now 2812857, so the search differs
+from 11.0.1. Ported to the Rust engine by hand: the new network, the removal of redundant checks
+of transposition-table hits, and a fix for node limits above 2^41, for which the time could be
+checked at every node. The Rust engine and the C++ engine still search the same.
+
+**Speed.** Against official Stockfish `a41917b9` built with profile-guided optimization, the Rust
+engine reached 95 to 97 % of its speed on one computer, 1 to 2 points less than 11.0.1 against
+its Stockfish: upstream made the code of GCC faster, which does not apply to Rust. See
+[the Rust README](README.md#speed). Nothing is claimed about strength.
+
+**Name.** The engine reports "Nayeem 11.0.2-dev Chess Engine" (#60). The name is now taken from the
+version in `Cargo.toml`; versions with a pre-release part no longer get the suffix " Rust Preview".
+
+**Not changed.** The UCI options and the opening book.
+
 ## 11.0.1, 23 December 2026
 
 A speed update of the Rust engine. The search is unchanged: `bench` is still 2363272, and with

@@ -24,7 +24,6 @@ use crate::tt::TranspositionTable;
 use crate::types::*;
 use crate::uci::{START_FEN, say, say_info, to_move};
 
-const NAME: &str = "Nayeem 11.0.1 Chess Engine";
 const AUTHORS: &str =
     "Mohamed Nayeem, based on Stockfish by the Stockfish developers (see AUTHORS file)";
 const MAX_HASH_MB: i64 = 33554432;
@@ -32,10 +31,10 @@ const MAX_HASH_MB: i64 = 33554432;
 /// The network that is built into the program.
 static EMBEDDED_NETWORK: &[u8] = include_bytes!(env!("NAYEEM_NET"));
 
-/// Name of the engine. Versions before the final release say so.
+/// Name of the engine, with the version of `Cargo.toml`. Versions that are not a release say so
+/// with a suffix such as `-dev`.
 pub fn name() -> String {
-    let preview = env!("CARGO_PKG_VERSION").contains('-');
-    format!("{NAME}{}", if preview { " Rust Preview" } else { "" })
+    concat!("Nayeem ", env!("CARGO_PKG_VERSION"), " Chess Engine").to_string()
 }
 
 pub fn authors() -> &'static str {
@@ -516,8 +515,9 @@ mod tests {
 
     #[test]
     fn name_carries_the_version() {
-        let version = env!("CARGO_PKG_VERSION").split('-').next().unwrap();
-        assert!(name().starts_with(&format!("Nayeem {version} Chess Engine")), "{}", name());
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(name(), format!("Nayeem {version} Chess Engine"));
+        assert!(!name().contains("Preview"), "{}", name());
     }
 
     #[test]

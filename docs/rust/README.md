@@ -33,7 +33,7 @@ and is embedded unchanged.
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
 The reference is the C++ engine at Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`
-(#54). 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
+(#54), tag `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
 `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
 Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
