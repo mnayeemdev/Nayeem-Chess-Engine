@@ -5,12 +5,13 @@ in `src/`, which is derived from Stockfish. The translation has the same origin 
 licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas belongs to the
 [Stockfish developers](../../AUTHORS).
 
-**Status: released as 11.0.1 on 23 December 2026, a speed update of 11.0.0 (22 December 2026)
-with the same search. The owner decided to release both before all planned tests were done**
-(see [Before a stable release](#before-a-stable-release)). The engine is complete and searches
-exactly what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine,
-depending on positions and threads; 11.0.1 reaches 97 to 99 % of
-the speed of official Stockfish, which is built with profile-guided optimization. A first match
+**Status: released as 11.0.2 on 24 December 2026, at Stockfish `a41917b9`, after 11.0.0
+(22 December 2026) and its speed update 11.0.1 (23 December 2026). The owner decided to release
+them before all planned tests were done** (see [Before a stable release](#before-a-stable-release)).
+The engine is complete and searches exactly what the C++ engine searches. 11.0.0 was 3 to 10 %
+slower than the C++ engine, depending on positions and threads; 11.0.2 reaches 95 to 97 % of the
+speed of official Stockfish `a41917b9`, which is built with profile-guided optimization (11.0.1:
+97 to 99 % of Stockfish `358d1948`). A first match
 against the C++ engine gave no clear difference, but too few games to exclude a small loss. The
 C++ engine remains the reference and the fallback.
 
@@ -33,7 +34,7 @@ and is embedded unchanged.
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
 The reference is the C++ engine at Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`
-(#54), tag `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
+(#54), tag `nayeem-cpp-baseline-20261224`, from which 11.0.2 was made. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
 `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
 Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
@@ -74,7 +75,8 @@ with clocks, 100 with Skill Level, the option changes and 2,000 positions with 5
 tablebases. After the update to `a41917b9` they were run again on 24 December 2026, with no
 difference: perft, 21,721 positions, the FENs, `eval` of 5,305 positions, 400 searches, 424 with
 clocks, 100 with Skill Level, the option changes and 2,000 positions with tablebases of up to 4
-pieces.
+pieces. For the release of 11.0.2 they were repeated with the release build, with the AVX-VNNI
+and with the SSSE3 code, with the same result (#63).
 
 | Check | Result |
 | --- | --- |
@@ -150,7 +152,8 @@ AVX2 and the AVX-VNNI code, see the [release notes](RELEASE_NOTES.md).
 
 **After the update to Stockfish `a41917b9`** (24 December 2026, the same method, an emulator of
 the owner running on the computer), the Rust build for AVX-VNNI against official Stockfish
-`a41917b9` with GCC PGO, both with `nn-c4ea7c94357a.nnue`:
+`a41917b9` with GCC PGO, both with `nn-c4ea7c94357a.nnue`. The code of 11.0.2 differs from the
+measured one only in its version:
 
 | Threads | Bench positions | 40 positions outside the bench |
 | --- | --- | --- |
@@ -257,7 +260,7 @@ nothing about strength.
 - Runs of more than 20 minutes in one process: the stability test of 8 hours (#28) was
   deferred by the owner.
 - Chess programs with a graphical board other than Fritz, where the owner used the preview
-  v11.0.0-rc.1 (#29); 11.0.0 itself was not run in Fritz. Fritz showed "kN" for the engine on
+  v11.0.0-rc.1 (#29); 11.0.0 and the later versions were not run in Fritz. Fritz showed "kN" for the engine on
   the owner's computer. The `nps` that the engine reports equals `nodes` × 1000 / `time` in
   461 lines of the 11.0.0 source and 936 lines of rc.1 and of the source before the update,
   and agrees with a separate clock; the PGN that Fritz wrote gives kN/s for both engines.
@@ -308,6 +311,14 @@ SSSE3 code for processors without AVX2 and reports its full version in its name.
 every condition as it was for 11.0.0, and 11.0.1 was not run in Fritz either. The owner decided
 to release it nevertheless.
 
+11.0.2, released on 24 December 2026, follows Stockfish `a41917b9` with its new network, so it
+searches differently from 11.0.1 (`bench` 2812857). The differential test against the C++ engine
+at the same commit found no difference, but no games were played with 11.0.2 other than the
+short test with a clock in the [release notes](RELEASE_NOTES.md), and it was not run in Fritz.
+It leaves conditions 1 to 5 as they were for 11.0.0. Condition 6 has one reservation: three
+small bugs that Stockfish corrected after `a41917b9` are in both engines (#64). The owner
+decided to release it as a stable version nevertheless.
+
 | Condition | State | Issue |
 | --- | --- | --- |
 | 1. Match | Not met, deferred by the owner. 1,000 games with one thread: −4.5 ± 10.5 Elo, preliminary; the sequential test was not played. No crash or illegal move in 1,200 games; losses on time only with eight threads without binding, for both engines. | #23, #24 |
@@ -315,4 +326,4 @@ to release it nevertheless.
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met: no open issue reports a bug that affects results or stability | |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. | #64 |

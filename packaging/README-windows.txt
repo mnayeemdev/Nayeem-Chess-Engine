@@ -67,6 +67,10 @@ Known limits
     processors without AVX2, a stability test of 8 hours, and a test in a second chess
     program. The owner used the preview 11.0.0-rc.1 in Fritz; this version was not run in
     Fritz.
+  - Three small errors that Stockfish corrected after the version that this one follows
+    (issue 64): "go nodes" can search a few hundred nodes more than asked if another search
+    came before it; repeated spaces in option values, for example in a path, are lost; and
+    "export_net" uses only the first word of a file name.
   - Not tested: tablebases with 6 or more pieces. Of those with 5 pieces, 24 were tested.
   - All: https://github.com/mnayeemdev/Nayeem-Chess-Engine/blob/@TAG@/docs/rust/README.md
 

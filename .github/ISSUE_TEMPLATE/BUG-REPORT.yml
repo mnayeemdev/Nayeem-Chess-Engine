@@ -64,7 +64,7 @@ body:
     label: Engine version
     description: |
       The name that the engine shows when it starts, and the package or executable you use.
-    placeholder: Nayeem 11.0.1 Chess Engine, package nayeem-11.0.1-windows-x64-portable
+    placeholder: Nayeem 11.0.2 Chess Engine, package nayeem-11.0.2-windows-x64-portable
   validations:
     required: true
 
