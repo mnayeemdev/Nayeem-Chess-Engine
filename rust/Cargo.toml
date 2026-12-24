@@ -1,6 +1,6 @@
 [package]
 name = "nayeem"
-version = "11.0.2-dev"
+version = "11.0.2"
 edition = "2024"
 rust-version = "1.93"
 description = "Nayeem Chess Engine, a Rust port derived from Stockfish"
