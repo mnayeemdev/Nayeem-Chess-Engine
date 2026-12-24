@@ -86,6 +86,19 @@ remains. The numbers hold for this processor and these builds.
   - Whether this explains the report is not known: the tester's processor and settings are
     not known, and one thread instead of several would give a similar ratio.
   - See [the fourth round](#fourth-round-processors-without-avx2).
+- **Sixth round, after the update to Stockfish `3d0c5c22` (24 December 2026):**
+  - The goal of 1 % faster than official Stockfish was again **not reached**.
+  - One change is kept, without a change of the search: three helpers of the search that LLVM
+    kept as functions of their own are inlined. Against the build before it gives 1.006 on the
+    bench and 1.008 on the held-out positions with one thread, 1.001 to 1.004 in the package
+    builds, 1.002 and 1.003 with eight threads; with four threads the measurements were too
+    noisy to show it.
+  - Against official Stockfish with GCC PGO the Rust engine now reaches:
+    - 0.965 with one thread on the bench and 0.979 on the held-out positions;
+    - 0.980 and 0.980 with four threads;
+    - 0.949 and 0.974 with eight.
+  - Three other attempts were rejected. Hardware counters were not available.
+  - See [the sixth round](#sixth-round-after-the-update-to-stockfish-3d0c5c22).
 
 ## Versions
 
@@ -1297,6 +1310,156 @@ profit, shows the same gain in every package.
 
 The profiles, scripts, builds and measurements are in `dist/perf-round5-20261224/`.
 
+## Sixth round: after the update to Stockfish 3d0c5c22
+
+24 December 2026, Rust `master` (`49fc4bb0`, 11.0.3-dev) against official Stockfish `3d0c5c22`
+built with GCC 16.2.0 and PGO (`make profile-build`), both with `nn-c4ea7c94357a.nnue` and bench
+2812857. The update from `a41917b9` to `3d0c5c22` changed no code that runs during a search in
+either engine.
+
+**Computer.** The same i9-14900HX laptop. Its power plan was "Silent" (the owner's setting, not
+changed), and other programs used about two to six logical processors: a backup scan, the WSL
+virtual machine and a device driver agent. The concurrent paired method of the third round
+cancels such load in the ratios, but the absolute speeds are not comparable with earlier
+rounds. Two builds of the same code (`e4b5ee84` and `49fc4bb0`, which differ only in the version)
+gave 1.0007 (0.9974 to 1.0042) on the bench positions and 0.9981 (0.9948 to 1.0012) on the
+held-out positions with one thread (20 pairs of rounds each).
+
+**No hardware counters.** The shell had no administrator rights, which Windows needs for the
+counters of the processor (WPR with PMC sources), and the owner's WSL was not to be used. Branch
+and cache misses were therefore not measured. The profiles come from the sampling profiler, and
+the machine code of the two engines was compared with the symbol tables and `objdump`.
+
+### Profiles
+
+Two profiles of each engine, `bench 16 1 16` on logical processor 4, in the order Rust,
+Stockfish, Stockfish, Rust. The load of the other programs made them noisy: the two Stockfish
+runs took 15.7 and 12.4 s, the Rust runs 14.0 and 13.7 s. Counted by compiled function, the two
+engines spent the same time within this noise, so the profiles could not place the gap of 3 to
+5 %; about 600 ms per run of Stockfish's samples also fell outside its symbol table. The symbol
+tables did show which hot functions LLVM keeps apart where GCC inlines:
+
+| Rust function | ms per run | In Stockfish |
+| --- | ---: | --- |
+| `Position::set_extra_bitboards`, called by `do_move` | 243 | `set_check_info`, inlined into `do_move` |
+| `Search::correction_value` and its closure | 169 | `correction_value`: 2 ms in its own copy, inlined where it is hot |
+| `Position::upcoming_repetition` | 86 | a function of its own (41 ms) |
+| `Network::evaluate` and `layer_stack` | 447 | part of `Network::evaluate` |
+
+Of the functions that take time in a search, the flag `-inline-threshold=500` of the fifth
+round inlines exactly these and the vector code of the accumulator updates (`avx2::apply`); the
+others it inlines are called rarely.
+
+### Candidates
+
+Each candidate was built alone on `49fc4bb0`, gave bench 2812857 and passed the unit tests, and
+was measured against the unchanged build with 20 pairs of rounds with one thread.
+
+| Change | Build | Threads | Bench positions | Held out | Decision |
+| --- | --- | --- | --- | --- | --- |
+| The rows of the changed threats are added to the list without a branch, as Stockfish's `push_back_if_lt` does | AVX-VNNI | 1 | 1.0021 (1.0001 to 1.0042) | 1.0014 (0.9992 to 1.0036) | |
+| | AVX-VNNI, repeated | 1 | 1.0007 (0.9989 to 1.0026) | 0.9978 (0.9941 to 1.0015) | Rejected |
+| The same for the active threats of a refresh, and the pawn attacks by shifting all pawns at once, as Stockfish does | AVX-VNNI | 1 | 0.9990 (0.9967 to 1.0011) | 0.9957 (0.9943 to 0.9973) | Rejected |
+| `set_extra_bitboards`, `correction_value` (without its closure) and `upcoming_repetition` inlined | AVX-VNNI | 1 | 1.0056 (1.0021 to 1.0090) | 1.0070 (1.0039 to 1.0100) | |
+| | AVX-VNNI, repeated | 1 | 1.0078 (1.0062 to 1.0094) | 1.0077 (1.0057 to 1.0093) | |
+| | AVX-VNNI | 4 | 1.0130 (1.0014 to 1.0243) | 1.0138 (0.9953 to 1.0358) | |
+| | AVX-VNNI | 8 | 1.0022 (0.9957 to 1.0075) | 1.0033 (1.0016 to 1.0047) | |
+| | avx2 package, AVX2 code | 1 | 1.0024 (1.0005 to 1.0041) | 1.0020 (1.0005 to 1.0037) | |
+| | avx2 package, AVX2 code | 4 | 1.0050 (0.9960 to 1.0136) | 0.9973 (0.9923 to 1.0020) | |
+| | avx2 package, AVX2 code | 8 | 1.0033 (1.0002 to 1.0058) | 1.0020 (1.0008 to 1.0034) | |
+| | portable package, SSSE3 code | 1 | 1.0020 (1.0000 to 1.0042) | 1.0014 (1.0004 to 1.0026) | |
+| | portable package, code chosen at start (AVX-VNNI here) | 1 | 1.0042 (1.0017 to 1.0070) | 1.0026 (1.0006 to 1.0047) | Kept |
+| `Network::evaluate` and `layer_stack` inlined | AVX-VNNI | 1 | 1.0018 (0.9978 to 1.0058) | 1.0030 (1.0002 to 1.0074) | Not kept |
+
+The inlining of the three search helpers is the only change whose intervals were above 1 in the
+repeat on both position sets. With one thread it is faster in every build measured, by 0.6 to
+0.8 % in the build for AVX-VNNI and by 0.1 to 0.4 % in the package builds; with eight threads
+by 0.2 to 0.3 % where the interval excludes 1. With four threads the intervals are wide, as in
+the earlier rounds; the one value below 1, 0.9973 for the held-out positions of the avx2
+package, has an interval that contains 1. No setting is slower beyond the noise of the A/A
+controls, so the change is kept. Unlike the flag of the fifth round, it changes three functions
+and not the placement of all code, and it helps the avx2 package as well. A gain of this size can
+still depend on the placement of the code and may shrink with later changes. Inlining the
+network evaluation gave no clear gain and was not kept.
+
+### Result
+
+The final measurement used the build of the pull request (`perf/rust-round6`, `4f53b18e` on
+`master` `12048a31`, whose Rust code differs from `49fc4bb0` only in the reading of UCI commands)
+and the build of `49fc4bb0`, in one session in the evening of 24 December 2026. The other programs
+used a median of 20 % of the processor (9 to 69 %); each engine's processor time was 96 to 99 %
+of its wall time with one thread and about 90 % of four or eight processors with four and eight
+threads.
+
+The change against the build before, measured directly against each other in this session:
+
+| Threads | Bench positions | Held out |
+| --- | --- | --- |
+| 1 | 1.0063 (1.0027 to 1.0101) | 1.0082 (1.0060 to 1.0104) |
+| 4 | 1.0066 (0.9918 to 1.0215) | 0.9999 (0.9910 to 1.0076) |
+| 8 | 1.0021 (0.9978 to 1.0062) | 1.0025 (1.0017 to 1.0034) |
+| A/A, 1 | 0.9997 (0.9983 to 1.0013) | 1.0004 (0.9987 to 1.0022) |
+| A/A, 4 | 1.0085 (1.0024 to 1.0138) | 1.0022 (0.9955 to 1.0098) |
+| A/A, 8 | 0.9990 (0.9955 to 1.0023) | 0.9993 (0.9981 to 1.0005) |
+
+The A/A rows compare `49fc4bb0` with `e4b5ee84`, the same code with another version string.
+With four threads even this control differed by 0.85 % on the bench positions, so the
+four-thread pairs neither show nor exclude a gain of this size. With one thread the gain is
+clear, with eight threads it is 0.2 % on the held-out positions and inside the noise on the
+bench positions.
+
+Speed of the Rust build for AVX-VNNI relative to official Stockfish `3d0c5c22` with GCC PGO
+(below 1: Rust is slower), 20 pairs of rounds with one thread and 10 with four and eight:
+
+| Threads | Positions | Before (`49fc4bb0`) | After (`4f53b18e`) |
+| --- | --- | --- | --- |
+| 1 | bench | 0.9542 (0.9512 to 0.9572) | 0.9654 (0.9625 to 0.9685) |
+| 1 | held out | 0.9713 (0.9651 to 0.9777) | 0.9789 (0.9765 to 0.9819) |
+| 4 | bench | 0.9626 (0.9551 to 0.9700) | 0.9795 (0.9578 to 1.0007) |
+| 4 | held out | 0.9727 (0.9653 to 0.9816) | 0.9803 (0.9759 to 0.9849) |
+| 8 | bench | 0.9519 (0.9479 to 0.9554) | 0.9491 (0.9417 to 0.9552) |
+| 8 | held out | 0.9702 (0.9681 to 0.9723) | 0.9740 (0.9728 to 0.9752) |
+
+Differences between the two columns are less exact than the direct pairs above, because
+Stockfish's speed also varies from tag to tag: with eight threads on the bench positions the
+column after the change is even lower. With four threads on the bench positions the interval is
+wide: in that run both engines were about 6 % slower than in the run before it. Against the Nayeem C++ engine built like Stockfish (`make
+profile-build`, AVX-VNNI, `bb3fdfb1`, whose `src/` is that of `master`), the build after the
+change reached 0.9616 (0.9584 to 0.9648) on the bench positions and 0.9772 (0.9757 to 0.9787) on
+the held-out positions with one thread, about as much as against Stockfish.
+
+The package builds after the change, each against the official Stockfish build for the same
+instructions with GCC PGO:
+
+| Build | Code | Threads | Stockfish | Bench positions | Held out |
+| --- | --- | --- | --- | --- | --- |
+| avx2 package | AVX2 | 1 | `x86-64-avx2` | 0.9673 (0.9650 to 0.9698) | 0.9789 (0.9765 to 0.9813) |
+| avx2 package | AVX2 | 8 | `x86-64-avx2` | 0.9594 (0.9520 to 0.9657) | 0.9765 (0.9745 to 0.9785) |
+| portable package | SSSE3 | 1 | `x86-64-sse41-popcnt` | 0.9776 (0.9756 to 0.9795) | 0.9922 (0.9904 to 0.9939) |
+| portable package | chosen at start: AVX-VNNI | 1 | `x86-64` (SSE2) | 1.6996 (1.6961 to 1.7030) | 1.8008 (1.7971 to 1.8047) |
+
+The last row compares different instructions: it shows what a user of the portable package gets
+on this processor against Stockfish's portable build, not a difference in the code. With SSSE3
+the Rust engine was as fast as Stockfish for SSE4.1 at `358d1948` (fourth round); at `3d0c5c22`
+it reaches 0.978 and 0.992 of it.
+
+Speeds in this session with one thread, Rust after the change and Stockfish: 1122 and 1161 kN/s
+on the bench positions, 837 and 855 kN/s on the held-out positions; one search of the 16 bench
+positions to depth 13 took 2.7 s. Both engines searched the same nodes with one thread (2812857
+and 1738294); with more threads the node counts differ from run to run, and the ratios use nodes
+per second. The peak memory of `bench` with a hash of 16 MB was 317 MiB of working set and
+182 MiB of private bytes for the Rust engine, 319 and 189 MiB for Stockfish. Builds: Rust 1.100.1
+with `-C target-cpu=x86-64-v3 -C target-feature=+avxvnni`, the avx2 package with
+`-C target-cpu=x86-64-v3`, the portable package without flags; Stockfish and the C++ engine with
+GCC 16.2.0 `make profile-build ARCH=...`.
+
+The goal of #19, 1 % faster than the matching Stockfish, is not reached. After this round the
+Rust build for AVX-VNNI is 2 to 3.5 % slower than Stockfish with one thread, 2 % with four and
+2.6 to 5 % with eight; it needs 3 to 6 % more.
+
+The patches of the candidates, the profiles, builds, scripts and measurements are in
+`dist/perf-round6-20261224/`.
+
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
@@ -1306,16 +1469,18 @@ The profiles, scripts, builds and measurements are in `dist/perf-round5-20261224
   differed. Most likely this comes from where the code lies in memory. Hardware counters could
   confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
   exception on 23 December 2026.
-- **Against official Stockfish with GCC PGO, 2.9 to 4.8 % slower** at Stockfish `a41917b9`
-  (fifth round), after 0.6 to 3.4 % at `358d1948` (third round, and again with the final code
-  of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 % on the bench positions).
-  Stockfish's own change `2f24354c` made its GCC code about 2 % faster. The goal of #19, 1 %
-  faster than Stockfish, needs 4 to 6 % more. Against the same C++
+- **Against official Stockfish with GCC PGO, 2 to 5 % slower** at Stockfish `3d0c5c22` after
+  the sixth round (2.1 to 3.5 % with one thread, 2 % with four, 2.6 to 5.1 % with eight), after
+  2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
+  again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
+  on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
+  The goal of #19, 1 % faster than Stockfish, needs 3 to 6 % more. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
   round; it was not measured again. It is spread over search, making moves, the history tables
   and small helpers. To narrow it further, the hot functions would have to be compared
   instruction by instruction, or measured with hardware counters (branch misses, cache misses).
-  These counters need administrator rights on Windows or a Linux system with `perf`.
+  These counters need administrator rights on Windows or a Linux system with `perf`; neither
+  was available in the fifth and sixth rounds.
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
   nothing measurable for Rust, see [above](#profile-guided-optimization). What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
@@ -1328,7 +1493,10 @@ The profiles, scripts, builds and measurements are in `dist/perf-round5-20261224
   - the growth of the history code from one to eight threads, which comes from the shared
     tables and is the same in Stockfish.
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
-  in new profiles against Stockfish `a41917b9`, and its two candidates were not kept.
+  in new profiles against Stockfish `a41917b9`, and its two candidates were not kept. The sixth
+  round kept the inlining of three helpers of the search and rejected three other candidates.
+  Other functions that LLVM keeps apart and GCC inlines could still be found by comparing the
+  symbol tables of the two engines.
 - **Third round:** The three other changes whose intervals were
   entirely above 1 alone gave nothing on top of the kept changes, or made them slower.
 - **Busy computer.** With both engines running at the same time, gains of 0.5 % can be shown
@@ -1367,6 +1535,7 @@ python3 ../tests/speed.py nayeem.exe nayeem.exe --simd scalar/ssse3 --rounds 40 
 The raw results, the profiles, the patches of the rejected changes and the scripts of the
 harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (first round)
 and `dist/perf-19-20261222/` (second round), `dist/perf-1101-20261223/` (third round) and
-`dist/perf-1101-sse-20261223/` (fourth round) on the computer that measured. Official Stockfish
+`dist/perf-1101-sse-20261223/` (fourth round), `dist/perf-round5-20261224/` (fifth round)
+and `dist/perf-round6-20261224/` (sixth round) on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and
 `libc++.dll` on the `PATH` to run.

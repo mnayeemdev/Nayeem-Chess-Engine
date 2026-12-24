@@ -169,6 +169,23 @@ same session 11.0.1 reached 96.5 % (95.8 to 97.2 %) and 98.3 % (97.9 to 98.7 %) 
 `358d1948` with one thread. The Nayeem C++ engine built like Stockfish is as fast as it:
 100.1 % (99.7 to 100.6 %) and 100.3 % (99.9 to 100.7 %).
 
+**After the update to Stockfish `3d0c5c22`** and the sixth round of the performance review
+(24 December 2026, the same method, other programs using a fifth of the processor), the Rust
+build for AVX-VNNI of 11.0.3-dev against official Stockfish `3d0c5c22` with GCC PGO, both with
+`nn-c4ea7c94357a.nnue`:
+
+| Threads | Bench positions | 40 positions outside the bench |
+| --- | --- | --- |
+| 1 | 96.5 % (96.3 to 96.9 %) | 97.9 % (97.7 to 98.2 %) |
+| 4 | 98.0 % (95.8 to 100.1 %) | 98.0 % (97.6 to 98.5 %) |
+| 8 | 94.9 % (94.2 to 95.5 %) | 97.4 % (97.3 to 97.5 %) |
+
+In the run with four threads on the bench positions both engines were slowed down by other
+programs, hence its wide interval. The Rust engine is still slower than Stockfish. The packages
+with one thread: the avx2 package with the AVX2 code reaches 96.7 % and 97.9 % of
+Stockfish's build for AVX2, the portable package with the SSSE3 code 97.8 % and 99.2 % of its
+build for SSE4.1. See the [sixth round](PERFORMANCE_REVIEW.md#sixth-round-after-the-update-to-stockfish-3d0c5c22).
+
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
