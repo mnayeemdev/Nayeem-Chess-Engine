@@ -9,7 +9,7 @@ repeat the update later.
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
 | Commit | `3d0c5c226c15d6eff52c3526767f524dfac6ff73` |
-| Commit date | 2026-12-24 00:02:13 +0100 |
+| Commit date | 2026-12-24 00:02:13 +0100 (2026-12-23 in UTC, as in the ledger) |
 | Subject | Update action-gh-release to v3.1.0 |
 | Bench | 2812857, from `9cc0b3d5`, the last commit before the pin that changed the bench |
 | Network | `nn-c4ea7c94357a.nnue` |
