@@ -33,8 +33,9 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`
-(#54), tag `nayeem-cpp-baseline-20261224`, from which 11.0.2 was made. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
+The reference is the C++ engine at Stockfish `3d0c5c22` with the network `nn-c4ea7c94357a.nnue`
+(#67, #70). 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
+`nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
 `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
 Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
@@ -316,8 +317,9 @@ searches differently from 11.0.1 (`bench` 2812857). The differential test agains
 at the same commit found no difference, but no games were played with 11.0.2 other than the
 short test with a clock in the [release notes](RELEASE_NOTES.md), and it was not run in Fritz.
 It leaves conditions 1 to 5 as they were for 11.0.0. Condition 6 has one reservation: three
-small bugs that Stockfish corrected after `a41917b9` are in both engines (#64). The owner
-decided to release it as a stable version nevertheless.
+small bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2 (#64). The
+owner decided to release it as a stable version nevertheless. They are fixed in both engines
+in `master` after 11.0.2 (#67, #70); 11.0.2 itself still has them.
 
 | Condition | State | Issue |
 | --- | --- | --- |
@@ -326,4 +328,4 @@ decided to release it as a stable version nevertheless.
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. | #64 |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines in `master` after 11.0.2. | #64, #67, #70 |

@@ -13,6 +13,21 @@ made from it; a release needs the decision of the owner.
 **Name.** Builds of `master` report "Nayeem 11.0.3-dev Chess Engine" (#68). The C++ reference
 keeps its Stockfish-style name.
 
+**Stockfish `3d0c5c22`** (#64, #67, #70). Six commits of Stockfish after `a41917b9`; the network
+and the bench (2812857) are unchanged. Three of them correct small bugs that were in both
+engines, and were ported to the Rust engine by hand:
+
+- `1a257238`: a search with a node limit checks the limit from its first node. After an earlier
+  search, `go nodes 1` searched several hundred nodes: after `go movetime 50`, with one thread,
+  680 in the Rust engine and 713 in the C++ engine, now 1 in both (median of 9 runs).
+- `c55c7477`: `export_net` takes the whole rest of the line as the file name, so names with
+  spaces work.
+- `93ac7fd5`: option values keep spaces in a row, for example in the paths of `SyzygyPath`,
+  `EvalFile` and `Debug Log File`; spaces, tabs and carriage returns at the ends are removed.
+
+The other three change only workflows of Stockfish, which are not used here. The three upstream
+tests for these bugs pass with both engines.
+
 ## 11.0.2, 24 December 2026
 
 Both engines follow official Stockfish `a41917b9` of 23 December 2026, with its new network

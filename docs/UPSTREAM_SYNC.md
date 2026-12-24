@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `a41917b9d4936b8a10b9b78d7b835b662fd762da`
+- Integrated commit: `3d0c5c226c15d6eff52c3526767f524dfac6ff73`
 - Date and bench: 2026-12-23, 2812857
-- Ledger complete up to: `a41917b9` (2026-12-23)
+- Ledger complete up to: `3d0c5c22` (2026-12-23)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -53,6 +53,12 @@ class from the names of the files until the commit has a line in the ledger.
 | `2f24354c` | 2026-12-23 | Avoid duplicate accumulator registers on GCC | performance | Ported | Not applicable | `nnue/nnue_accumulator.cpp`. Code for GCC, no functional change. C++: #54. Upstream found the code of Clang unchanged; the Rust engine is compiled by LLVM, as Clang, and has vector code of its own. |
 | `2c1bfa01` | 2026-12-23 | Fix overflow in check_time() with very large node limits | correctness | Ported | Ported | `search.cpp`, `AUTHORS`. With node limits above 2^41 the count of nodes until the next check could wrap; where it became negative, the time was checked at every node. The moves stay the same. C++: #54. Rust: #55, `4c7b19b7`, which had the same overflow, with a unit test. |
 | `a41917b9` | 2026-12-23 | Use GCC 16 in CI / NDK 30 (Clang 21) | build | Not applicable | Not applicable | Changes only the workflows of Stockfish, which were removed here. Bench unchanged. |
+| `2e257a71` | 2026-12-23 | Bump APK version | build | Not applicable | Not applicable | Changes only the APK workflow of Stockfish, which was removed here. Bench unchanged. |
+| `1a257238` | 2026-12-23 | Check the node limit from the start of each search | correctness | Ported | Ported | `search.cpp`, `thread.cpp`, `AUTHORS`, test in `tests/instrumented.py`. The countdown to the next limit check is reset when a search starts instead of in `ucinewgame`, so `go nodes N` after an earlier search no longer overshoots. Bench unchanged. C++: #67, merge `b35e0703`. Rust: #70, `59308cd7`. |
+| `c55c7477` | 2026-12-23 | Support paths with spaces in export_net | correctness | Ported | Ported | `uci.cpp`, test in `tests/instrumented.py`. The rest of the line is the file name, trailing spaces, tabs and CR are removed. Bench unchanged. C++: #67, merge `b35e0703`. Rust: #70, `99149ea6`. |
+| `93ac7fd5` | 2026-12-23 | Preserve consecutive spaces in UCI option values | correctness | Ported | Ported | `ucioption.cpp`, test in `tests/instrumented.py`. The value of `setoption` is the rest of the line, trimmed at both ends, so paths with two spaces in a row work. Bench unchanged. C++: #67, merge `b35e0703`. Rust: #70, `2463eb21`. |
+| `8943f3b5` | 2026-12-23 | Gate APK signing on release validation | build | Not applicable | Not applicable | Changes only the release workflow of Stockfish, which was removed here. Bench unchanged. |
+| `3d0c5c22` | 2026-12-23 | Update action-gh-release to v3.1.0 | build | Not applicable | Not applicable | Changes only the workflows of Stockfish, which were removed here. Bench unchanged. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).
