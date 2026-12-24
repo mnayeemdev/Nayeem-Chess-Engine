@@ -718,6 +718,9 @@ impl Position {
         self.set_extra_bitboards();
     }
 
+    // Inlined into the three callers, among them `do_move`, as GCC does for Stockfish; LLVM
+    // kept it apart (sixth round of the performance review)
+    #[inline]
     fn set_extra_bitboards(&mut self) {
         self.update_slider_blockers(WHITE);
         self.update_slider_blockers(BLACK);
@@ -1431,7 +1434,9 @@ impl Position {
         (0..=self.rep_window() - 4).any(|i| self.st_before(i).repetition != 0)
     }
 
-    /// Whether the side to move can repeat a position with one move.
+    /// Whether the side to move can repeat a position with one move. Inlined into the two
+    /// searches, which test it in every node.
+    #[inline(always)]
     pub fn upcoming_repetition(&self, ply: i32) -> bool {
         let end = self.rep_window();
         if end < 3 {
