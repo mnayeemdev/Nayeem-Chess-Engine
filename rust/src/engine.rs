@@ -542,4 +542,29 @@ mod tests {
             assert!(!is_numa_policy(invalid, 8), "{invalid}");
         }
     }
+
+    /// Remembers the nodes of the last output of a search.
+    #[derive(Default)]
+    struct LastNodes(Mutex<u64>);
+
+    impl Listener for LastNodes {
+        fn on_info(&self, info: &crate::search::Info) {
+            *self.0.lock().unwrap() = info.nodes;
+        }
+    }
+
+    // Stockfish 1a257238: a previous search must not delay the first check of a node limit
+    #[test]
+    fn node_limit_is_checked_from_the_start() {
+        let listener = Arc::new(LastNodes::default());
+        let mut engine = Engine::new(listener.clone());
+        engine.set_position(START_FEN, &[]).unwrap();
+        engine.go(Limits { start_time: crate::timeman::now(), depth: 12, ..Limits::default() });
+        engine.wait();
+        engine.set_position(START_FEN, &["e2e4", "c7c5", "g1f3"]).unwrap();
+        engine.go(Limits { start_time: crate::timeman::now(), nodes: 1, ..Limits::default() });
+        engine.wait();
+        let nodes = *listener.0.lock().unwrap();
+        assert!(nodes < 10, "{nodes} nodes for a limit of 1");
+    }
 }

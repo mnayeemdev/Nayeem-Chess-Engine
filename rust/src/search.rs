@@ -333,7 +333,6 @@ impl Manager {
     fn clear(&mut self) {
         self.best_previous_average_score = VALUE_INFINITE;
         self.previous_time_reduction = 0.85;
-        self.calls = 0;
         self.best_previous_score = VALUE_INFINITE;
         self.time.clear();
     }
@@ -423,6 +422,8 @@ pub fn run_main(data: &mut ThreadData, cx: &std::sync::Arc<SearchContext>) {
     let us = s.pos.side_to_move();
     let game_ply = s.pos.game_ply();
     s.manager.stop_on_ponderhit = false;
+    // A countdown left from the previous search would delay the first check of a node limit
+    s.manager.calls = 0;
     s.manager.time.init(&mut s.limits, us, game_ply, cx.options.time);
     cx.listener.on_start();
 
