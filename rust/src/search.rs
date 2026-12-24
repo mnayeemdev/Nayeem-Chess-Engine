@@ -1084,7 +1084,7 @@ impl<'a> Search<'a> {
     // Histories
 
     /// Expected error of the static evaluation, scaled by 131072. Inlined into the two
-    /// searches, as GCC does for Stockfish; LLVM kept it and its closure apart.
+    /// searches, as GCC does for Stockfish; LLVM kept it apart.
     #[inline(always)]
     fn correction_value(&self, ss: usize) -> i32 {
         let pawn = self.shared.pawn_correction(self.pos).get();

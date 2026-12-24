@@ -1435,7 +1435,7 @@ impl Position {
     }
 
     /// Whether the side to move can repeat a position with one move. Inlined into the two
-    /// searches, which test it in every node.
+    /// searches, its only callers, which test it when alpha is below a draw.
     #[inline(always)]
     pub fn upcoming_repetition(&self, ply: i32) -> bool {
         let end = self.rep_window();
