@@ -186,10 +186,17 @@ impl Listener for Measurement {
 /// The arguments of a command.
 struct Words<'a>(&'a str);
 
+/// The characters that separate words, the same as for `>>` in C++ (`isspace` in the C
+/// locale, which the engine never changes). Unlike `char::is_ascii_whitespace` they
+/// include the vertical tab.
+fn is_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r')
+}
+
 impl<'a> Words<'a> {
     fn next(&mut self) -> Option<&'a str> {
-        let rest = self.0.trim_ascii_start();
-        let end = rest.find(|c: char| c.is_ascii_whitespace()).unwrap_or(rest.len());
+        let rest = self.0.trim_start_matches(is_space);
+        let end = rest.find(is_space).unwrap_or(rest.len());
         let (word, rest) = rest.split_at(end);
         self.0 = rest;
         (!word.is_empty()).then_some(word)
@@ -198,7 +205,7 @@ impl<'a> Words<'a> {
     /// A number at the start of the next word. The rest remains, so "1.5" is the
     /// number 1 and the word ".5".
     fn number<T: TryFrom<i128>>(&mut self) -> Option<T> {
-        let rest = self.0.trim_ascii_start();
+        let rest = self.0.trim_start_matches(is_space);
         let sign = rest.starts_with(['-', '+']) as usize;
         let digits = rest.bytes().skip(sign).take_while(u8::is_ascii_digit).count();
         let (number, rest) = rest.split_at(sign + digits);
@@ -211,7 +218,7 @@ impl<'a> Words<'a> {
     /// ends before a line feed, and like Stockfish it leaves out spaces, tabs and
     /// carriage returns at the end.
     fn rest(&mut self) -> &'a str {
-        let rest = self.0.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+        let rest = self.0.trim_start_matches(is_space);
         let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
         self.0 = after;
         line.trim_end_matches([' ', '\t', '\r'])
@@ -629,6 +636,8 @@ mod tests {
         assert_eq!(words.next(), Some("x"));
         assert_eq!(words.number::<i32>(), None);
         assert_eq!(words.next(), None);
+        // A vertical tab separates numbers as in C++, for example in "go depth<VT>5"
+        assert_eq!(Words("\x0b12\x0b").number::<i32>(), Some(12));
     }
 
     #[test]
@@ -659,6 +668,8 @@ mod tests {
             ("name EvalFile value \t ", "EvalFile", ""),
             ("name Clear Hash", "Clear Hash", ""),
             ("name MultiPV value 3", "MultiPV", "3"),
+            ("name NumaPolicy value\x0bz", "NumaPolicy", "z"),
+            ("\x0bname\x0bMultiPV\x0cvalue\x0b2", "MultiPV", "2"),
         ] {
             let (n, v) = option_name_and_value(&mut Words(command));
             assert_eq!((n.as_str(), v), (name, value), "{command:?}");
