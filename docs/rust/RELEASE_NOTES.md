@@ -29,13 +29,14 @@ The other three change only workflows of Stockfish, which are not used here. The
 tests for these bugs pass with both engines.
 
 **Stockfish `eddeb1ef`** (#74, #76, #77). Three more commits of Stockfish of 24 December 2026,
-with the same network and bench. Two were ported by hand, neither changes what the engine
-plays:
+with the same network and bench. Two were ported by hand:
 
 - `32bc8461`: after a tablebase cutoff the hash table keeps the static evaluation, so later
-  visits of the position need not evaluate it again. This only matters with tablebases.
+  visits of the position need not evaluate it again. This matters only with tablebases, and
+  there it can change the search a little: the hash table does not tell apart small
+  differences of the 50-move counter, which the evaluation takes into account.
 - `eddeb1ef`: the helpers for decisive scores no longer treat the infinite score as a loss; the
-  places in the search that can meet it test it themselves.
+  places in the search that can meet it test it themselves. No functional change.
 
 The third changes only a workflow of Stockfish.
 
