@@ -8,9 +8,9 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `a41917b9d4936b8a10b9b78d7b835b662fd762da` |
-| Commit date | 2026-12-23 18:14:21 +0100 |
-| Subject | Use GCC 16 in CI / NDK 30 (Clang 21) |
+| Commit | `3d0c5c226c15d6eff52c3526767f524dfac6ff73` |
+| Commit date | 2026-12-24 00:02:13 +0100 |
+| Subject | Update action-gh-release to v3.1.0 |
 | Bench | 2812857, from `9cc0b3d5`, the last commit before the pin that changed the bench |
 | Network | `nn-c4ea7c94357a.nnue` |
 
@@ -18,7 +18,9 @@ This is a development version newer than Stockfish 19, not a release. The migrat
 21 December 2026 pinned `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20, bench
 2253975), the tip of `master` at that time. The update of 22 December 2026 moved the pin to
 `358d1948`, the tip of `master` that day. The update of 24 December 2026 moved it to `a41917b9`,
-the tip of `master` that day, with the network `nn-c4ea7c94357a.nnue`. See
+the tip of `master` that day, with the network `nn-c4ea7c94357a.nnue`. After the release of
+11.0.2 the pin moved to `3d0c5c22`, the tip of `master` on 24 December 2026, with the same
+network and bench. See
 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
@@ -50,7 +52,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat a41917b9d4936b8a10b9b78d7b835b662fd762da HEAD
+git diff --stat 3d0c5c226c15d6eff52c3526767f524dfac6ff73 HEAD
 ```
 
 | Files | Change |
