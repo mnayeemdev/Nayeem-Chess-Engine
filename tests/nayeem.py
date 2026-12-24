@@ -145,6 +145,14 @@ class Engine:
             raise AssertionError(f"no exit after quit: {self.transcript[-5:]}")
 
 
+def last_nodes(output):
+    """The nodes searched in the last info line of a search."""
+    info = [line for line in output if " nodes " in line]
+    if not info:
+        raise AssertionError(f"no info line with nodes: {output[-5:]}")
+    return int(re.search(r" nodes (\d+)", info[-1]).group(1))
+
+
 class TestHarness(unittest.TestCase):
     """Checks with a fake engine that problems cannot pass unnoticed."""
 
@@ -257,14 +265,34 @@ class TestUci(unittest.TestCase):
     def test_fixed_time(self):
         with Engine() as engine:
             engine.ready()
+            timings = []
             for limit, minimum, maximum in (
                 ("movetime 1000", 0.8, 2.5),
                 ("wtime 3000 btime 3000 winc 50 binc 50", 0.0, 2.5),
-                ("nodes 200000", 0.0, 10.0),
             ):
                 start = time.monotonic()
-                engine.bestmove("position startpos", "go " + limit)
-                self.assertTrue(minimum <= time.monotonic() - start <= maximum, limit)
+                engine.send("position startpos", "go " + limit)
+                output = engine.until("bestmove")
+                elapsed = time.monotonic() - start
+                timings.append(f"{limit} {elapsed:.2f}s")
+                self.assertTrue(minimum <= elapsed <= maximum, timings[-1])
+                if limit.startswith("movetime"):
+                    speed = last_nodes(output) / elapsed
+
+            # "go nodes" is checked by the nodes searched: the limit, plus at most 5 % for the
+            # nodes until the next check of the limit (at most 529 in 360 trials). The time
+            # only guards against a search that does not stop: five times what the speed
+            # measured above needs, at least 10 s. An unoptimized build searches about 30
+            # times slower, and the runners of the CI differ in speed by more than 1.5 times
+            # (#66).
+            nodes = 200000
+            guard = max(10, round(5 * nodes / speed))
+            start = time.monotonic()
+            engine.send("position startpos", f"go nodes {nodes}")
+            searched = last_nodes(engine.until("bestmove", guard))
+            timings.append(f"nodes {nodes} {time.monotonic() - start:.2f}s")
+            print(", ".join(timings) + f" ({searched} nodes, guard {guard}s)", file=sys.stderr)
+            self.assertTrue(nodes <= searched <= nodes + nodes // 20, f"{searched} nodes")
 
     def test_stop(self):
         with Engine() as engine:
