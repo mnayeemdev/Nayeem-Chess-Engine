@@ -4,6 +4,15 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
+## 11.0.3-dev, not released
+
+What builds of `master` contain after
+[11.0.2](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.2). No packages are
+made from it; a release needs the decision of the owner.
+
+**Name.** Builds of `master` report "Nayeem 11.0.3-dev Chess Engine" (#68). The C++ reference
+keeps its Stockfish-style name.
+
 ## 11.0.2, 24 December 2026
 
 Both engines follow official Stockfish `a41917b9` of 23 December 2026, with its new network
