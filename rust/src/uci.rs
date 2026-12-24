@@ -186,8 +186,9 @@ impl Listener for Measurement {
 /// The arguments of a command.
 struct Words<'a>(&'a str);
 
-/// The characters that separate words, the same as for `>>` in C++ (`isspace`). Unlike
-/// `char::is_ascii_whitespace` they include the vertical tab.
+/// The characters that separate words, the same as for `>>` in C++ (`isspace` in the C
+/// locale, which the engine never changes). Unlike `char::is_ascii_whitespace` they
+/// include the vertical tab.
 fn is_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r')
 }
@@ -635,6 +636,8 @@ mod tests {
         assert_eq!(words.next(), Some("x"));
         assert_eq!(words.number::<i32>(), None);
         assert_eq!(words.next(), None);
+        // A vertical tab separates numbers as in C++, for example in "go depth<VT>5"
+        assert_eq!(Words("\x0b12\x0b").number::<i32>(), Some(12));
     }
 
     #[test]
