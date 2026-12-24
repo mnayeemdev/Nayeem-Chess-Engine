@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `3d0c5c226c15d6eff52c3526767f524dfac6ff73`
-- Date and bench: 2026-12-23, 2812857
-- Ledger complete up to: `3d0c5c22` (2026-12-23)
+- Integrated commit: `eddeb1efac08b29133ff001c2ac82cb4f9afa60f`
+- Date and bench: 2026-12-24, 2812857
+- Ledger complete up to: `eddeb1ef` (2026-12-24)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -59,6 +59,9 @@ class from the names of the files until the commit has a line in the ledger.
 | `93ac7fd5` | 2026-12-23 | Preserve consecutive spaces in UCI option values | correctness | Ported | Ported | `ucioption.cpp`, test in `tests/instrumented.py`. The value of `setoption` is the rest of the line, trimmed at both ends, so paths with two spaces in a row work. Bench unchanged. C++: #67, merge `b35e0703`. Rust: #70, `2463eb21`. |
 | `8943f3b5` | 2026-12-23 | Gate APK signing on release validation | build | Not applicable | Not applicable | Changes only the release workflow of Stockfish, which was removed here. Bench unchanged. |
 | `3d0c5c22` | 2026-12-23 | Update action-gh-release to v3.1.0 | build | Not applicable | Not applicable | Changes only the workflows of Stockfish, which were removed here. Bench unchanged. |
+| `aa293168` | 2026-12-24 | Bump APK version | build | Not applicable | Not applicable | Changes only the APK workflow of Stockfish, which was removed here. Bench unchanged. |
+| `32bc8461` | 2026-12-24 | Keep the static eval in tablebase TT entries | search | Ported | Ported | `search.cpp`. The TT write of a tablebase cutoff stores the unadjusted static eval instead of `VALUE_NONE`, so later hits on the entry need no new evaluation. Changes the search only with tablebases: the stored eval is that of a 50-move counter of 0, and the same key also stands for counters up to 13, for which the evaluation is damped. Bench unchanged. C++: #76, merge `c7ab3380`. Rust: #77, `b85d93bc`. |
+| `eddeb1ef` | 2026-12-24 | Separate VALUE_INFINITE from decisive | search | Ported | Ported | `search.cpp`, `search.h`, `thread.cpp`, `types.h`. `is_loss` and `is_mated` are false for `-VALUE_INFINITE`, the asserts reject `+VALUE_INFINITE`, and the call sites that can meet an infinite value test it. No functional change, bench unchanged. C++: #76, merge `c7ab3380`. Rust: #77, `e70525e2`. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).

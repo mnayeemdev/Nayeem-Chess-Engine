@@ -66,13 +66,13 @@ pub const fn is_valid(v: Value) -> bool {
 }
 #[inline(always)]
 pub const fn is_win(v: Value) -> bool {
-    debug_assert!(is_valid(v));
+    debug_assert!(is_valid(v) && v != VALUE_INFINITE);
     v >= VALUE_TB_WIN_IN_MAX_PLY
 }
 #[inline(always)]
 pub const fn is_loss(v: Value) -> bool {
-    debug_assert!(is_valid(v));
-    v <= VALUE_TB_LOSS_IN_MAX_PLY
+    debug_assert!(is_valid(v) && v != VALUE_INFINITE);
+    v != -VALUE_INFINITE && v <= VALUE_TB_LOSS_IN_MAX_PLY
 }
 #[inline(always)]
 pub const fn is_decisive(v: Value) -> bool {
@@ -80,13 +80,13 @@ pub const fn is_decisive(v: Value) -> bool {
 }
 #[inline(always)]
 pub const fn is_mate(v: Value) -> bool {
-    debug_assert!(is_valid(v));
+    debug_assert!(is_valid(v) && v != VALUE_INFINITE);
     v >= VALUE_MATE_IN_MAX_PLY
 }
 #[inline(always)]
 pub const fn is_mated(v: Value) -> bool {
-    debug_assert!(is_valid(v));
-    v <= VALUE_MATED_IN_MAX_PLY
+    debug_assert!(is_valid(v) && v != VALUE_INFINITE);
+    v != -VALUE_INFINITE && v <= VALUE_MATED_IN_MAX_PLY
 }
 #[inline(always)]
 pub const fn is_mate_or_mated(v: Value) -> bool {

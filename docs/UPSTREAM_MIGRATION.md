@@ -8,9 +8,9 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `3d0c5c226c15d6eff52c3526767f524dfac6ff73` |
-| Commit date | 2026-12-24 00:02:13 +0100 (2026-12-23 in UTC, as in the ledger) |
-| Subject | Update action-gh-release to v3.1.0 |
+| Commit | `eddeb1efac08b29133ff001c2ac82cb4f9afa60f` |
+| Commit date | 2026-12-24 13:00:10 +0100 |
+| Subject | Separate VALUE_INFINITE from decisive |
 | Bench | 2812857, from `9cc0b3d5`, the last commit before the pin that changed the bench |
 | Network | `nn-c4ea7c94357a.nnue` |
 
@@ -20,7 +20,8 @@ This is a development version newer than Stockfish 19, not a release. The migrat
 `358d1948`, the tip of `master` that day. The update of 24 December 2026 moved it to `a41917b9`,
 the tip of `master` that day, with the network `nn-c4ea7c94357a.nnue`. After the release of
 11.0.2 the pin moved to `3d0c5c22`, the tip of `master` on 24 December 2026, with the same
-network and bench. See
+network and bench, and then to `eddeb1ef`, the tip of `master` later that day, again with the
+same network and bench. See
 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
@@ -52,7 +53,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat 3d0c5c226c15d6eff52c3526767f524dfac6ff73 HEAD
+git diff --stat eddeb1efac08b29133ff001c2ac82cb4f9afa60f HEAD
 ```
 
 | Files | Change |
