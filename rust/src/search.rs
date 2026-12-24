@@ -1083,7 +1083,9 @@ impl<'a> Search<'a> {
 
     // Histories
 
-    /// Expected error of the static evaluation, scaled by 131072.
+    /// Expected error of the static evaluation, scaled by 131072. Inlined into the two
+    /// searches, as GCC does for Stockfish; LLVM kept it apart.
+    #[inline(always)]
     fn correction_value(&self, ss: usize) -> i32 {
         let pawn = self.shared.pawn_correction(self.pos).get();
         let minor = self.shared.minor_correction(self.pos).get();
@@ -1092,15 +1094,19 @@ impl<'a> Search<'a> {
         let m = self.node(ss - 1).current_move;
         let continuation = if m.is_ok() {
             let i = piece_to(self.pos.piece_on(m.to_sq()), m.to_sq());
-            let table = |distance| {
-                let table = self.node(ss - distance).continuation_correction;
-                self.own.continuation_correction[table & 1023][i].get()
-            };
-            8335 * table(2) + 8337 * table(4) + 6237 * table(6)
+            8335 * self.continuation_correction(ss - 2, i)
+                + 8337 * self.continuation_correction(ss - 4, i)
+                + 6237 * self.continuation_correction(ss - 6, i)
         } else {
             76511
         };
         14120 * pawn + 9650 * minor + 12401 * (white + black) + continuation
+    }
+
+    #[inline(always)]
+    fn continuation_correction(&self, node: usize, i: usize) -> i32 {
+        let table = self.node(node).continuation_correction;
+        self.own.continuation_correction[table & 1023][i].get()
     }
 
     fn update_correction_history(&mut self, ss: usize, bonus: i32) {
