@@ -33,8 +33,8 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `3d0c5c22` with the network `nn-c4ea7c94357a.nnue`
-(#67, #70). 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
+The reference is the C++ engine at Stockfish `eddeb1ef` with the network `nn-c4ea7c94357a.nnue`
+(#67, #70, #76, #77). 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
 `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
 `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
