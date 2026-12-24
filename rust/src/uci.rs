@@ -205,6 +205,17 @@ impl<'a> Words<'a> {
         self.0 = rest;
         number.parse::<i128>().ok().and_then(|n| T::try_from(n).ok())
     }
+
+    /// The rest of the line, for names of files that can contain spaces. Like
+    /// `std::getline(is >> std::ws, rest)` in C++ it starts after the whitespace and
+    /// ends before a line feed, and like Stockfish it leaves out spaces, tabs and
+    /// carriage returns at the end.
+    fn rest(&mut self) -> &'a str {
+        let rest = self.0.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+        let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
+        self.0 = after;
+        line.trim_end_matches([' ', '\t', '\r'])
+    }
 }
 
 /// The command that is executed, for error messages.
@@ -510,7 +521,10 @@ fn execute(engine: &mut Engine, command: &str) -> bool {
         "d" => say(&engine.show_position()),
         "eval" => evaluate(engine),
         "compiler" => say(&format!("{}\n", compiler_info())),
-        "export_net" => say(&engine.export_network(words.next())),
+        "export_net" => {
+            let file = words.rest();
+            say(&engine.export_network(Some(file).filter(|f| !f.is_empty())));
+        }
         "help" | "--help" | "license" | "--license" => say(HELP),
         _ if word.starts_with('#') => {}
         _ => say(&format!("Unknown command: '{command}'. Type help for more information.")),
@@ -609,6 +623,21 @@ mod tests {
         assert_eq!(words.next(), Some("x"));
         assert_eq!(words.number::<i32>(), None);
         assert_eq!(words.next(), None);
+    }
+
+    #[test]
+    fn the_rest_keeps_inner_spaces() {
+        let mut words = Words("export_net  my  exported net.nnue \t\r");
+        assert_eq!(words.next(), Some("export_net"));
+        assert_eq!(words.rest(), "my  exported net.nnue");
+        assert_eq!(words.rest(), "");
+        for empty in ["", "   ", " \t\r", "\x0b\x0c\n"] {
+            assert_eq!(Words(empty).rest(), "", "{empty:?}");
+        }
+        assert_eq!(Words("\x0b a b\x0b").rest(), "a b\x0b");
+        let mut words = Words(" first line \n second");
+        assert_eq!(words.rest(), "first line");
+        assert_eq!(words.next(), Some("second"));
     }
 
     #[test]
