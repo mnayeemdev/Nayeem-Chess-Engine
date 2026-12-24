@@ -1449,7 +1449,7 @@ impl<'a> Search<'a> {
                     || (if bound == BOUND_LOWER { value >= beta } else { value <= alpha })
                 {
                     let (v, d) = (value_to_tt(value, ply), (depth + 6).min(MAX_PLY - 1));
-                    tt_writer.write(key, v, tt_pv, bound, d, Move::NONE, VALUE_NONE);
+                    tt_writer.write(key, v, tt_pv, bound, d, Move::NONE, unadjusted_eval);
                     return value;
                 }
                 if pv_node {
