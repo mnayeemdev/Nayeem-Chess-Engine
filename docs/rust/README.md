@@ -170,7 +170,7 @@ same session 11.0.1 reached 96.5 % (95.8 to 97.2 %) and 98.3 % (97.9 to 98.7 %) 
 100.1 % (99.7 to 100.6 %) and 100.3 % (99.9 to 100.7 %).
 
 **After the update to Stockfish `3d0c5c22`** and the sixth round of the performance review
-(24 December 2026, the same method, other programs using a fifth of the processor), the Rust
+(24 December 2026, the same method, other programs using about a tenth of the processor), the Rust
 build for AVX-VNNI of 11.0.3-dev against official Stockfish `3d0c5c22` with GCC PGO, both with
 `nn-c4ea7c94357a.nnue`:
 

@@ -28,13 +28,17 @@ engines, and were ported to the Rust engine by hand:
 The other three change only workflows of Stockfish, which are not used here. The three upstream
 tests for these bugs pass with both engines.
 
+**UCI input** (#71). In the Rust engine a vertical tab now separates the words of a command, as
+it does in the C++ engine; before, it was read as part of a word.
+
 **Speed** (#19). Three small functions of the search, which LLVM kept apart, are now inlined, as
 GCC does with two of them in Stockfish. The search is unchanged. Against the build before, with
 one thread, the build for AVX-VNNI is 0.6 to 0.8 % faster and the package builds 0.1 to 0.4 %;
-with eight threads about 0.2 %, and with four threads the measurements were too noisy to show
-it. Against official Stockfish `3d0c5c22` built with GCC and profile-guided optimization, the
-Rust engine reaches 96.5 % (bench positions) and 97.9 % (held-out positions) of its speed with
-one thread, 98.0 % with four, and 94.9 % and 97.4 % with eight. It is still slower than
+with eight threads about 0.2 % on the held-out positions, and with four threads the
+measurements were too noisy to show it. Against official Stockfish `3d0c5c22` built with GCC
+and profile-guided optimization, the Rust engine reaches 96.5 % (bench positions) and 97.9 %
+(held-out positions) of its speed with one thread, 98.0 % with four (with a wide interval on the
+bench positions), and 94.9 % and 97.4 % with eight. It is still slower than
 Stockfish. See [the sixth round of the performance review](PERFORMANCE_REVIEW.md#sixth-round-after-the-update-to-stockfish-3d0c5c22).
 
 ## 11.0.2, 24 December 2026
