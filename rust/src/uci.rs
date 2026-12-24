@@ -299,10 +299,16 @@ fn position(engine: &mut Engine, words: &mut Words) {
 }
 
 fn set_option(engine: &mut Engine, words: &mut Words) {
+    let (name, value) = option_name_and_value(words);
+    engine.set_option(&name, value);
+}
+
+/// The name, whose words are separated by one space, and the value, the rest of
+/// the line, in which spaces are significant, for example in paths.
+fn option_name_and_value<'a>(words: &mut Words<'a>) -> (String, &'a str) {
     words.next(); // "name"
     let name: Vec<&str> = std::iter::from_fn(|| words.next().filter(|&w| w != "value")).collect();
-    let value: Vec<&str> = std::iter::from_fn(|| words.next()).collect();
-    engine.set_option(&name.join(" "), &value.join(" "));
+    (name.join(" "), words.rest())
 }
 
 fn perft(engine: &Engine, depth: Depth) -> u64 {
@@ -638,6 +644,25 @@ mod tests {
         let mut words = Words(" first line \n second");
         assert_eq!(words.rest(), "first line");
         assert_eq!(words.next(), Some("second"));
+    }
+
+    #[test]
+    fn option_values_keep_inner_spaces() {
+        for (command, name, value) in [
+            ("name SyzygyPath value chess  nets/syzygy", "SyzygyPath", "chess  nets/syzygy"),
+            ("name NumaPolicy value a  b \t", "NumaPolicy", "a  b"),
+            (
+                "  name  Debug  Log File   value  \t log  file.txt\r",
+                "Debug Log File",
+                "log  file.txt",
+            ),
+            ("name EvalFile value \t ", "EvalFile", ""),
+            ("name Clear Hash", "Clear Hash", ""),
+            ("name MultiPV value 3", "MultiPV", "3"),
+        ] {
+            let (n, v) = option_name_and_value(&mut Words(command));
+            assert_eq!((n.as_str(), v), (name, value), "{command:?}");
+        }
     }
 
     #[test]
