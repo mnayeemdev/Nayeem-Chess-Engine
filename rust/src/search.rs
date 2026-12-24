@@ -172,7 +172,7 @@ impl RootMove {
         self.inexact_lower || self.inexact_upper
     }
     fn is_exact_loss(&self) -> bool {
-        self.score != -VALUE_INFINITE && is_loss(self.score) && !self.is_inexact()
+        is_loss(self.score) && !self.is_inexact()
     }
     fn unset_inexact(&mut self) {
         (self.inexact_lower, self.inexact_upper) = (false, false);
@@ -500,8 +500,7 @@ fn best_thread(results: &[SearchResult]) -> usize {
         same.map(|r| (r.score - min_score + 14) as i64).sum()
     };
     // Scores of aborted searches can be wrong wins or losses
-    let decisive =
-        |r: &RootMove| r.score != -VALUE_INFINITE && is_decisive(r.score) && !r.is_inexact();
+    let decisive = |r: &RootMove| is_decisive(r.score) && !r.is_inexact();
     let mut best = 0;
     for i in 0..results.len() {
         let (old, new) = (first(best), first(i));
@@ -511,7 +510,8 @@ fn best_thread(results: &[SearchResult]) -> usize {
             decisive(new) && new.score.abs() > old.score.abs()
         } else {
             decisive(new)
-                || (!is_loss(new.score)
+                || (new.score != -VALUE_INFINITE
+                    && !is_loss(new.score)
                     && (new_votes > old_votes
                         || (new_votes == old_votes && new.pv.len() > old.pv.len())))
         };
@@ -861,8 +861,7 @@ impl<'a> Search<'a> {
 
             let stopped = self.stopped();
             let best = &mut self.root_moves[0];
-            let forgotten_mate = last_best_score != -VALUE_INFINITE
-                && is_mate_or_mated(last_best_score)
+            let forgotten_mate = is_mate_or_mated(last_best_score)
                 && (best.score.abs() < last_best_score.abs() || best.is_inexact());
 
             if !stopped {
@@ -987,10 +986,7 @@ impl<'a> Search<'a> {
                 let m = &mut self.root_moves[0];
                 // Do not show a loss that is exact but too short
                 if m.score == -VALUE_INFINITE {
-                    if m.previous_score != -VALUE_INFINITE
-                        && is_loss(m.previous_score)
-                        && m.previous_score < best_score
-                    {
+                    if is_loss(m.previous_score) && m.previous_score < best_score {
                         m.score = m.previous_score;
                         m.uci_score = m.previous_score;
                         m.pv = m.previous_pv.clone();
@@ -1546,7 +1542,11 @@ impl<'a> Search<'a> {
             // Step 12. ProbCut: a capture that reaches much more than beta with a
             // reduced search
             let cut_beta = beta + 242 - 66 * improving as i32;
-            if depth >= 3 && !is_decisive(beta) && !(is_valid(tt.value) && tt.value < cut_beta) {
+            if depth >= 3
+                && beta != VALUE_INFINITE
+                && !is_decisive(beta)
+                && !(is_valid(tt.value) && tt.value < cut_beta)
+            {
                 let mut mp = MovePicker::for_prob_cut(self.pos, tt.mv, cut_beta - static_eval);
                 let cut_depth = depth - if improving { 5 } else { 3 };
                 loop {
@@ -1649,7 +1649,11 @@ impl<'a> Search<'a> {
             }
 
             // Step 15. Pruning at shallow depth
-            if !root_node && self.pos.non_pawn_material(us) != 0 && !is_loss(best_value) {
+            if !root_node
+                && self.pos.non_pawn_material(us) != 0
+                && best_value != -VALUE_INFINITE
+                && !is_loss(best_value)
+            {
                 if move_count >= (3 + depth * depth) / (2 - improving as i32) {
                     mp.skip_quiet_moves();
                 }
@@ -1800,7 +1804,7 @@ impl<'a> Search<'a> {
                 };
                 self.node_mut(ss).stat_score = stat_score;
                 r -= stat_score * 429 / 4096;
-                if !capture && !is_decisive(alpha) {
+                if !capture && alpha != -VALUE_INFINITE && !is_decisive(alpha) {
                     r += 3 * (alpha - eval).clamp(-64, 96);
                 }
                 if all_node {
@@ -1919,7 +1923,11 @@ impl<'a> Search<'a> {
                 || excluded_move.is_some()
                 || MoveList::legal(self.pos).is_empty()
         );
-        if !is_decisive(best_value) && best_value > beta && !is_decisive(alpha) {
+        if !is_decisive(best_value)
+            && best_value > beta
+            && alpha != -VALUE_INFINITE
+            && !is_decisive(alpha)
+        {
             best_value = (best_value * depth + beta) / (depth + 1);
         }
         if move_count == 0 {
@@ -2117,8 +2125,12 @@ impl<'a> Search<'a> {
             move_count += 1;
 
             // Step 6. Pruning
-            if !is_loss(best_value) {
-                if !gives_check && m.to_sq() != prev_sq && !is_loss(futility_base) {
+            if best_value != -VALUE_INFINITE && !is_loss(best_value) {
+                if !gives_check
+                    && m.to_sq() != prev_sq
+                    && futility_base != -VALUE_INFINITE
+                    && !is_loss(futility_base)
+                {
                     if move_count > 2 {
                         continue;
                     }
