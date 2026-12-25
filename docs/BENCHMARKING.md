@@ -378,24 +378,24 @@ Plan, engines, PGN and logs are in `dist/strength-r9-20261225/`, outside Git.
   - "Use quiet history for quiet-check SEE pruning margin" by tobi437a;
   - a bonus in the move ordering for quiet moves that safely attack a more valuable piece
     (attempt 3), by mike-vel (feeling4vibes on Fishtest);
-  - "Skip the root re-search after a fail high" by Benjamin Rockstad (Benroc1, committed as
-    AnvilFx).
+  - "Skip the root re-search after a fail high" by Benjamin Rockstad (Benroc1, Benroc on
+    Fishtest, committed as AnvilFx).
 - **Evidence:** the first passed Fishtest's short time control with the bounds 0.5 and 2.5
-  (+1.60 Elo, +0.55 to +2.66) and was at +0.25 (−0.92 to +1.43) in a test at the long time
-  control that was still running; the other two were positive in tests at the short time
-  control that had not finished (+2.73 and +4.17, with wide intervals). A check just before the
-  build found none of them rejected.
+  (+1.60 Elo, +0.55 to +2.66) and was at +0.26 (−0.92 to +1.43, LLR −1.09) in a test at the
+  long time control that was still running; the other two were positive in tests at the short
+  time control that had not finished (+2.73 and +4.17, with wide intervals; the second had made
+  no progress since 24 December). A check just before the build found none of them rejected.
 - **Changed in both engines:** the authors' C++ changes unmodified, ported to Rust by hand. After
   each patch the C++ and the Rust bench were equal; two of them, applied alone to Stockfish
-  `eddeb1ef` with its network, give the bench of their authors' tests. `tests/differential.py` passed every part (with tablebases),
-  `tests/nayeem.py` 25 of 25 for both engines.
+  `eddeb1ef` with its network, give the bench of their authors' tests. `tests/differential.py`
+  passed every part (with tablebases), `tests/nayeem.py` 25 of 25 for both engines.
 
 | Setting | Value |
 | --- | --- |
-| Rust engine | the code of `master` `b71527db` (Stockfish `081a29c1`), rustc 1.100.1, `x86-64-v3` + AVX-VNNI, bench 2753196, SHA-256 `400dcaf6…` |
+| Rust engine | built from `0556e29b` (#85), whose code is that of `master` `b71527db` (Stockfish `081a29c1`), rustc 1.100.1, `x86-64-v3` + AVX-VNNI, bench 2753196, SHA-256 `400dcaf6…` |
 | Stockfish | official `081a29c1`, GCC 16.2 `profile-build ARCH=x86-64-avxvnni`, bench 2753196, SHA-256 `cee5125e…` |
 | Candidate | `c9` from the local branch `exp/r9-elo-c9` (`d17d994c`), bench 1593416, SHA-256 `237cf3a2…` |
-| Games at the same time | 6, on logical processors 2, 4, …, 12. Programs of the owner kept running, among them the WSL virtual machine, which used 4.5 to 9.5 logical processors during the evening; free memory at the start 5.7 GB |
+| Games at the same time | 6, on logical processors 2, 4, …, 12. Programs of the owner kept running, among them the WSL virtual machine. Its load was sampled only outside the games: 5.4 logical processors at the start of P9 (1.3 two minutes earlier), 4.5 to 5.7 between the runs, 5.5 to 7.4 just after them, and up to 9.5 earlier in the evening. Free memory at the start 5.7 GB |
 | Everything else | as in the earlier rounds: fastchess 1.8.3-alpha, `UHO_Lichess_4852_v1.epd` with exchanged colours, 10 s + 0.1 s, `Move Overhead` 100 ms, 1 thread, Hash 16 MB, resignation only at 10 pawns for 4 moves by both engines |
 | Segments | 100 games each, opening seed 9000100 + segment for P9, 9000300 + segment for R9 |
 
@@ -409,19 +409,22 @@ No game was lost on time, and there was no crash, illegal move or disconnection.
 - **P9 (stage 1):** none of the rejection rules applied, but +2.3 Elo is below the gate of +10,
   so **stage 2 was not run**. The result agrees with the expected +3, but 600 games cannot tell
   +3 from 0.
-  - `c9` searched 8.4 % fewer nodes per second than the Rust engine inside the games. The
-    Fishtest results of the patches already include such a cost. Which patch costs the speed was
-    not measured.
+  - `c9` searched 8.4 % fewer nodes per second than the Rust engine inside the games. This is
+    not necessarily a cost in time: nodes per second also depend on the shape of the search, and
+    root-lazyfh drops re-searches whose nodes are cheap. The Fishtest results include the speed
+    effect of the authors' C++ patches; whether the Rust port costs more was not measured.
 - **R9:** the Rust engine against Stockfish `081a29c1`, planned as a reference that decides
   nothing. Equal score; the interval of ±17 Elo does not show a difference in either direction.
   Inside these games the Rust engine searched 96.5 % of Stockfish's nodes per second.
 
 **+19.5 Elo against Stockfish was not shown.** In three rounds no candidate came close: c3 and
 c-combo were rejected by sequential tests, and c9 did not reach the gate for one. On the public
-evidence no search patch, alone or combined, is expected to give more than a few Elo; the target
-cannot be reached this way. The route "search patches against +19.5" is closed for now; it would
-only be reopened by a candidate whose expected gain against Stockfish is at least +10 Elo. The
-candidate stays on a local experiment branch, outside `master` and the releases.
+evidence no search patch, alone or combined, is expected to give more than a few Elo, so the
+target is very unlikely to be reached this way (the plan put the chance far below 1 %). As the
+plan required, the route "search patches against +19.5" is closed for this round. A proposal,
+not part of the plan: start a further round only with a candidate whose expected gain against
+Stockfish is at least +10 Elo. The candidate stays on a local experiment branch, outside `master`
+and the releases.
 
 ## Stability
 
