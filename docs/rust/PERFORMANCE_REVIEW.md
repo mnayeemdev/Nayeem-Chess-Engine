@@ -104,9 +104,9 @@ remains. The numbers hold for this processor and these builds.
   - The goal of 1 % faster than official Stockfish was again **not reached**.
   - Two changes are kept, each without a change of the search: `gives_check` inlined for the usual
     moves, and the rows of the changed threats collected as Stockfish does. Together they make the
-    build for AVX-VNNI 0.9 to 1.8 % faster with 1, 4 and 8 threads; with one thread the AVX2 code
+    build for AVX-VNNI 0.9 to 1.7 % faster with 1, 4 and 8 threads; with one thread the AVX2 code
     gains 1.3 to 1.8 % and the SSSE3 code 0.5 to 0.8 %. A second session repeated the build for
-    AVX-VNNI with one thread: 1.0 to 1.4 %.
+    AVX-VNNI with one thread: 0.9 to 1.4 %.
   - Against official Stockfish `eddeb1ef` with GCC PGO the build for AVX-VNNI now reaches:
     - 0.968 to 0.972 with one thread on the bench positions, 0.985 to 0.987 on the held-out
       positions and 0.977 on positions from games;
@@ -1491,16 +1491,16 @@ than those of `3d0c5c22` with one thread (0.9972 to 0.9973 on the bench position
 
 **Computer.** The same i9-14900HX laptop, power plan "Silent". The other programs changed during
 the night and could not be closed:
-- LM Studio's `llama-server` used up to 12 logical processors before the measurements and held
-  about 25 GB of memory;
+- LM Studio's `llama-server` used up to 12 logical processors at times and held about 25 GB
+  of memory;
 - the WSL virtual machine held about 14 GB;
 - ChessBase and engine processes outside the measurements used up to one logical processor at
   times.
 
 Free memory went between 0.4 and 5 GB. Two builds of the same code (identical copies of `67afdeb2`)
 gave 0.9998 (0.9983 to 1.0012) on the bench positions and 1.0007 (0.9993 to 1.0021) on the
-held-out positions with one thread at the start. In the second session they gave 0.9980 (0.9847
-to 1.0115) and 1.0030 (0.9977 to 1.0099), with the engines getting 86 to 90 % of their processor
+held-out positions with one thread at the start. In the second session they gave 1.0020 (0.9886
+to 1.0156) and 0.9970 (0.9902 to 1.0023), with the engines getting 86 to 96 % of their processor
 time. In three later runs other programs left the engines only 72 to 83 % of it; those runs are
 named below and not used for conclusions.
 
@@ -1628,9 +1628,9 @@ differ from run to run), and the ratios use nodes per second.
 [the strength matches](../BENCHMARKING.md#strength)), the Rust engine searched 94.1 % of
 Stockfish's nodes per second. That is less than the 96.4 % on the positions from the same games
 measured outside the match. In windows of four minutes the in-game ratio varied from 0.90 to
-0.97. In the first part of M0, the only one with a record of the load, the lowest windows (0.92)
-fell in a period of higher load from other programs, but two windows go against that pattern, so
-the load does not explain it clearly. Whether the Rust engine has a larger fixed cost per search
+0.97. The load of the computer, recorded every 30 seconds, does not explain this: the lowest
+window (0.90) had an ordinary total load of 31 %, the engines included, and windows with more
+load gave up to 0.96. Whether the Rust engine has a larger fixed cost per search
 was not settled: a timing of 100 short searches through UCI, repeated after the round, was too
 noisy on the busy computer. The cause of the difference was not found; hardware counters could
 show whether caches or memory are involved.
@@ -1668,7 +1668,7 @@ The patches of the candidates, the profiles, builds, scripts and measurements ar
   the rest of the gap, about 2.6 % of the samples before its changes, outside it.
 - **Inside games** the Rust engine reached 94 % of Stockfish's speed in the seventh round,
   against 96.4 % on positions from the same games outside the match. Its cause is not known; the
-  load of other programs does not explain it clearly.
+  load of other programs does not explain it.
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
   nothing measurable for Rust, see [above](#profile-guided-optimization). What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
