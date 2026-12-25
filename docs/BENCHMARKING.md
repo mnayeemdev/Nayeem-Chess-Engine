@@ -202,10 +202,12 @@ target; they do not assume it.
   script of the session instead of by fastchess. Sizes, bounds and the choice of the candidate
   stayed as planned.
 
-M0's segments had other sizes than the change named; they were chosen before each segment and are
-noted in the plan, after all runs.
+M0's segments had other sizes than the change named. They are recorded only in a note added to
+the plan after all runs, which says they were chosen before each segment from the number of pairs
+still missing.
 
-Plan, engines, PGN, logs and load record are in `dist/strength-r7-20261225/`, outside Git.
+Plan, engines, PGN and logs are in `dist/strength-r7-20261225/`, outside Git; the load record of
+the first part of M0 is there too, the later one in `dist/perf-round7-20261225/pair/load-r7a.csv`.
 
 | Setting | Value |
 | --- | --- |
