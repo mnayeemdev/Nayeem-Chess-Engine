@@ -273,6 +273,77 @@ December; the pairs of M0 vary about 12 % less, which lowers these numbers by ab
 At the rate of these matches, about 700 games an hour with six at a time, that is about 1.5, 18
 and 55 to 90 hours of the computer.
 
+### Matches of 25 December 2026, afternoon
+
+Issue #78, second round of the target of +19.5 Elo against Stockfish `eddeb1ef` with the same
+network. Stockfish's `master` moved during the round, at 13:08 local time (UTC+05:30), to a new
+default network. These matches stay at `eddeb1ef` and `nn-c4ea7c94357a.nnue`, as #78 defines the
+target, so every result here is against Stockfish `eddeb1ef`, not the current Stockfish.
+
+**The plan** was written down before the first game, after a proposal that estimated the
+expected gains first.
+- **Two corrections before the first game,** after an independent review: the folder the runner
+  wrote into, and the rule for interrupted segments (their complete pairs count).
+- **Notes after the first game:** one records that Stockfish moved and that the round stays at
+  `eddeb1ef`; one corrects two times that had been written wrongly. Neither changes the test.
+
+Plan, engines, PGN and logs are in `dist/strength-r8-20261225/`, outside Git.
+
+**The candidate.**
+- **What it is:** one candidate, chosen before any game: `c-combo`, four Stockfish patches that
+  are not merged:
+  - "Remove minor corrhist" by SanityEclipse000;
+  - a scaling of the hindsight reduction by CoderProandTester;
+  - pull request 7438 by Benjamin Rockstad, which was also in c1 and c3 of the morning;
+  - `se-node-count-v2` by Jost Triller.
+- **Why these:**
+  - the patches were ranked by their expected gain, estimated from their Fishtest results with a
+    correction for tests that stop early (fitted to 160 recent Fishtest tests);
+  - each of the four passed Fishtest's long time control or was positive there;
+  - each acts on a different mechanism.
+- **Changed in both engines:** in the C++ and the Rust engine alike, checked with
+  `tests/differential.py` (400 positions searched, 369 with time) against the patched C++ engine,
+  and with `tests/nayeem.py`.
+- **Expected:** about +3 Elo against the Rust engine (0 to +6) and about −2 against Stockfish
+  (−14 to +10).
+
+| Setting | Value |
+| --- | --- |
+| Rust engine | `ef2a1f87` (11.0.3-dev), as in the morning but with the code of the seventh performance round, SHA-256 `a626c988…` |
+| Stockfish | the same program as in the morning, SHA-256 `e5068365…` |
+| Candidate | `c-combo` from the local branch `exp/r8-elo-combo` (`b4840cba`), bench 3205391, SHA-256 `4c881905…` |
+| Games at the same time | 6, on logical processors 2, 4, …, 12. Programs of the owner kept running: a ChessBase session with engines, from 14:42 also a backup job, the WSL virtual machine; free memory 2.6 to 5.5 GB |
+| Everything else | as in the morning: fastchess 1.8.3-alpha, `UHO_Lichess_4852_v1.epd` with exchanged colours, 10 s + 0.1 s, `Move Overhead` 100 ms, 1 thread, Hash 16 MB, resignation only at 10 pawns for 4 moves by both engines |
+| Segments | 100 games each, opening seed 8000100 + segment for P-combo, 8000400 + segment for S |
+
+| Run | Games | Wins, draws, losses | Pairs with 0, ½, 1, 1½, 2 points | Elo | Speed inside the games |
+| --- | --- | --- | --- | --- | --- |
+| P-combo. c-combo against Rust | 400 | 100, 219, 81 | 0, 38, 105, 57, 0 | +16.5 (+0.1 to +33.0) | 1.012 (1.004 to 1.020) |
+| S. c-combo against Stockfish, SPRT 0 against +19.5 | 200 | 48, 98, 54 | 0, 24, 58, 18, 0 | stopped: H0 accepted | 0.955 (0.944 to 0.966) |
+
+No game was lost on time, and there was no crash, illegal move or disconnection.
+
+- **P-combo:** a pilot that could only catch gross errors. Its rules (no failure, upper bound
+  above 0) let S run; its score was not to choose anything.
+  - The interval just excludes 0, but +16.5 is far above the +3 that the evidence for the four
+    patches gives. A pilot of 400 games has an interval of about ±16 Elo.
+  - This is not counted as a shown gain; the number of games to show +3 is given below.
+- **S:** sequential test against Stockfish with the bounds 0 and +19.5 Elo (logistic), 5 % error
+  rates, pentanomial, checked after each segment of 100 games.
+  - After 200 games the log-likelihood ratio was −3.13, below −2.94: **H0 accepted**. The test
+    rejected +19.5 Elo for c-combo at its error rates of 5 %.
+  - The score of a run stopped by such a test is biased; for the record it was 48.5 % (−10.4
+    Elo, −32.5 to +11.6).
+- **S2,** a confirmation run of 4,000 games in case S accepted +19.5, was not played.
+- **No second candidate** was tested against Stockfish, so that no candidate is tested until one
+  wins by chance. Over the two rounds, the chance that one of the two tests would have accepted
+  +19.5 by mistake, if the true value were 0, was at most about 5 %.
+
+**+19.5 Elo against Stockfish was not shown, and was rejected for c-combo as for c3.** Search
+patches of this size are expected to give about +1 Elo each at this time control. Measuring such
+a gain to ±3 Elo would need about 11,000 games for each patch, and a sequential test between 0 and
++2 Elo 38,000 to 62,000. The candidates stay on local experiment branches and outside `master` and the releases.
+
 ## Stability
 
 ```bash
