@@ -55,11 +55,11 @@ Stockfish. See [the sixth round of the performance review](PERFORMANCE_REVIEW.md
 
 **Speed, seventh round** (#19). Two more changes without a change of the search: `gives_check` is
 inlined for the usual moves, and the rows of the changed threats of the network are collected as
-Stockfish does. Against the build before they make the Rust engine 0.9 to 1.8 % faster in the
-AVX-VNNI and AVX2 code with 1, 4 and 8 threads and 0.5 to 0.8 % in the SSSE3 code, reproduced in a
-second session. Against official Stockfish `eddeb1ef` built with GCC and profile-guided
+Stockfish does. Against the build before they make the build for AVX-VNNI 0.9 to 1.8 % faster
+with 1, 4 and 8 threads; with one thread the AVX2 code gains 1.3 to 1.8 % and the SSSE3 code 0.5
+to 0.8 %. A second session repeated the build for AVX-VNNI with one thread: 1.0 to 1.4 %. Against official Stockfish `eddeb1ef` built with GCC and profile-guided
 optimization, the build for AVX-VNNI reaches 96.8 to 97.2 % (bench positions) and 98.5 to 98.7 %
-(held-out positions) of its speed with one thread, 97.3 % and 98.9 % with four, and 96.8 % and
+(held-out positions) of its speed with one thread, 97.2 % and 98.9 % with four, and 96.8 % and
 98.5 % with eight. It is still slower than Stockfish. See [the seventh round of the performance review](PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef).
 
 ## 11.0.2, 24 December 2026

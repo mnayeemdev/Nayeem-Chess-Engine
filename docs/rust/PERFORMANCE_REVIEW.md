@@ -104,14 +104,15 @@ remains. The numbers hold for this processor and these builds.
   - The goal of 1 % faster than official Stockfish was again **not reached**.
   - Two changes are kept, each without a change of the search: `gives_check` inlined for the usual
     moves, and the rows of the changed threats collected as Stockfish does. Together they make the
-    Rust engine 0.9 to 1.8 % faster in the AVX-VNNI and AVX2 code with 1, 4 and 8 threads and
-    0.5 to 0.8 % in the SSSE3 code, reproduced in a second session.
+    build for AVX-VNNI 0.9 to 1.8 % faster with 1, 4 and 8 threads; with one thread the AVX2 code
+    gains 1.3 to 1.8 % and the SSSE3 code 0.5 to 0.8 %. A second session repeated the build for
+    AVX-VNNI with one thread: 1.0 to 1.4 %.
   - Against official Stockfish `eddeb1ef` with GCC PGO the build for AVX-VNNI now reaches:
     - 0.968 to 0.972 with one thread on the bench positions, 0.985 to 0.987 on the held-out
       positions and 0.977 on positions from games;
-    - 0.973 and 0.989 with four threads, 0.968 and 0.985 with eight.
+    - 0.972 and 0.989 with four threads, 0.968 and 0.985 with eight.
   - Inside games of 10 s + 0.1 s the Rust engine searched 94 % of Stockfish's nodes per second,
-    less than outside the games; it loses more speed when other programs share the processor.
+    less than outside the games; the cause is not known.
   - One candidate was rejected, one could not be measured. Hardware counters were not available.
   - See [the seventh round](#seventh-round-after-the-update-to-stockfish-eddeb1ef).
 
@@ -1490,15 +1491,18 @@ than those of `3d0c5c22` with one thread (0.9972 to 0.9973 on the bench position
 
 **Computer.** The same i9-14900HX laptop, power plan "Silent". The other programs changed during
 the night and could not be closed:
-- LM Studio's `llama-server` used up to 11 logical processors before the measurements and held
+- LM Studio's `llama-server` used up to 12 logical processors before the measurements and held
   about 25 GB of memory;
 - the WSL virtual machine held about 14 GB;
-- a ChessBase session ran an engine on 0.5 to 1 logical processor.
+- ChessBase and engine processes outside the measurements used up to one logical processor at
+  times.
 
 Free memory went between 0.4 and 5 GB. Two builds of the same code (identical copies of `67afdeb2`)
 gave 0.9998 (0.9983 to 1.0012) on the bench positions and 1.0007 (0.9993 to 1.0021) on the
-held-out positions with one thread at the start. In two later runs other programs took a quarter
-of the engines' processor time; those runs are named below and not used for conclusions.
+held-out positions with one thread at the start. In the second session they gave 0.9980 (0.9847
+to 1.0115) and 1.0030 (0.9977 to 1.0099), with the engines getting 86 to 90 % of their processor
+time. In three later runs other programs left the engines only 72 to 83 % of it; those runs are
+named below and not used for conclusions.
 
 **No hardware counters,** for the same reason as in the sixth round: the shell had no
 administrator rights.
@@ -1594,15 +1598,16 @@ Speed relative to official Stockfish `eddeb1ef` with GCC PGO (below 1: Rust is s
 
 How to read this table:
 - **Several values in one cell** come from different sessions: the first, the second and a
-  third one (09:35 to 09:43).
-- **"Before"** with one thread on the bench and held-out positions is from the third session, on
-  the positions from the games from the first. Its
-  repeat in the second session was disturbed by other programs (the engines got 76 % of their
-  processor time): 0.9592 (0.9471 to 0.9698) and 0.9646 (0.9538 to 0.9760).
+  third one (09:34 to 09:43), which followed the second directly. In the held-out column only the
+  first two count.
+- **"Before"** with one thread on the bench and held-out positions is from the third session; on
+  the positions from the games it is from the first, with 10 pairs of rounds. Its repeat in the
+  second session was disturbed by other programs (the engines got 72 to 76 % of their processor
+  time): 0.9592 (0.9471 to 0.9698) and 0.9646 (0.9538 to 0.9760).
 - **A disturbed run, left out:** the held-out run of the pull request in the third session gave
   0.9930 (0.9835 to 1.0033), with 83 % of the processor time.
 - **With four and eight threads,** "before" against Stockfish was not measured in this round. The
-  direct pairs above give it as about 0.960 and 0.972 with four threads and 0.959 and 0.971 with
+  direct pairs above give it as about 0.960 and 0.972 with four threads and 0.959 and 0.972 with
   eight.
 - **An invalid measurement, discarded:** without `NAYEEM_SIMD=avx2` the avx2 package runs the
   AVX-VNNI code on this processor, which Stockfish's build for AVX2 does not have. A first
@@ -1618,17 +1623,17 @@ program needs less time outside the search (start-up and end). This says nothing
 of the search. With four and eight threads the work is not identical (the numbers of nodes
 differ from run to run), and the ratios use nodes per second.
 
-**Speed inside games.** In the match M0 of this round (1000 games of `67afdeb2` against Stockfish
+**Speed inside games.** In the match M0 of this round (1001 games of `67afdeb2` against Stockfish
 `eddeb1ef`, 10 s + 0.1 s, one thread, five or six games at a time, see
-[the strength matches](../BENCHMARKING.md#matches-of-25-december-2026)), the Rust engine searched
-94.1 % of Stockfish's nodes per second. That is less than the 96.4 % on the positions from the same
-games measured outside the match. In windows of four minutes the in-game ratio went from 0.92 to
-0.93 while the agents of this round built and profiled programs (total load 36 to 45 %) to 0.94
-to 0.97 later (24 to 33 %). A fixed cost per search does not explain it: 100 searches of 2,000 nodes each through UCI
-took about 0.05 ms longer per search than Stockfish's, which is negligible for moves of 0.1 s and
-more. The Rust engine appears to lose more speed than Stockfish when other programs share the
-processor; its cause, perhaps the use of caches and memory, was not found without hardware
-counters.
+[the strength matches](../BENCHMARKING.md#strength)), the Rust engine searched 94.1 % of
+Stockfish's nodes per second. That is less than the 96.4 % on the positions from the same games
+measured outside the match. In windows of four minutes the in-game ratio varied from 0.90 to
+0.97. In the first part of M0, the only one with a record of the load, the lowest windows (0.92)
+fell in a period of higher load from other programs, but two windows go against that pattern, so
+the load does not explain it clearly. Whether the Rust engine has a larger fixed cost per search
+was not settled: a timing of 100 short searches through UCI, repeated after the round, was too
+noisy on the busy computer. The cause of the difference was not found; hardware counters could
+show whether caches or memory are involved.
 
 The goal of #19, 1 % faster than the matching Stockfish, is not reached. After this round the
 Rust build for AVX-VNNI is 2.8 to 3.2 % slower than Stockfish on the bench positions and 1.3 to
@@ -1662,8 +1667,8 @@ The patches of the candidates, the profiles, builds, scripts and measurements ar
   was available in the fifth to seventh rounds. The seventh round found the network at parity and
   the rest of the gap, about 2.6 % of the samples before its changes, outside it.
 - **Inside games** the Rust engine reached 94 % of Stockfish's speed in the seventh round,
-  against 96.4 % on positions from the same games outside the match; the difference grew with
-  the load of other programs. Its cause is not known.
+  against 96.4 % on positions from the same games outside the match. Its cause is not known; the
+  load of other programs does not explain it clearly.
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
   nothing measurable for Rust, see [above](#profile-guided-optimization). What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
