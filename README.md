@@ -51,8 +51,9 @@ same way; these tests are still missing. See
 | Network | `nn-36f9fbc7c134.nnue` |
 | Bench | 2753196, identical to upstream |
 
-The packages of 11.0.2 were built from this source. Those of 11.0.1 are older: Stockfish
-`358d1948`, network `nn-f12a5c2e781c.nnue`, bench 2363272.
+The packages of 11.0.2 were built from Stockfish `a41917b9` with the network
+`nn-c4ea7c94357a.nnue`, bench 2812857 (C++ source: tag `nayeem-cpp-baseline-20261224`). Those
+of 11.0.1 are older: Stockfish `358d1948`, network `nn-f12a5c2e781c.nnue`, bench 2363272.
 
 The engine has no graphical board. Use it with a UCI program such as Fritz, ChessBase,
 Arena, Cute Chess or En Croissant.
