@@ -22,9 +22,9 @@ tag `nayeem-cpp-baseline-20261221`.
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.0.2 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`. [Download][releases] · [Results and limits](docs/rust/README.md) · [Changes](docs/rust/RELEASE_NOTES.md) |
-| Nayeem 11.0.3-dev Chess Engine | Development, not released | What builds of `master` report, with the network `nn-c4ea7c94357a.nnue` and bench 2812857. No packages; [changes since 11.0.2](docs/rust/RELEASE_NOTES.md). |
+| Nayeem 11.0.3-dev Chess Engine | Development, not released | What builds of `master` report, with the network `nn-36f9fbc7c134.nnue` and bench 2753196. No packages; [changes since 11.0.2](docs/rust/RELEASE_NOTES.md). |
 | Nayeem 11.0.1 Chess Engine | Previous release | Stockfish `358d1948` with the network `nn-f12a5c2e781c.nnue`, bench 2363272. [Download](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.1) |
-| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `eddeb1ef`, after 11.0.2. The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
+| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `081a29c1`, after 11.0.2. The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster than Stockfish: built for the same processor, 11.0.2 reaches
 about 95 to 97 % of the speed of official Stockfish `a41917b9`, which is built with
@@ -46,13 +46,14 @@ same way; these tests are still missing. See
 
 | | |
 | --- | --- |
-| Based on Stockfish commit | [`eddeb1efac08b29133ff001c2ac82cb4f9afa60f`][pin] |
-| Commit date | 2026-12-24 (development version after Stockfish 19) |
-| Network | `nn-c4ea7c94357a.nnue` |
-| Bench | 2812857, identical to upstream |
+| Based on Stockfish commit | [`081a29c11188417690398143f650d58d10aa2cf4`][pin] |
+| Commit date | 2026-12-25 (development version after Stockfish 19) |
+| Network | `nn-36f9fbc7c134.nnue` |
+| Bench | 2753196, identical to upstream |
 
-The packages of 11.0.2 were built from this source. Those of 11.0.1 are older: Stockfish
-`358d1948`, network `nn-f12a5c2e781c.nnue`, bench 2363272.
+The packages of 11.0.2 were built from Stockfish `a41917b9` with the network
+`nn-c4ea7c94357a.nnue`, bench 2812857 (C++ source: tag `nayeem-cpp-baseline-20261224`). Those
+of 11.0.1 are older: Stockfish `358d1948`, network `nn-f12a5c2e781c.nnue`, bench 2363272.
 
 The engine has no graphical board. Use it with a UCI program such as Fritz, ChessBase,
 Arena, Cute Chess or En Croissant.
@@ -135,7 +136,7 @@ make -j profile-build ARCH=native
 
 ## Network
 
-The engine needs the network `nn-c4ea7c94357a.nnue`. `make` downloads it from the
+The engine needs the network `nn-36f9fbc7c134.nnue`. `make` downloads it from the
 Stockfish servers, checks it against the SHA-256 in its name and embeds it in the
 executable. A finished executable needs no other file. The network is not stored in this
 repository.
@@ -219,7 +220,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
 [releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
-[pin]: https://github.com/official-stockfish/Stockfish/commit/eddeb1efac08b29133ff001c2ac82cb4f9afa60f
+[pin]: https://github.com/official-stockfish/Stockfish/commit/081a29c11188417690398143f650d58d10aa2cf4
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
 [odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt

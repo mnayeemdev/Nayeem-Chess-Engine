@@ -349,15 +349,20 @@ impl CacheEntry {
         }
         // Each list holds at most one row per square
         let (mut removed, mut added): (Rows<'_, 64>, Rows<'_, 64>) = (Rows::new(), Rows::new());
+        let row = |pc: u8, s| {
+            let row = features::psq_row(net, block, c, ksq, pc as Piece, s);
+            features::prefetch(row);
+            row
+        };
         let mut b = changed & self.occupied;
         while b != 0 {
             let s = pop_lsb(&mut b);
-            removed.push(features::psq_row(net, block, c, ksq, self.pieces[s] as Piece, s));
+            removed.push(row(self.pieces[s], s));
         }
         b = changed & occupied;
         while b != 0 {
             let s = pop_lsb(&mut b);
-            added.push(features::psq_row(net, block, c, ksq, pieces[s] as Piece, s));
+            added.push(row(pieces[s], s));
         }
         simd::update_in_place(net.isa, &mut self.acc, removed.as_slice(), added.as_slice());
         self.pieces = *pieces;

@@ -13,7 +13,7 @@ There are no dates, because no schedule has been agreed.
 
 | Milestone | Content |
 | --- | --- |
-| C++ baseline | Stockfish `10aa82cd` with the opening book and the identity of Nayeem, tag `nayeem-cpp-baseline-20261221`. Updated to Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`. Updated to Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue` (#54), tag `nayeem-cpp-baseline-20261224` |
+| C++ baseline | Stockfish `10aa82cd` with the opening book and the identity of Nayeem, tag `nayeem-cpp-baseline-20261221`. Updated to Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`. Updated to Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue` (#54), tag `nayeem-cpp-baseline-20261224`. Since 25 December 2026 at Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue` (#83, #84), no tag |
 | 11.0 Rust Preview | Complete engine in Rust, equal to the baseline, for public testing. Published as v11.0.0-rc.1 |
 | 11.0 | Released as v11.0.0 on 22 December 2026 by decision of the owner, with the long match, #17, #28 and the second program of #29 deferred. [State of the conditions](rust/README.md#before-a-stable-release) |
 | 11.0.1 | Released as v11.0.1 on 23 December 2026 by decision of the owner: speed update with the same search and SSSE3 code for processors without AVX2 (#46, #47, #50). The same tests are deferred as for 11.0 |

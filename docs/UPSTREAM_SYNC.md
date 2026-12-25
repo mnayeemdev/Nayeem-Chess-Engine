@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `eddeb1efac08b29133ff001c2ac82cb4f9afa60f`
-- Date and bench: 2026-12-24, 2812857
-- Ledger complete up to: `eddeb1ef` (2026-12-24)
+- Integrated commit: `081a29c11188417690398143f650d58d10aa2cf4`
+- Date and bench: 2026-12-25, 2753196
+- Ledger complete up to: `081a29c1` (2026-12-25)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -62,6 +62,10 @@ class from the names of the files until the commit has a line in the ledger.
 | `aa293168` | 2026-12-24 | Bump APK version | build | Not applicable | Not applicable | Changes only the APK workflow of Stockfish, which was removed here. Bench unchanged. |
 | `32bc8461` | 2026-12-24 | Keep the static eval in tablebase TT entries | search | Ported | Ported | `search.cpp`. The TT write of a tablebase cutoff stores the unadjusted static eval instead of `VALUE_NONE`, so later hits on the entry need no new evaluation. Changes the search only with tablebases: the stored eval is that of a 50-move counter of 0, and the same key also stands for counters up to 13, for which the evaluation is damped. Bench unchanged. C++: #76, merge `c7ab3380`. Rust: #77, `b85d93bc`. |
 | `eddeb1ef` | 2026-12-24 | Separate VALUE_INFINITE from decisive | search | Ported | Ported | `search.cpp`, `search.h`, `thread.cpp`, `types.h`. `is_loss` and `is_mated` are false for `-VALUE_INFINITE`, the asserts reject `+VALUE_INFINITE`, and the call sites that can meet an infinite value test it. No functional change, bench unchanged. C++: #76, merge `c7ab3380`. Rust: #77, `e70525e2`. |
+| `0e2171f1` | 2026-12-25 | Update setup-sde action to v7.0, SDE to 10.13.1 | build | Not applicable | Not applicable | Changes only a workflow of Stockfish, which was removed here. Bench unchanged. |
+| `22d76427` | 2026-12-25 | Use the accumulator lane type in SIMDTiling | NNUE | Ported | Not applicable | `nnue/simd.h`. The registers per tile are worked out from the accumulator's lane type (`i16`) instead of the weight type, which became `i8` with SFNNv18. No functional change; upstream found the code identical at L1 = 1024, which this network has. C++: #84, merge `b8a38ef8`. The Rust tiles are fixed at 8 vectors of `i16` values in `nnue/simd.rs` and do not depend on the weight type. |
+| `ab8e6a6d` | 2026-12-25 | Update default net to nn-36f9fbc7c134.nnue | NNUE | Ported | Ported | `evaluate.h`. Same size (138,360,528 bytes) and architecture as `nn-c4ea7c94357a.nnue`. SHA-256 `36f9fbc7c134e5ab557ab187d80c688d64079380a2994bc875cd9733206df261`. New bench 2753196. C++: #84, merge `b8a38ef8`. Rust: #85, `467c938b`. |
+| `081a29c1` | 2026-12-25 | Prefetch more of the weight rows for accumulator updates | performance | Ported | Ported | `nnue/features/full_threats.cpp`, `nnue/features/pp_3wide.cpp`, `nnue/nnue_accumulator.cpp`, `nnue/nnue_common.h`. Each weight row of an accumulator update is prefetched as soon as its index is known: the piece-square rows too, and 256 bytes of every row instead of 64. No functional change, bench unchanged. C++: #84, merge `b8a38ef8`. Rust: #85, `5bb9e9af`. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).
