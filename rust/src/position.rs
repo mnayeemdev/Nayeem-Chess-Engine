@@ -876,9 +876,12 @@ impl Position {
         }
     }
 
+    /// Inlined into the searches, as GCC does for Stockfish. LLVM kept the whole
+    /// function apart, which saved five registers and cleared the upper halves of
+    /// the vector registers on every call; the special moves are still apart.
+    #[inline(always)]
     pub fn gives_check(&self, m: Move) -> bool {
-        let us = self.side_to_move;
-        let them = us ^ 1;
+        let them = self.side_to_move ^ 1;
         let (from, to) = (m.from_sq(), m.to_sq());
 
         if self.check_squares(type_of(self.piece_on(from))) & bb(to) != 0 {
@@ -887,8 +890,18 @@ impl Position {
         if self.blockers_for_king(them) & bb(from) != 0 {
             return line_bb(from, to) & self.of(them, KING) == 0 || m.kind() == CASTLING;
         }
+        m.kind() != NORMAL && self.special_gives_check(m)
+    }
+
+    /// `gives_check` for promotions, en passant and castling without a direct or
+    /// discovered check.
+    #[inline(never)]
+    fn special_gives_check(&self, m: Move) -> bool {
+        debug_assert!(m.kind() != NORMAL);
+        let us = self.side_to_move;
+        let them = us ^ 1;
+        let (from, to) = (m.from_sq(), m.to_sq());
         match m.kind() {
-            NORMAL => false,
             PROMOTION => {
                 attacks_bb(m.promotion_type(), to, self.pieces() ^ bb(from)) & self.of(them, KING)
                     != 0

@@ -36,6 +36,7 @@ const TRANSFORMER_HASH: u32 = 0xA3060B95;
 const STACK_HASH: u32 = 0x63337116;
 const NETWORK_HASH: u32 = TRANSFORMER_HASH ^ STACK_HASH ^ STACK_TABLE_HASH;
 const RAW_STACKS: usize = 192;
+const THREAT_ROWS: usize = features::THREAT_DIMENSIONS + features::PAIR_DIMENSIONS;
 
 /// The weights of one feature.
 #[repr(C, align(64))]
@@ -83,8 +84,9 @@ pub struct LayerStack {
 pub struct Network {
     isa: Isa,
     biases: Accumulation,
-    /// Threats, followed by pawn pairs
-    threats: Vec<Row>,
+    /// Threats, followed by pawn pairs. An array of known length, so that
+    /// indices below `THREAT_DIMENSIONS` need no bounds check.
+    threats: Box<[Row; THREAT_ROWS]>,
     psq: Vec<Row>,
     stacks: Vec<LayerStack>,
     /// The stack for each class of positions
@@ -197,7 +199,7 @@ impl Network {
             let source = i / 32 * 32 + order[i % 32 / 8] * 8 + i % 8;
             biases.0[i] = i16::from_le_bytes([raw[2 * source], raw[2 * source + 1]]);
         }
-        let threats = r.rows(features::THREAT_DIMENSIONS + features::PAIR_DIMENSIONS)?;
+        let threats = r.rows(THREAT_ROWS)?.into_boxed_slice().try_into().ok()?;
         let psq = r.rows(features::PSQ_DIMENSIONS)?;
 
         let mut stacks = Vec::with_capacity(stored);

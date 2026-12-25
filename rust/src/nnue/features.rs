@@ -343,31 +343,82 @@ pub struct Side<'r, 'a> {
     pub rows: &'r mut Changes<'a>,
 }
 
+/// The rows of a `Changes` with copies of its lengths, which can stay in
+/// registers while rows are collected: the rows are written through a
+/// reference, which could otherwise change the lengths in memory. `finish`
+/// stores the lengths back. It has room for the number of rows given to `new`.
+struct Collector<'r, 'a> {
+    rows: &'r mut [MaybeUninit<&'a Row>; MAX_CHANGES],
+    removed: usize,
+    added: usize,
+    lengths: (&'r mut usize, &'r mut usize),
+}
+
+impl<'r, 'a> Collector<'r, 'a> {
+    /// For at most `rows` rows.
+    #[inline(always)]
+    fn new(changes: &'r mut Changes<'a>, rows: usize) -> Self {
+        let Changes { rows: list, removed, added } = changes;
+        assert!(*removed + rows <= *added, "more than MAX_CHANGES rows");
+        Collector { rows: list, removed: *removed, added: *added, lengths: (removed, added) }
+    }
+    /// The same as `Changes::add` and `Changes::remove`. Each call uses one of
+    /// the free places that `new` checked, so the check of `Changes::add` is
+    /// not needed: `removed < added` holds until all of them are used.
+    #[inline(always)]
+    fn push(&mut self, add: bool, row: &'a Row) {
+        debug_assert!(self.removed < self.added, "more than MAX_CHANGES rows");
+        if add {
+            self.added -= 1;
+            self.rows[self.added].write(row);
+        } else {
+            self.rows[self.removed].write(row);
+            self.removed += 1;
+        }
+    }
+    #[inline(always)]
+    fn finish(self) {
+        (*self.lengths.0, *self.lengths.1) = (self.removed, self.added);
+    }
+}
+
+/// The rows of the threats that a move added and removed. The same numbers as
+/// `threat_index`, from the packed fields as Stockfish's `append_changed_indices`:
+/// both pieces swap their colour with one exclusive or of the byte that holds them.
 #[inline(always)]
 pub fn changed_threats<'a, const N: usize>(
     net: &'a Network,
     list: &[DirtyThreat],
     sides: &mut [Side<'_, 'a>; N],
 ) {
+    // Below 64 and 256, which removes the bounds checks of the tables
     let orient: [usize; N] =
-        core::array::from_fn(|i| orientation(sides[i].perspective, sides[i].ksq));
+        core::array::from_fn(|i| orientation(sides[i].perspective, sides[i].ksq) & 63);
+    let swap: [usize; N] = core::array::from_fn(|i| 0x88 * (sides[i].perspective & 1));
+    // At most one row for each side and threat
+    let mut rows = sides.each_mut().map(|s| Collector::new(s.rows, list.len()));
+    let pairs = THREATS.pairs.as_flattened();
     for &t in list {
-        let (attacker, target, from, to) =
-            (t.pc(), t.threatened_pc(), t.pc_sq(), t.threatened_sq());
+        let raw = t.0 as usize;
+        // `DirtyThreat` has the squares in bits 0 and 8 and the pieces in bits
+        // 16 (target) and 20 (attacker); squares are below 64.
+        let (from, to, pieces) = (raw & 63, raw >> 8 & 63, raw >> 16 & 0xFF);
+        debug_assert!(from == t.pc_sq() && to == t.threatened_sq());
+        debug_assert!(pieces == t.pc() << 4 | t.threatened_pc());
+        let attacks = &THREATS.attacks[pieces >> 4 & 7];
         for i in 0..N {
-            let swap = 8 * sides[i].perspective;
+            let (from, to) = (from ^ orient[i], to ^ orient[i]);
             let index =
-                threat_index(attacker ^ swap, target ^ swap, from ^ orient[i], to ^ orient[i]);
+                pairs[pieces ^ swap[i]][(from < to) as usize] as usize + attacks[from][to] as usize;
             if index < THREAT_DIMENSIONS {
                 let row = &net.threats[index];
                 prefetch(row);
-                if t.add() {
-                    sides[i].rows.add(row);
-                } else {
-                    sides[i].rows.remove(row);
-                }
+                rows[i].push(t.add(), row);
             }
         }
+    }
+    for r in rows {
+        r.finish();
     }
 }
 
