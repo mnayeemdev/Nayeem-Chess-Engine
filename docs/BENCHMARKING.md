@@ -350,6 +350,79 @@ a gain to ±3 Elo would need about 11,000 games for each patch, and a sequential
 +2 Elo 38,000 to 62,000. The candidates stay on local experiment branches and outside `master`
 and the releases.
 
+### Matches of 25 December 2026, evening
+
+Issue #78, third round of the target of +19.5 Elo against the matching Stockfish. Both engines
+were first updated to Stockfish `081a29c1` with its new network `nn-36f9fbc7c134.nnue` (#83,
+#84, #85), so these matches are against official Stockfish `081a29c1`.
+
+**The plan** was saved before any game, after a proposal that estimated the expected gains from
+public evidence first. It expected about +3 Elo (0 to +6) for the candidate against the unchanged
+Rust engine and 0 to −3 against Stockfish, so the chance that +19.5 was real was far below 1 %.
+The round was run to test the best available candidate in a bounded way, not because success
+was expected.
+- **Two stages, fixed in advance:** stage 1, 600 games of the candidate against the unchanged
+  Rust engine; stage 2, a sequential test against Stockfish (0 against +19.5 Elo, 5 % error
+  rates, at most 2,000 games), only if stage 1 reached at least +10 Elo. A confirmation run of
+  4,000 games would have needed the owner's approval.
+- **No fallback candidate** and no exchange of components after the first game.
+- **Corrections and notes** in the plan are dated. The first line said that the plan came before
+  the candidate was built; its parts were already being built, but no match engine and no game
+  existed. The engines, their SHA-256 and the load were added before the first game.
+
+Plan, engines, PGN and logs are in `dist/strength-r9-20261225/`, outside Git.
+
+**The candidate.**
+- **What it is:** `c9`, three Stockfish patches that are not merged and were not tested in the
+  earlier rounds:
+  - "Use quiet history for quiet-check SEE pruning margin" by tobi437a;
+  - a bonus in the move ordering for quiet moves that safely attack a more valuable piece
+    (attempt 3), by mike-vel (feeling4vibes on Fishtest);
+  - "Skip the root re-search after a fail high" by Benjamin Rockstad (Benroc1, committed as
+    AnvilFx).
+- **Evidence:** the first passed Fishtest's short time control with the bounds 0.5 and 2.5
+  (+1.60 Elo, +0.55 to +2.66) and was at +0.25 (−0.92 to +1.43) in a test at the long time
+  control that was still running; the other two were positive in tests at the short time
+  control that had not finished (+2.73 and +4.17, with wide intervals). A check just before the
+  build found none of them rejected.
+- **Changed in both engines:** the authors' C++ changes unmodified, ported to Rust by hand. After
+  each patch the C++ and the Rust bench were equal; two of them, applied alone to Stockfish
+  `eddeb1ef` with its network, give the bench of their authors' tests. `tests/differential.py` passed every part (with tablebases),
+  `tests/nayeem.py` 25 of 25 for both engines.
+
+| Setting | Value |
+| --- | --- |
+| Rust engine | the code of `master` `b71527db` (Stockfish `081a29c1`), rustc 1.100.1, `x86-64-v3` + AVX-VNNI, bench 2753196, SHA-256 `400dcaf6…` |
+| Stockfish | official `081a29c1`, GCC 16.2 `profile-build ARCH=x86-64-avxvnni`, bench 2753196, SHA-256 `cee5125e…` |
+| Candidate | `c9` from the local branch `exp/r9-elo-c9` (`d17d994c`), bench 1593416, SHA-256 `237cf3a2…` |
+| Games at the same time | 6, on logical processors 2, 4, …, 12. Programs of the owner kept running, among them the WSL virtual machine, which used 4.5 to 9.5 logical processors during the evening; free memory at the start 5.7 GB |
+| Everything else | as in the earlier rounds: fastchess 1.8.3-alpha, `UHO_Lichess_4852_v1.epd` with exchanged colours, 10 s + 0.1 s, `Move Overhead` 100 ms, 1 thread, Hash 16 MB, resignation only at 10 pawns for 4 moves by both engines |
+| Segments | 100 games each, opening seed 9000100 + segment for P9, 9000300 + segment for R9 |
+
+| Run | Games | Wins, draws, losses | Pairs with 0, ½, 1, 1½, 2 points | Elo | Speed inside the games |
+| --- | --- | --- | --- | --- | --- |
+| P9. c9 against Rust | 600 | 149, 306, 145 | 0, 71, 156, 71, 2 | +2.3 (−11.6 to +16.2) | 0.916 (0.908 to 0.924) |
+| R9. Rust against Stockfish, for the record | 400 | 107, 186, 107 | 1, 45, 107, 47, 0 | 0.0 (−16.7 to +16.7) | 0.965 (0.956 to 0.973) |
+
+No game was lost on time, and there was no crash, illegal move or disconnection.
+
+- **P9 (stage 1):** none of the rejection rules applied, but +2.3 Elo is below the gate of +10,
+  so **stage 2 was not run**. The result agrees with the expected +3, but 600 games cannot tell
+  +3 from 0.
+  - `c9` searched 8.4 % fewer nodes per second than the Rust engine inside the games. The
+    Fishtest results of the patches already include such a cost. Which patch costs the speed was
+    not measured.
+- **R9:** the Rust engine against Stockfish `081a29c1`, planned as a reference that decides
+  nothing. Equal score; the interval of ±17 Elo does not show a difference in either direction.
+  Inside these games the Rust engine searched 96.5 % of Stockfish's nodes per second.
+
+**+19.5 Elo against Stockfish was not shown.** In three rounds no candidate came close: c3 and
+c-combo were rejected by sequential tests, and c9 did not reach the gate for one. On the public
+evidence no search patch, alone or combined, is expected to give more than a few Elo; the target
+cannot be reached this way. The route "search patches against +19.5" is closed for now; it would
+only be reopened by a candidate whose expected gain against Stockfish is at least +10 Elo. The
+candidate stays on a local experiment branch, outside `master` and the releases.
+
 ## Stability
 
 ```bash
