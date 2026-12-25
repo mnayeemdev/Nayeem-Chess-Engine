@@ -276,16 +276,18 @@ and 55 to 90 hours of the computer.
 ### Matches of 25 December 2026, afternoon
 
 Issue #78, second round of the target of +19.5 Elo against Stockfish `eddeb1ef` with the same
-network. Stockfish's `master` moved during the round, at 13:08 local time (UTC+05:30), to a new
-default network. These matches stay at `eddeb1ef` and `nn-c4ea7c94357a.nnue`, as #78 defines the
-target, so every result here is against Stockfish `eddeb1ef`, not the current Stockfish.
+network. Stockfish's `master` moved at 13:08 local time (UTC+05:30), 39 minutes before the first
+game, to a new default network; the plan records it in a note written after the first game. These
+matches stay at `eddeb1ef` and `nn-c4ea7c94357a.nnue`, as #78 defines the target, so every result
+here is against Stockfish `eddeb1ef`, not the current Stockfish.
 
 **The plan** was written down before the first game, after a proposal that estimated the
 expected gains first.
 - **Two corrections before the first game,** after an independent review: the folder the runner
   wrote into, and the rule for interrupted segments (their complete pairs count).
 - **Notes after the first game:** one records that Stockfish moved and that the round stays at
-  `eddeb1ef`; one corrects two times that had been written wrongly. Neither changes the test.
+  `eddeb1ef`; dated corrections fix times that had been written wrongly in the plan. None changes
+  the test.
 
 Plan, engines, PGN and logs are in `dist/strength-r8-20261225/`, outside Git.
 
@@ -293,13 +295,14 @@ Plan, engines, PGN and logs are in `dist/strength-r8-20261225/`, outside Git.
 - **What it is:** one candidate, chosen before any game: `c-combo`, four Stockfish patches that
   are not merged:
   - "Remove minor corrhist" by SanityEclipse000;
-  - a scaling of the hindsight reduction by CoderProandTester;
+  - "Scale reduction compensation with the size of the parent reduction" by CoderProandTester;
   - pull request 7438 by Benjamin Rockstad, which was also in c1 and c3 of the morning;
-  - `se-node-count-v2` by Jost Triller.
+  - `se-node-count-v2` by Jost Triller, which was also in c3.
 - **Why these:**
   - the patches were ranked by their expected gain, estimated from their Fishtest results with a
     correction for tests that stop early (fitted to 160 recent Fishtest tests);
-  - each of the four passed Fishtest's long time control or was positive there;
+  - three passed a test at Fishtest's long time control (one with non-regression bounds), and the
+    fourth was slightly positive in one still running (+0.65 Elo, −0.04 to +1.34);
   - each acts on a different mechanism.
 - **Changed in both engines:** in the C++ and the Rust engine alike, checked with
   `tests/differential.py` (400 positions searched, 369 with time) against the patched C++ engine,
@@ -309,7 +312,7 @@ Plan, engines, PGN and logs are in `dist/strength-r8-20261225/`, outside Git.
 
 | Setting | Value |
 | --- | --- |
-| Rust engine | `ef2a1f87` (11.0.3-dev), as in the morning but with the code of the seventh performance round, SHA-256 `a626c988…` |
+| Rust engine | `ef2a1f87` (11.0.3-dev, with the code of the seventh performance round), built as in the morning (rustc 1.100.1, `x86-64-v3` + AVX-VNNI), SHA-256 `a626c988…` |
 | Stockfish | the same program as in the morning, SHA-256 `e5068365…` |
 | Candidate | `c-combo` from the local branch `exp/r8-elo-combo` (`b4840cba`), bench 3205391, SHA-256 `4c881905…` |
 | Games at the same time | 6, on logical processors 2, 4, …, 12. Programs of the owner kept running: a ChessBase session with engines, from 14:42 also a backup job, the WSL virtual machine; free memory 2.6 to 5.5 GB |
@@ -337,12 +340,15 @@ No game was lost on time, and there was no crash, illegal move or disconnection.
 - **S2,** a confirmation run of 4,000 games in case S accepted +19.5, was not played.
 - **No second candidate** was tested against Stockfish, so that no candidate is tested until one
   wins by chance. Over the two rounds, the chance that one of the two tests would have accepted
-  +19.5 by mistake, if the true value were 0, was at most about 5 %.
+  +19.5 by mistake, if the true value were 0, was at most about 10 % (5 % for each); the plan's
+  simulation of S gives 2.7 % for one test, about 5 % for two. A claim would also have needed the
+  confirmation run S2.
 
 **+19.5 Elo against Stockfish was not shown, and was rejected for c-combo as for c3.** Search
 patches of this size are expected to give about +1 Elo each at this time control. Measuring such
 a gain to ±3 Elo would need about 11,000 games for each patch, and a sequential test between 0 and
-+2 Elo 38,000 to 62,000. The candidates stay on local experiment branches and outside `master` and the releases.
++2 Elo 38,000 to 62,000. The candidates stay on local experiment branches and outside `master`
+and the releases.
 
 ## Stability
 
