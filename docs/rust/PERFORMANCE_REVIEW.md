@@ -115,6 +115,15 @@ remains. The numbers hold for this processor and these builds.
     less than outside the games; the cause is not known.
   - One candidate was rejected, one could not be measured. Hardware counters were not available.
   - See [the seventh round](#seventh-round-after-the-update-to-stockfish-eddeb1ef).
+- **Eighth round, speed inside games (25 December 2026):**
+  - The goal was again **not reached**, and nothing was changed: seven candidates were rejected or
+    not adopted.
+  - Against Stockfish `eddeb1ef`: 0.980 and 0.991 with one thread (bench and held-out positions),
+    0.966 and 0.994 with four, 0.940 and 0.973 with eight, 0.971 on endgames from games.
+  - Replays of real games give 0.956 to 0.966 with the engines taking turns on a processor as in a
+    match. The Rust engine is relatively slowest in endgames; several suspected causes were ruled
+    out.
+  - See [the eighth round](#eighth-round-speed-inside-games).
 
 ## Versions
 
@@ -1655,7 +1664,7 @@ task of the [upstream procedure](../UPSTREAM_SYNC.md).
 
 **Computer.** The same laptop. Programs of the owner kept running: ChessBase with engines (about
 1.5 logical processors), a backup job from 14:42 (about 1.5), the WSL virtual machine and an idle
-LM Studio. Free memory went between 1.3 and 6 GB. No hardware counters: the shell had no
+LM Studio. Free memory went between 1.3 and 7.7 GB. No hardware counters: the shell had no
 administrator rights.
 
 **Intervals.** An independent review of this round found that the percentile bootstrap over 8 to
@@ -1677,9 +1686,9 @@ narrow. The intervals below are Student t intervals over the pairs of rounds.
 | 8 | held out | 0.973 (0.962 to 0.983) | 3 |
 
 How to read this table:
-- **One thread, bench and held out:** during these runs logical processor 2 was 22 % slower than
-  processor 4 (other programs). The pairs cancel this on average, but the intervals are wide.
-  They contain the values of the seventh round (0.968 to 0.972 and 0.985 to 0.987).
+- **One thread, bench and held out:** during these runs logical processor 2 was 8 to 15 %
+  slower than processor 4 (other programs). The pairs cancel this on average, but the intervals
+  are wide. They contain the values of the seventh round (0.968 to 0.972 and 0.985 to 0.987).
 - **Eight threads:** only three pairs, and lower than in the seventh round (0.968 and 0.985).
 - **Positions from the games:** each searched to 100,000 nodes.
 
@@ -1693,9 +1702,10 @@ How to read this table:
 | endgames | 3.0 % |
 | late positions | 4.8 % |
 
-Whole runs, start-up included, took 0.2 % less time than Stockfish's on the bench positions and
-1.4 % less on the held-out positions. With four and eight threads the whole runs took 0.6 % more
-to 0.6 % less.
+Whole runs, start-up included, took about as long as Stockfish's: 0.2 % less on the bench
+positions (2.0 % less to 1.6 % more) and 1.4 % less on the held-out positions (3.5 % less to
+0.7 % more). With four and eight threads the whole runs took 0.6 % more to 0.6 % less; only one of
+the four intervals excludes parity.
 
 ### Speed inside games
 
@@ -1714,22 +1724,23 @@ identical (the node counts agreed in every sample).
 | Condition, Rust `ef2a1f87` against Stockfish | Rust / Stockfish |
 | --- | --- |
 | Own processor, 100,000 nodes per move, one pair | 0.972 by wall time, 0.968 by processor time (3 samples) |
-| Own processor, three pairs at once (processor time) | 0.965 (0.950 to 0.986) |
+| Own processor, three pairs at once (processor time) | 0.965 (0.943 to 0.988) |
 | Taking turns, six games at once, the same two games on every processor | 0.956 (0.952 to 0.960); two copies of the Rust engine: 0.999 (0.989 to 1.008) |
 | Taking turns, a different game on every processor (two runs) | 0.960 (0.946 to 0.974) and 0.966 (0.958 to 0.974) |
 | Taking turns, the clocks of the games instead of a node limit | 0.957 (0.944 to 0.970); both used the same time (667.6 and 665.2 s) |
 | Taking turns, long games, all moves | 0.948 (0.933 to 0.963) |
 | Taking turns, long games, plies 100 and later | 0.918 (0.910 to 0.925) |
-| In the matches of this round (`c-combo`, built on `ef2a1f87`, which searches differently) | 0.962 (0.948 to 0.978) and 0.948 (0.931 to 0.965) per game |
+| In the matches of this round (`c-combo`, built on `ef2a1f87`, which searches differently) | 0.962 (0.948 to 0.978) and 0.948 (0.931 to 0.965) per game in the two segments, 0.955 (0.944 to 0.966) over all 200 games |
 
 **Ruled out as causes of the difference:**
-- the `position` command with long move lists: 0.6 ms against 0.4 ms at 240 moves;
+- the `position` command with long move lists: 0.6 ms for the Rust engine against 0.4 ms for
+  Stockfish at 240 moves;
 - a fixed cost per search: a fit over M0's 1001 games gives the Rust engine -1.0 ms (-3.4 to
   +1.4 ms) against Stockfish; the first output of a search came after 0.44 ms in both engines;
 - the time management: both engines used the same time;
 - the history of the game: 42 late positions searched with their moves (0.954) and as FEN
   (0.950) gave the same ratio;
-- a sharing of the network between processes, see below.
+- a sharing of the network between processes as a cause of more than about 1 %, see below.
 
 **Not shown,** within about ±2 %: an effect of more engines running at once (one or three pairs
 gave the same ratio in processor time).
@@ -1750,13 +1761,15 @@ What was found:
 - Stockfish puts its embedded network into shared memory (`69a01b88` by Tomasz Sobczyk,
   `06a13f35` by Joost VandeVondele, `f8b11a84` by Joey). Engines of the same program running at
   the same time then have one copy of the 135 MB of weights. The Rust engine has one per process.
-- A Rust port of it (Windows only) was faster in replays where all six processors replayed the
-  same games in lockstep: 0.967 and 0.976 against 0.956 and 0.949, in the order ABBA. That is the
-  best case for shared caches.
+- A Rust port of it (Windows only) measured about 2 % faster in replays where all six processors
+  replayed the same games in lockstep: 0.967 and 0.976 against 0.956 and 0.949, in the order ABBA.
+  With the four runs as units that is not significant (p about 0.07). It is the best case for
+  shared caches.
 - With a different game on every processor, as in a match, it gave nothing: 0.956 and 0.958
-  against 0.960 and 0.966.
+  against 0.960 and 0.966, a difference of -0.6 % (-2.0 to +0.8 % with the four runs as units).
 - An independent review also found a defect in the port: the name of the shared memory did not
-  identify the layout. Not adopted.
+  identify the build or the size of the data, so different builds could have used the same
+  memory. Rejected.
 
 **Memory.**
 - The large tables (weights, transposition table, histories, the caches of the accumulators,
@@ -1785,7 +1798,7 @@ processors 0 and 2), and a promising one again with 12 pairs (processors 2 and 4
 Two files of the same program gave 0.994 (0.978 to 1.009) and 0.997 (0.993 to 1.002) in the same
 setting as the second measurement. Their code is identical (they differ in 12 bytes), so this
 control shows the noise of the method, not the effect of where code lies in memory, which earlier
-rounds found to reach 0.3 to 1.3 %.
+rounds found to reach 1 to 2 %.
 
 **The prefetch of the rows**
 - **Stockfish has it now.** It is Stockfish's commit `081a29c1` by Joey (pull request 7516),
@@ -1797,18 +1810,22 @@ rounds found to reach 0.3 to 1.3 %.
   update.
 - **It does not close the gap** to the matching Stockfish:
   - on this computer Stockfish `eddeb1ef` with `081a29c1` reached 0.992 (0.985 to 0.999) of
-    `eddeb1ef` without it on the bench positions (Stockfish measured 1.4 % fewer cycles on an
-    i7-11700F);
+    `eddeb1ef` without it on the bench positions (its commit message gives 1.4 % fewer cycles for
+    the bench with the bmi2 build and 1.7 % with avx512icl on an i7-11700F);
   - the Rust engine with the prefetch reached 0.969 (0.958 to 0.980) of that build.
+  - These last two measurements were made later, under other load, and do not chain with the
+    baseline above: 0.969 × 0.992 is 0.961, while 0.980 × 1.008 would be 0.988. The ratios of the
+    Rust engine to Stockfish moved by 2 to 3 % between sessions. The conclusion holds either way.
 
 **Not tried:**
 - `undo_move` inlined into the search, an idea for a later round;
 - storing the threats of `compute_threats` differently, already tried in the third round
   (0.9974).
 
-The profiles of this round found the reason for many small losses: LLVM reloads the length of a
-list from memory after every element it stores, where GCC keeps it in a register. Fixing this in
-three places (the first three candidates) gained nothing measurable.
+The profiles of this round found a pattern in many hot loops: LLVM reloads the length of a list
+from memory after every element it stores, where GCC keeps it in a register. Fixing this in three
+places (the first three candidates) gained nothing measurable, and the move generation was 1.6 %
+slower on the bench positions, so the pattern is not shown to cost time.
 
 ### Result
 
@@ -1817,7 +1834,8 @@ Stockfish, is not reached. With one thread the Rust build for AVX-VNNI is 2 to 3
 Stockfish `eddeb1ef` on the bench positions (seventh round and this one), 1 to 1.5 % on the
 held-out positions, about 1 % on middle games and 3 % on endgames. With four and eight threads
 it is 3 to 6 % slower on the bench positions and 0.6 to 2.7 % on the held-out positions. Inside
-games it is 3.4 to 5.2 % slower.
+replayed games, with the engines taking turns as in a match, it is 3.4 to 4.4 % slower, 5.2 % in
+long games and 8 % after ply 100.
 
 The scripts, the measurements, the notes of the reviews and the candidate branches are in
 `dist/perf-round8-20261225/`.
@@ -1834,8 +1852,8 @@ The scripts, the measurements, the notes of the reviews and the candidate branch
 - **Against official Stockfish with GCC PGO, 1 to 3 % slower** at Stockfish `eddeb1ef` after
   the seventh round (1.3 to 3.2 % with one thread, 1.1 to 2.8 % with four, 1.5 to 3.2 % with
   eight; the eighth round measured 0.9 to 2.0 % with one thread, 0.6 to 3.4 % with four and 2.7
-  to 6.0 % with eight, with wider intervals, and changed nothing), after 2 to 5 % at `3d0c5c22` after the sixth round, after
-  2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
+  to 6.0 % with eight, with wider intervals, and changed nothing), after 2 to 5 % at `3d0c5c22`
+  after the sixth round, after 2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
   again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
   The goal of #19, 1 % faster than Stockfish, needs about 2.5 to 4 % more. Against the same C++
@@ -1852,8 +1870,9 @@ The scripts, the measurements, the notes of the reviews and the candidate branch
   processor as in a match, 96.5 to 97.2 % with each engine on its own. It found the Rust engine
   slowest in endgames (97.1 % on endgames, 98.9 % on middle games, 92 % after ply 100 of the
   replays). The cause of the lower speed in the middle games of real games is still not known;
-  the cost of the `position` command, a fixed cost per search, the time management, the history
-  of the game and the sharing of the network between processes were ruled out.
+  the cost of the `position` command, a fixed cost per search, the time management and the
+  history of the game were ruled out, and the sharing of the network between processes as a cause
+  of more than about 1 %.
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
   nothing measurable for Rust, see [above](#profile-guided-optimization). What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
@@ -1910,6 +1929,6 @@ harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (
 `dist/perf-19-20261222/` (second round), `dist/perf-1101-20261223/` (third round),
 `dist/perf-1101-sse-20261223/` (fourth round), `dist/perf-round5-20261224/` (fifth round),
 `dist/perf-round6-20261224/` (sixth round), `dist/perf-round7-20261225/` (seventh round) and
-`dist/perf-round8-20261225/` (eighth round) on the computer that measured. Official Stockfish with Clang on Windows needs
-`RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
+`dist/perf-round8-20261225/` (eighth round) on the computer that measured. Official Stockfish
+with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
 to run.
