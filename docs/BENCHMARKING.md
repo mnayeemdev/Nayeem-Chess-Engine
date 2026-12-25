@@ -185,6 +185,94 @@ branches of their own until the test has passed, and never go directly into a re
 Improvements for Stockfish itself belong to the Stockfish project, see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+### Matches of 25 December 2026
+
+Issue #78. The owner set a target of **+19.5 Elo head-to-head against official Stockfish**, with
+the same network, equal time and equal hardware (3900 × 0.005). An Elo difference depends on the
+rating pool, so it is used as a fixed difference, not as a percentage. These matches test the
+target; they do not assume it.
+
+**The plan.** It was written down before the first game and changed three times:
+- twice before the first game: fewer games at the same time, because agents of this round
+  profiled on two of the processors; and, after an independent review of the plan, its own
+  opening seed for every run, the candidate for Stockfish fixed in advance, and fastchess's SPRT;
+- once after M0 was stopped (see "Segments"), when the interim score of its first part had been
+  seen (fastchess prints it every 50 games). This change concerned only how the runs were played:
+  segments with their own seeds, and the SPRT of S1 checked after each segment of 100 games with a
+  script of the session instead of by fastchess. Sizes, bounds and the choice of the candidate
+  stayed as planned.
+
+M0's segments had other sizes than the change named. They are recorded only in a note added to
+the plan after all runs, which says they were chosen before each segment from the number of pairs
+still missing.
+
+Plan, engines, PGN and logs are in `dist/strength-r7-20261225/`, outside Git; the load record of
+the first part of M0 is there too, the later one in `dist/perf-round7-20261225/pair/load-r7a.csv`.
+
+| Setting | Value |
+| --- | --- |
+| Computer | Intel Core i9-14900HX, Windows 11. Programs of the owner kept running: LM Studio's `llama-server` (25 GB of memory; idle at first, up to 12 logical processors during S1), the WSL virtual machine (14 GB), a ChessBase session; free memory 0.4 to 5 GB. |
+| Rust engine | `67afdeb2` (11.0.3-dev), rustc 1.100.1, `-C target-cpu=x86-64-v3 -C target-feature=+avxvnni`, SHA-256 `747d8f1b…` |
+| Stockfish | official `eddeb1ef`, GCC 16.2.0, `make profile-build ARCH=x86-64-avxvnni COMP=mingw`, SHA-256 `e5068365…` |
+| Network | `nn-c4ea7c94357a.nnue` in both, bench 2812857 |
+| Candidates | Rust builds of local experiment branches, each changing the C++ and the Rust engine in the same way (they still search alike, but no longer like Stockfish; checked against the patched C++ engine with `tests/differential.py` for c1 and c3, by the bench of the author's branch for c2): c1 = Stockfish pull request 7438 by Benjamin Rockstad (open), bench 2440827; c2 = branch `blending_node_type3` by Stefan Geschwentner (not merged), bench 2379584; c3 = c1 + c2 + `se-node-count-v2` by Jost Triller + `lmr_ttupper` by Fabian Fichter, bench 2216479. Each passed Fishtest's short time control on its author's base; the four were never tested together. |
+| Match program | fastchess 1.8.3-alpha (`d7b47e8`) |
+| Openings | `UHO_Lichess_4852_v1.epd`, random order, each opening twice with exchanged colours, its own seed for every run and segment. No book of the engines. |
+| Time control | 10 s + 0.1 s, `Move Overhead` 100 ms for both engines, 1 thread, Hash 16 MB, no pondering. With this overhead the engines use almost none of the increment, so the games are shorter than Fishtest's short time control, and changes that act only at higher depth may gain less here. |
+| Games at the same time | 5 in the first part of M0 (logical processors 2, 6, 10, 12, 14), then 6 (2, 4, …, 12), one per performance core |
+| Adjudication | Only resignation at 10 pawns for 4 moves by both engines; draws only by the rules |
+
+**Segments.** After 277 games the memory guard of the session that ran the matches stopped M0,
+together with fastchess and its engines, because the computer was short of memory. From then on
+every run was played in segments of about 8 minutes, each started and awaited by the session:
+- M0: 66 and 94 games, chosen so that the complete pairs add up to the planned 500;
+- the other runs: 100 games.
+
+Each segment has its own opening seed, so another segment can draw the same opening again. Only
+complete pairs count: the one game of M0 whose partner was lost is left out. The plan named
+segments of 72 games for M0; the sizes actually used are noted in it.
+
+Results, Elo of the first engine with its 95 % interval from the pairs:
+
+| Run | Games | Wins, draws, losses | Pairs with 0, ½, 1, 1½, 2 points | Elo | Speed inside the games |
+| --- | --- | --- | --- | --- | --- |
+| M0. Rust against Stockfish | 1,000 | 258, 468, 274 | 1, 109, 295, 95, 0 | −5.6 (−15.4 to +4.3) | 0.941 |
+| P1. c1 against Rust | 400 | 120, 176, 104 | 1, 40, 101, 58, 0 | +13.9 (−3.2 to +31.1) | 1.008 |
+| P2. c2 against Rust | 400 | 111, 182, 107 | 0, 45, 106, 49, 0 | +3.5 (−13.0 to +20.0) | 1.001 |
+| P3. c3 against Rust | 400 | 101, 206, 93 | 0, 47, 98, 55, 0 | +6.9 (−10.2 to +24.2) | 1.020 |
+| S1. c3 against Stockfish, SPRT 0 against +19.5 | 200 | 46, 101, 53 | 0, 24, 59, 17, 0 | stopped: H0 accepted | 0.953 |
+
+No run had a loss on time, a crash, an illegal move or a disconnection.
+
+- **M0:** the Rust engine is between −15 and +4 Elo of Stockfish at this time control. Inside the
+  games it searched 94 % of Stockfish's nodes per second (0.90 to 0.97 in windows of four
+  minutes, without a relation to the recorded load). That is less than the 96.4 % measured on positions
+  from these games outside the match (see the
+  [seventh round of the performance review](rust/PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef)).
+- **Pilots P1 to P3:** each candidate against the unchanged Rust engine, 400 games. They only
+  catch gross errors (about ±17 Elo). None was rejected: no failure, and every upper bound is above
+  0. None shows a gain either: every interval contains 0.
+- **S1:** c3 against Stockfish, the candidate chosen before the pilots. Sequential test with the
+  bounds 0 and +19.5 Elo (logistic), 5 % error rates, pentanomial, checked after each segment of
+  100 games. After 200 games the log-likelihood ratio was −3.49, below −2.94: **H0 accepted**, so
+  the test rejected +19.5 Elo for c3, at its error rates of 5 %. The score of a run stopped by a sequential test is
+  biased; for the record it was 48.25 % (−12.2 Elo, −33.9 to +9.5).
+- **S2,** the confirmation run of 4,000 games planned in case S1 accepted +19.5, was not played.
+
+**+19.5 Elo against Stockfish was not shown, and was rejected for c3.** None of the candidates is
+proven to gain anything. They stay on local experiment branches and outside `master` and the
+releases.
+
+Number of games for such questions, estimated in the plan from the pairs of match B of 22
+December; the pairs of M0 vary about 12 % less, which lowers these numbers by about as much:
+- about 1,000 games to tell 0 from +19.5 with 5 % error rates;
+- about 12,300 games to show a lower bound of +19.5 if the true value were +25;
+- 38,000 to 62,000 games on average for a sequential test between 0 and +2 Elo, the usual size
+  of an accepted search change.
+
+At the rate of these matches, about 700 games an hour with six at a time, that is about 1.5, 18
+and 55 to 90 hours of the computer.
+
 ## Stability
 
 ```bash

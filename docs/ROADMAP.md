@@ -18,7 +18,7 @@ There are no dates, because no schedule has been agreed.
 | 11.0 | Released as v11.0.0 on 22 December 2026 by decision of the owner, with the long match, #17, #28 and the second program of #29 deferred. [State of the conditions](rust/README.md#before-a-stable-release) |
 | 11.0.1 | Released as v11.0.1 on 23 December 2026 by decision of the owner: speed update with the same search and SSSE3 code for processors without AVX2 (#46, #47, #50). The same tests are deferred as for 11.0 |
 | 11.0.2 | Released as v11.0.2 on 24 December 2026 by decision of the owner: Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue` in both engines (#52, #54, #55, #63). The same tests are deferred as for 11.0 |
-| 11.0.3-dev | Development version of `master` after 11.0.2 (#68): newer Stockfish commits (#64), a reliable Windows CI (#66) and measured speed work (#19). Not released, no packages |
+| 11.0.3-dev | Development version of `master` after 11.0.2 (#68): newer Stockfish commits (#64), a reliable Windows CI (#66) and measured speed work (#19). Not released, no packages. Strength experiments against Stockfish (#78) stay on experiment branches until a match has shown a gain |
 | Later | New Stockfish commits in both engines, measured improvements of speed |
 
 ## Workstreams
@@ -29,7 +29,7 @@ There are no dates, because no schedule has been agreed.
 | B. Stockfish updates | [Every upstream commit](UPSTREAM_SYNC.md) gets a decision |
 | C. Rust implementation | [Equal results](rust/README.md) are more important than speed |
 | D. Performance | [Measured](BENCHMARKING.md) before and after, without changing the search |
-| E. Playing strength | Only with controlled matches |
+| E. Playing strength | Only with [controlled matches](BENCHMARKING.md#strength); a target of +19.5 Elo against Stockfish is open (#78) |
 | F. Quality and releases | CI, sanitizers, packages, tests in chess programs |
 | G. Community | Forum, reports, announcements |
 
