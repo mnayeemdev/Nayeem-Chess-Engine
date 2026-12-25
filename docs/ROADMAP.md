@@ -29,7 +29,7 @@ There are no dates, because no schedule has been agreed.
 | B. Stockfish updates | [Every upstream commit](UPSTREAM_SYNC.md) gets a decision |
 | C. Rust implementation | [Equal results](rust/README.md) are more important than speed |
 | D. Performance | [Measured](BENCHMARKING.md) before and after, without changing the search |
-| E. Playing strength | Only with [controlled matches](BENCHMARKING.md#strength); a target of +19.5 Elo against Stockfish is open (#78): two candidates were rejected by sequential tests on 25 December 2026 |
+| E. Playing strength | Only with [controlled matches](BENCHMARKING.md#strength); a target of +19.5 Elo against Stockfish is open (#78): in three rounds on 25 December 2026 two candidates were rejected by sequential tests and a third did not reach the gate for one |
 | F. Quality and releases | CI, sanitizers, packages, tests in chess programs |
 | G. Community | Forum, reports, announcements |
 
