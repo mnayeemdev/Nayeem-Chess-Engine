@@ -1848,11 +1848,14 @@ same code) against official Stockfish `081a29c1` built with GCC 16.2.0 and PGO f
 `36f9fbc7c134e5ab557ab187d80c688d64079380a2994bc875cd9733206df261`) and give bench 2753196. The
 Rust build is the one of the earlier rounds: rustc 1.100.1, `x86-64-v3` with AVX-VNNI.
 
-**Computer.** The same laptop. From about 17:00 the owner's WSL virtual machine used 4.5 to 9.5
-logical processors. The agents' gated attempts from 17:35 to 21:00 found it below one processor
-only once, for a few minutes at 18:08, and above four processors at every attempt after 18:11; a
-last attempt of the lead to measure two candidates waited until 23:30. The baseline below was measured before that, from 16:24 to 16:38. No hardware counters: the shell had no administrator
-rights.
+**Computer.** The same laptop. From about 17:00 the owner's WSL virtual machine used up to 9.5
+logical processors, mostly 4 to 8. The agents' gated attempts from 17:35 to 21:00 found it below
+one processor only once, for a few minutes at 18:08, and above four processors at every attempt
+after 18:11. From 22:28 it fell below two processors, and a last gated attempt of the lead measured
+two candidates from 22:31 to 22:54 (see the candidates). The baseline below was measured before the
+load, from 16:24 to 16:38;
+there is no reading of the WSL load during it, so this rests on the processor time of its runs.
+No hardware counters: the shell had no administrator rights.
 
 **Rule for the load.** A session with one thread counted only if every run got at least 85 % of
 its wall time as processor time; with four and eight threads the processor time had to be in the
@@ -1878,10 +1881,14 @@ intervals over pairs of rounds.
 
 - **The same program against itself** gave 0.998 (0.980 to 1.016) on the bench positions and
   1.004 (0.998 to 1.010) on the held-out positions: the noise of this session.
-- **Load:** every run of the Rust engine against Stockfish got 92 % or more of its wall time as
-  processor time with one thread; logical processor 2 was 4 to 5 % slower than processor 4, which
-  the exchanged slots cancel.
-- **Compared with the eighth round's pair** the ratio is 0.5 to 1.2 % higher in every row, but no
+- **Load:** with one thread every run of the Rust engine against Stockfish `081a29c1` got 92 % or
+  more of its wall time as processor time. In the eighth round's pair two endgame runs got 81 and
+  84 %, below the rule (without their two pairs its endgame ratio is 0.950 instead of 0.952), and
+  the A/A runs 87 % or more.
+- **Slots:** with the Rust engine on logical processor 2 the ratio was 3 to 5 % lower than with it
+  on processor 4 (processor 2 about 2 % slower), which the exchanged slots cancel; the A/A runs
+  showed no such difference.
+- **Compared with the eighth round's pair** the ratio is 0.4 to 1.3 % higher in every row, but no
   single row shows it beyond its interval. The new network and the prefetch of the network rows
   (`081a29c1`, in both engines) came together, so this cannot be split between them.
 - **With one thread** the Rust engine is at parity on the held-out positions and 1 to 2 % slower
@@ -1889,20 +1896,26 @@ intervals over pairs of rounds.
 
 ### Profiles
 
-**One thread** (agents of this round, profiles of 3,000 to 27,000 samples, Rust and Stockfish
-alternated on one logical processor; single profiles vary by about 2 %):
-- **Endgames, by area** (ms per run of 5,850 against 5,600 ms): network +106, `position` +81,
-  search +65, history and move picker together +49, move generation +44, transposition table
-  −39. The network is about 40 % of the difference; in positions after move 50 it is at parity,
-  and `position` and the history are larger.
+**One thread** (agents of this round, profiles of 2,000 to 13,000 samples, Rust and Stockfish
+alternated on one logical processor; single profiles vary by about 2 %; only agent A's profiles
+of 16:44 were taken on the quiet machine):
+- **Endgames, by area,** in a profile under the WSL load (17:19; runs of 5.9 s instead of about
+  3 s; ms per run of 5,850 against 5,600): network +106, `position` +81, search +65, history and
+  move picker together +49, move generation +44, transposition table −39, outside the program
+  −94. There the network is about 40 % of the difference. In the profile on the quiet machine
+  (16:44; 3,075 against 3,050 ms) the network was 59 ms faster in Rust and the search side 108 ms
+  slower, so the share of the network is not settled. In a profile of positions after move 50,
+  also under load, the network was at parity, and `position` and the history were larger.
 - **The network in endgames:** both engines make the same decisions, so the same number of
   refreshes, incremental and hybrid updates; 65 % of the evaluations in endgames refresh one side.
   The Rust engine makes two passes over the accumulator per refresh where Stockfish makes one,
-  and four per hybrid update where Stockfish makes two. Accumulator work is about 4 % more
-  expensive in Rust (about 1 % of the time); the affine layers and the transform are at parity.
+  and four per hybrid update where Stockfish makes two. In the profile under load, accumulator
+  work was about 4 % more expensive in Rust (about 1 % of the time), the affine layers at parity
+  and the transform 10 % slower (about 0.4 % of the time).
 - **Stockfish `22d76427`** ("SIMDTiling" lane type) changes nothing on this target: with AVX2 and
   AVX-VNNI Stockfish uses 8 registers per tile, as the Rust engine does.
-- **Making and taking back moves** is where the Rust engine consistently spends more:
+- **Making and taking back moves** is where the Rust engine consistently spends more, in the
+  profiles on the quiet machine:
   `do_move` +42 ms of 3,075 (endgames) and +90 of 11,400 (bench), `undo_move` +8 and +15, the
   history updates +19 and +14. The transposition table and the sorting of moves are faster in
   Rust. The machine code shows three places where the Rust engine stores small values and soon
@@ -1912,10 +1925,10 @@ alternated on one logical processor; single profiles vary by about 2 %):
   GCC inlines it into Stockfish's move loop.
 - **Stockfish pull requests 7505 and 7476:** the first changes only code for AVX-512, which the
   Rust engine and this processor do not have; the position part of the second is already how the
-  Rust engine computes blockers and pinners.
+  Rust engine computes blockers and pinners. Its network part was not examined.
 
 **Several threads** (code compared item by item, diagnostic builds with timestamps, profiles
-with four threads):
+with four threads taken under the WSL load):
 - **Same layout and use** of the transposition table, the shared histories, the node counters,
   the stop flag and the time checks. One difference: the Rust engine writes a transposition-table
   entry also when nothing in it changes, where Stockfish writes nothing; this is 1 to 3 % of the
@@ -1925,50 +1938,81 @@ with four threads):
   scheduler wakes 2 to 20 ms late. In Rust the helpers copy the root position under one lock, one
   after the other; copying without the lock moved the time to the wake-up and changed the total
   by less than the scatter.
-- **Threads not running** during the baseline: the same share in both engines (11 to 16 % with
+- **Threads not running** during the baseline: the same share in both engines (11 to 17 % with
   four threads, 5 % with eight), a property of the method with other programs running.
 - **History tables shared by all threads** grow from one to four threads in both engines, at the
-  same lines; no line of the Rust engine alone grows. The time per node of the Rust engine grows
-  1.090 times from one to four threads against 1.072 times for Stockfish, a difference within the
-  uncertainty of the attribution.
-- **Scaling, in disturbed sessions:** by processor time the ratios with 1, 2, 4 and 8 threads
-  were 0.976 to 0.995. Between two such sessions the same runs moved by 1 to 3 points, and no
-  pattern by the number of threads or their placement on the cores was found again.
+  same lines; no line of the Rust engine alone grows. Measured per unit of network time, the time
+  per node of the Rust engine grows 1.090 times from one to four threads against 1.072 times for
+  Stockfish, a difference within the uncertainty of the attribution.
+- **Scaling, in disturbed sessions:** by processor time the ratios with 1, 2, 4, 8 and 16 threads
+  were 0.948 to 0.995 over all placements on the cores (0.976 to 0.995 with one thread per core).
+  Between two such sessions the same runs moved by 1 to 3 points, and no pattern by the number of
+  threads or their placement was found again. Processor time favours the Rust engine slightly,
+  because Stockfish's start-up costs more of it.
 
 ### Candidates
 
-Each candidate was built alone on `0556e29b`, gave bench 2753196, and passed `cargo fmt`,
+Each candidate was built on `0556e29b` (the hybrid update on top of the one-pass refresh) and gave
+bench 2753196; all but `exp/r9a-threats` and the root-copy patch also passed `cargo fmt`,
 `cargo clippy`, the unit tests and `tests/nayeem.py`. Each was to be measured against the
-unchanged build in a session that met the rule for the load; none got one before the round
-ended. The values below come from disturbed sessions and are given only to show that no
-candidate was a clear loser or a clear gain.
+unchanged build in a session that met the rule for the load. Only two of them got such sessions,
+late in the evening (below). The values in the table come from disturbed sessions before that and
+are given only to show that no candidate was a clear loser or a clear gain.
 
-Values are ratios of nodes per second of processor time, candidate against the unchanged build,
-with Student t intervals; one thread unless stated.
+Values are ratios of nodes per second of processor time, candidate against the unchanged build
+(the hybrid update against the one-pass refresh), with Student t intervals; one thread unless
+stated.
 
 | Change (branch) | Bench positions | Held out | Endgames | Decision |
 | --- | --- | --- | --- | --- |
-| Carried state copied into the next state and changed there, as in C++ (`exp/r9a-search`) | 1.012 (0.989 to 1.037) | 1.012 (0.981 to 1.044) | 1.018 (0.993 to 1.043) | Not accepted: no clean session; the most promising |
+| Carried state copied into the next state and changed there, as in C++ (`exp/r9a-search`) | 1.012 (0.989 to 1.037) | 1.012 (0.981 to 1.044) | 1.013 (0.990 to 1.037) | Not accepted, see the late sessions |
 | `compute_threats` stores each entry into the state (`exp/r9a-threats`) | 1.002 (0.991 to 1.013) | 1.003 (0.972 to 1.036) | 0.994 (0.982 to 1.006) | Not accepted: no sign of a gain |
 | `undo_move` inlined into the move loop (`exp/r9a-undo`) | not measured | | | Not accepted |
 | The board packed after the extra bitboards, as in C++ (`exp/r9a-pack`) | not measured | | | Not accepted |
-| A refresh in one pass over the accumulator, as in C++ (`exp/r9c-nnue`) | 0.993 (0.977 to 1.008) | 0.995 (0.967 to 1.023) | 0.982 (0.967 to 0.998) | Not accepted |
+| A refresh in one pass over the accumulator, as in C++ (`exp/r9c-nnue`) | 0.993 (0.977 to 1.008) | 0.995 (0.967 to 1.023) | 0.982 (0.967 to 0.998) | Rejected, see the late sessions |
 | A hybrid update in one pass, on top of the previous one (`exp/r9c-hybrid`) | 1.015 (0.993 to 1.037) | 1.002 (0.972 to 1.034) | 1.003 (0.990 to 1.016) | Not accepted |
 | Changed threat rows listed without branches (`exp/r9c-rows`) | 0.995 (0.970 to 1.021) | 1.007 (0.981 to 1.034) | 1.006 (0.989 to 1.022) | Not accepted |
 | A transposition-table entry not written when nothing changes, as in C++ (`exp/r9b-tt`), four threads | 1.000 (0.971 to 1.029) | 1.004 (0.981 to 1.028) | | Not accepted |
 | The same, eight threads | 0.992 (0.983 to 1.001) | 1.000 (0.988 to 1.011) | | |
 | The root position copied by the helpers without the lock (patch, no branch) | | | | Not pursued: no change in the timing of the start |
 
-- **The refresh in one pass** also had one part of a session that met the rule: 1.003 (0.985 to
-  1.021) on the held-out positions. Another disturbed session gave 1.012, 0.996 and 1.013, so on
-  the endgames the two disturbed sessions disagree in sign.
+- **The refresh in one pass** also had one part of a session that nearly met the rule (its lowest
+  run got 84.6 % of its wall time as processor time): 1.003 (0.985 to 1.021) on the held-out
+  positions by wall time, 1.002 (0.991 to 1.013) by processor time. Another disturbed session
+  gave 1.012, 0.996 and 1.013, so on the endgames the two disturbed sessions disagree in sign.
 - **The branchless rows** are an idea of a branch of Stockfish by Viren6 (commit `70175f42`, not
   in official Stockfish), which reported 1.8 to 3.1 % on other processors; nothing like it showed
   here.
-- **The carried state** had been tried in the second and third rounds without a gain; this round's
-  profile shows the wait it removes (from 3.9 to 2.5 % of the samples in `do_move`), and its
-  disturbed values are above 1 in all three sets. It is the first candidate to measure on a quiet
-  machine.
+- **The carried state** had been tried in the second and third rounds without a gain. The profile
+  on the quiet machine shows the store-forwarding wait it is meant to remove (1.3 % of an endgame
+  run). In a profile under load the waiting instruction was gone: the own time of `do_move_impl`
+  fell from 3.9 to 2.5 % of the samples, making a move as a whole only from 7.4 to 7.2 %. Its
+  disturbed screen is no evidence either way. It was measured first on the quieter computer,
+  because its expected effect (0.5 to 1 %) is the largest.
+- **`compute_threats`** was tried in another form in the third round (0.9974); this round's form
+  stores each entry straight into the state, so that no array is copied.
+
+**Late sessions** (22:31 to 22:54; the WSL virtual machine used 0.3 to 0.4 processors at the
+start of each session and up to 1.7 in samples during the first; ratios of nodes per second by
+wall time, 10 pairs of rounds each, Student t intervals):
+
+| Session | Candidate | Bench positions | Held out | Endgames | Lowest processor time of a run |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A refresh in one pass | 0.999 (0.994 to 1.003) | 0.999 (0.995 to 1.002) | 1.001 (0.999 to 1.003) | 87 % |
+| 1 | Carried state | 1.003 (1.000 to 1.007) | 1.005 (1.003 to 1.008) | 1.001 (0.998 to 1.005) | 94 %, 83 %, 73 % |
+| 2 | Carried state | 1.004 (1.003 to 1.005) | 1.001 (0.995 to 1.007) | 1.003 (0.999 to 1.007) | 95 %, 84 %, 87 % |
+| 3 | Carried state | 1.000 (0.997 to 1.004) | 1.005 (1.001 to 1.009) | 1.006 (1.003 to 1.009) | 91 %, 93 %, 94 % |
+
+- **The refresh in one pass** met the rule for the load and gained nothing: the 0.5 % expected on
+  the endgames is outside its interval. **Rejected.**
+- **The carried state** did not meet the rule in session 1 (two sets below 85 %). Before any
+  further run a rule was written down: two more sessions, both meeting the rule for the load on
+  every set, and in both the intervals of the bench and the held-out positions above 1. Session 2
+  missed the load rule on the held-out positions (84 %), and its interval there includes 1;
+  session 3 met the load rule, but its interval on the bench positions includes 1. **Not
+  accepted.** All nine values lie between 1.000 and 1.006: if the change gains anything, it is
+  about 0.3 %, below the 0.5 to 1 % expected and below what this method shows reliably in two
+  sessions.
 
 ### Speed inside games
 
@@ -1988,8 +2032,9 @@ Stockfish, is not reached. With one thread the Rust engine is at parity with Sto
 `081a29c1` on the held-out positions, 1.9 % slower on the bench positions, 1.1 % on middle games
 and 3.9 % on endgames. With four and eight threads it is 2.8 to 2.9 % slower on the bench
 positions and 0.4 to 0.9 % on the held-out positions. Inside the games of this evening it is
-3.5 % slower. To reach 1.01 it needs about 1 % more on the held-out positions, 3 % on the bench
-positions with one thread and 4 % with several, and 5 % on endgames.
+3.5 % slower. To reach 1.01 it needs about 1 % more on the held-out positions with one thread and
+1.5 to 2 % with four and eight, 3 % on the bench positions with one thread and 4 % with several,
+2 % on middle games, and 5 % on endgames and inside games.
 
 The scripts, the measurements, the notes and the patches of the candidate branches are in
 `dist/perf-round9-20261225/`.
@@ -2009,12 +2054,14 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   positions with four and eight threads. Before that, **1 to 3 % slower** at Stockfish
   `eddeb1ef` after the seventh round (1.3 to 3.2 % with one thread, 1.1 to 2.8 % with four,
   1.5 to 3.2 % with eight; the eighth round measured 0.9 to 2.0 % with one thread, 0.6 to 3.4 %
-  with four and 2.7 to 6.0 % with eight, with wider intervals, and changed nothing), after 2 to 5 % at `3d0c5c22`
+  with four and 2.7 to 6.0 % with eight, with wider intervals, and changed nothing), after 2 to
+  5 % at `3d0c5c22`
   after the sixth round, after 2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
   again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
-  The goal of #19, 1 % faster than Stockfish, needs about 1 % more on the held-out positions and
-  3 to 4 % on the bench positions (ninth round), 5 % on endgames. Against the same C++
+  The goal of #19, 1 % faster than Stockfish, needs (ninth round) about 1 % more on the held-out
+  positions with one thread and 1.5 to 2 % with several, 3 to 4 % on the bench positions, and 5 %
+  on endgames and inside games. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
   round; it was not measured again. It is spread over search, making moves, the history tables
   and small helpers. To narrow it further, the hot functions would have to be compared
@@ -2043,12 +2090,14 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   - the layout of `DirtyPiece`;
   - the growth of the history code from one to eight threads, which comes from the shared
     tables and is the same in Stockfish;
-  - the start of a search with several threads, the data shared by the threads, the tiles of
-    the network and its affine layers (ninth round).
-- **Left by the ninth round** for a quiet computer: the four candidates of the search and the
-  three of the network (see its table), the carried state first; the move generation, which
-  stores moves with a bounds check (+16 ms in endgames, needs a new idea after the eighth round);
-  the correction values (+17 ms on the bench positions).
+  - the start of a search with several threads, the layout of the data shared by the threads
+    (apart from the writes to the transposition table), the tiles of the network and its affine
+    layers (ninth round).
+- **Left by the ninth round** for a quiet computer: the four candidates of the search, the three
+  of the network and the transposition-table writes (see its table); the carried state, about
+  0.3 % in three late sessions, would need more pairs on a quiet computer;
+  the move generation (+11.5 ms of 3,075 in the endgame profile on the quiet machine, needs a new
+  idea after the eighth round); the correction values (+17 ms on the bench positions).
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
   in new profiles against Stockfish `a41917b9`, and its two candidates were not kept. The sixth
   round kept the inlining of three helpers of the search and rejected three other candidates.
@@ -2060,7 +2109,9 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   even while other programs run: the intervals of 20 pairs of rounds with one thread are ±0.2 to
   0.4 % wide. This method does not show effects that depend on an otherwise idle processor,
   such as the higher clock with one active core. Run one after the other, `tests/speed.py` gave
-  intervals of ±0.55 to 2 % in 40 rounds, ±0.65 to 1.25 % in 100.
+  intervals of ±0.55 to 2 % in 40 rounds, ±0.65 to 1.25 % in 100. This holds for a moderate
+  load: in the ninth round a virtual machine that used 4 to 8 logical processors made the
+  sessions unusable even with this method (intervals of ±1 to 3 % in 10 pairs).
 
 Limits of this review:
 - one computer, a laptop whose clock depends on temperature;

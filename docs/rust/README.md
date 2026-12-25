@@ -207,8 +207,8 @@ build for SSE4.1. Inside match games the Rust engine searched about 94 % of Stoc
 second. See the [seventh round](PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef).
 
 **After the update to Stockfish `081a29c1`** and the ninth round of the performance review
-(25 December 2026, the same method, measured before other programs of the owner took 4.5 to 9.5
-logical processors), the Rust build for AVX-VNNI of 11.0.3-dev against official Stockfish
+(25 December 2026, the same method, measured before the owner's WSL virtual machine took up to
+9.5 logical processors), the Rust build for AVX-VNNI of 11.0.3-dev against official Stockfish
 `081a29c1` with GCC PGO, both with `nn-36f9fbc7c134.nnue`, Student t intervals:
 
 | Threads | Bench positions | 40 positions outside the bench |
