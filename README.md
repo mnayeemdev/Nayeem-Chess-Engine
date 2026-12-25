@@ -22,7 +22,7 @@ tag `nayeem-cpp-baseline-20261221`.
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.0.2 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`. [Download][releases] · [Results and limits](docs/rust/README.md) · [Changes](docs/rust/RELEASE_NOTES.md) |
-| Nayeem 11.0.3-dev Chess Engine | Development, not released | What builds of `master` report, with the network `nn-c4ea7c94357a.nnue` and bench 2812857. No packages; [changes since 11.0.2](docs/rust/RELEASE_NOTES.md). |
+| Nayeem 11.0.3-dev Chess Engine | Development, not released | What builds of `master` report, with the network `nn-36f9fbc7c134.nnue` and bench 2753196. No packages; [changes since 11.0.2](docs/rust/RELEASE_NOTES.md). |
 | Nayeem 11.0.1 Chess Engine | Previous release | Stockfish `358d1948` with the network `nn-f12a5c2e781c.nnue`, bench 2363272. [Download](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.1) |
 | C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `081a29c1`, after 11.0.2. The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 

@@ -19,7 +19,7 @@ use crate::types::*;
 use accumulator::{AccumulatorCaches, AccumulatorStack};
 use simd::Isa;
 
-pub const DEFAULT_NAME: &str = "nn-c4ea7c94357a.nnue";
+pub const DEFAULT_NAME: &str = "nn-36f9fbc7c134.nnue";
 /// Number of features and outputs of the layers
 pub const DIMENSIONS: &str = "(131952, 1024, 32, 32, 1)";
 

@@ -33,8 +33,8 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `eddeb1ef` with the network `nn-c4ea7c94357a.nnue`
-(#67, #70, #76, #77). 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
+The reference is the C++ engine at Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue`
+(#67, #70, #76, #77, #84, #85). 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
 `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
 `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
 `nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
@@ -81,8 +81,8 @@ and with the SSSE3 code, with the same result (#63).
 
 | Check | Result |
 | --- | --- |
-| `bench` | 2812857 nodes, as in C++, on Windows and Linux (2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
-| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2812857 each |
+| `bench` | 2753196 nodes, as in C++, on Windows and Linux (2812857 from `9cc0b3d5` to `eddeb1ef`, 2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
+| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2753196 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |

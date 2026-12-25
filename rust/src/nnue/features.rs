@@ -180,7 +180,11 @@ pub fn changed_pieces<'a>(
     d: &DirtyPiece,
     rows: &mut Changes<'a>,
 ) {
-    let row = |pc, s| psq_row(net, block, perspective, ksq, pc, s);
+    let row = |pc, s| {
+        let row = psq_row(net, block, perspective, ksq, pc, s);
+        prefetch(row);
+        row
+    };
     rows.remove(row(d.pc, d.from));
     if d.to != SQ_NONE {
         rows.add(row(d.pc, d.to));
@@ -323,14 +327,21 @@ pub fn active_threats<'a>(
     }
 }
 
-/// Loads the start of a row into the cache.
+/// Starts loading a row as soon as it is known, as Stockfish commit 081a29c1
+/// (Joey) does: the rows are spread over tables that do not fit into the caches,
+/// so the hardware prefetcher cannot know where a row starts, but it follows
+/// once the first lines are requested. The update loop asks for the later tiles.
 #[inline(always)]
-fn prefetch(row: &Row) {
+pub fn prefetch(row: &Row) {
     #[cfg(target_arch = "x86_64")]
-    // SAFETY: Prefetching has no effect other than on speed.
+    // SAFETY: Prefetching has no effect other than on speed. The four lines are
+    // within the row of 1024 bytes.
     unsafe {
         use core::arch::x86_64::*;
-        _mm_prefetch::<_MM_HINT_T2>(row.0.as_ptr().cast());
+        let start = row.0.as_ptr();
+        for line in 0..4 {
+            _mm_prefetch::<_MM_HINT_T0>(start.wrapping_add(64 * line).cast());
+        }
     }
     #[cfg(not(target_arch = "x86_64"))]
     let _ = row;
