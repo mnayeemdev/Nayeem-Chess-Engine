@@ -1849,9 +1849,9 @@ same code) against official Stockfish `081a29c1` built with GCC 16.2.0 and PGO f
 Rust build is the one of the earlier rounds: rustc 1.100.1, `x86-64-v3` with AVX-VNNI.
 
 **Computer.** The same laptop. From about 17:00 the owner's WSL virtual machine used 4.5 to 9.5
-logical processors. The agents' gated attempts found it at 4.2 to 7.6 processors every time from
-17:37 to 21:00, when they stopped; a last attempt of the lead to measure two candidates waited
-until 23:30. The baseline below was measured before that, from 16:24 to 16:38. No hardware counters: the shell had no administrator
+logical processors. The agents' gated attempts from 17:35 to 21:00 found it below one processor
+only once, for a few minutes at 18:08, and above four processors at every attempt after 18:11; a
+last attempt of the lead to measure two candidates waited until 23:30. The baseline below was measured before that, from 16:24 to 16:38. No hardware counters: the shell had no administrator
 rights.
 
 **Rule for the load.** A session with one thread counted only if every run got at least 85 % of
