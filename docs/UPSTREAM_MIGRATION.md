@@ -8,11 +8,11 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `eddeb1efac08b29133ff001c2ac82cb4f9afa60f` |
-| Commit date | 2026-12-24 13:00:10 +0100 |
-| Subject | Separate VALUE_INFINITE from decisive |
-| Bench | 2812857, from `9cc0b3d5`, the last commit before the pin that changed the bench |
-| Network | `nn-c4ea7c94357a.nnue` |
+| Commit | `081a29c11188417690398143f650d58d10aa2cf4` |
+| Commit date | 2026-12-25 08:38:54 +0100 |
+| Subject | Prefetch more of the weight rows for accumulator updates |
+| Bench | 2753196, from `ab8e6a6d`, the last commit before the pin that changed the bench |
+| Network | `nn-36f9fbc7c134.nnue` |
 
 This is a development version newer than Stockfish 19, not a release. The migration of
 21 December 2026 pinned `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20, bench
@@ -21,7 +21,8 @@ This is a development version newer than Stockfish 19, not a release. The migrat
 the tip of `master` that day, with the network `nn-c4ea7c94357a.nnue`. After the release of
 11.0.2 the pin moved to `3d0c5c22`, the tip of `master` on 24 December 2026, with the same
 network and bench, and then to `eddeb1ef`, the tip of `master` later that day, again with the
-same network and bench. See
+same network and bench. On 25 December 2026 it moved to `081a29c1`, the tip of `master` that
+day, with the network `nn-36f9fbc7c134.nnue` and bench 2753196. See
 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
@@ -53,7 +54,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat eddeb1efac08b29133ff001c2ac82cb4f9afa60f HEAD
+git diff --stat 081a29c11188417690398143f650d58d10aa2cf4 HEAD
 ```
 
 | Files | Change |
