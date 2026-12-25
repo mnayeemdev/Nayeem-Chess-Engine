@@ -38,21 +38,21 @@ with the same network and bench. Two were ported by hand:
 - `eddeb1ef`: the helpers for decisive scores no longer treat the infinite score as a loss; the
   places in the search that can meet it test it themselves. No functional change.
 
+The third changes only a workflow of Stockfish.
+
 **Stockfish `081a29c1`** (#83, #84, #85). Four commits of Stockfish of 25 December 2026, with a
 new network:
 
 - `ab8e6a6d`: the default network is now `nn-36f9fbc7c134.nnue`, of the same size and
   architecture; its upstream commit names a filter on the number of pieces in the search-tree
-  training data. The engine evaluates
-  differently, so it plays differently; the bench is 2753196. Stockfish measured the network
-  against the previous one on its test server; this project has not measured its strength.
+  training data. The engine evaluates differently, so it plays differently; the bench is
+  2753196. Stockfish measured the network against the previous one on its test server; this
+  project has not measured its strength.
 - `081a29c1`: the rows of weights of an accumulator update are prefetched as soon as they are
   known, the rows of the pieces too, and four cache lines of each row instead of one. No
   functional change; it only affects speed.
-- `22d76427` concerns code that the Rust engine does not have, and `0e2171f1` only a workflow of
-  Stockfish.
-
-The third changes only a workflow of Stockfish.
+- `22d76427` changes how the C++ code chooses the size of its tiles, which is fixed in the Rust
+  engine, and `0e2171f1` only a workflow of Stockfish.
 
 **UCI input** (#71). In the Rust engine a vertical tab now separates the words of a command, as
 it does in the C++ engine; before, it was read as part of a word.
