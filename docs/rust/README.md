@@ -186,6 +186,25 @@ with one thread: the avx2 package with the AVX2 code reaches 96.7 % and 97.9 % o
 Stockfish's build for AVX2, the portable package with the SSSE3 code 97.8 % and 99.2 % of its
 build for SSE4.1. See the [sixth round](PERFORMANCE_REVIEW.md#sixth-round-after-the-update-to-stockfish-3d0c5c22).
 
+**After the update to Stockfish `eddeb1ef`** and the seventh round of the performance review
+(25 December 2026, the same method, other programs of the owner running), the Rust build for
+AVX-VNNI of 11.0.3-dev against official Stockfish `eddeb1ef` with GCC PGO, both with
+`nn-c4ea7c94357a.nnue`. With one thread the measurement was repeated in a second and a third
+session; the table gives the first, the text the others:
+
+| Threads | Bench positions | 40 positions outside the bench |
+| --- | --- | --- |
+| 1 | 97.2 % (96.5 to 97.7 %) | 98.7 % (98.5 to 99.0 %) |
+| 4 | 97.3 % (95.6 to 99.1 %) | 98.9 % (98.0 to 100.0 %) |
+| 8 | 96.8 % (96.4 to 97.3 %) | 98.5 % (98.2 to 98.8 %) |
+
+The other sessions gave 96.8 % and 97.0 % on the bench positions and 98.5 % outside, and 97.7 %
+on 60 positions from match games. The Rust engine is still slower than Stockfish. With one
+thread the avx2 package with the AVX2 code reaches 97.7 % and 99.3 % of Stockfish's build for
+AVX2, and the portable package with the SSSE3 code 98.4 % and 100.3 % (99.95 to 100.6 %) of its
+build for SSE4.1. Inside match games the Rust engine searched about 94 % of Stockfish's nodes per
+second. See the [seventh round](PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef).
+
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
