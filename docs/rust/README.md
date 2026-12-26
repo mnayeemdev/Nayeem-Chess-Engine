@@ -236,12 +236,14 @@ thread in every layout, but 0.6 % slower with eight threads on held-out position
 
 The eleventh round (26 and 27 December 2026) profiled endgames, positions from real games and
 several threads, and screened two more changes; neither was faster. It measured four and eight
-threads again after a check that the owner's virtual machine was nearly idle, but the machine
-worked more during every such set, so the figures are not from a quiet computer. As a share of
+threads again after a check that the owner's virtual machine was nearly idle, but the virtual
+machine used more processor time during every such set, so the figures are not from a quiet
+computer. As a share of
 Stockfish's nodes per second the Rust engine reached 97.3 % and 97.6 % on the bench positions and
 98.5 % and 98.8 % on held-out positions with four and eight threads, and 96.5 % on the bench
-positions with eight threads when each engine had four whole cores. The branchless rows lost 0.4
-to 0.5 % with eight threads on held-out positions in all three code layouts and stay rejected. See
+positions with eight threads when each engine had four whole cores. With eight threads and the
+engines sharing each core, the branchless rows lost 0.4 to 0.5 % on held-out positions in all
+three code layouts; they stay rejected. See
 the [eleventh round](PERFORMANCE_REVIEW.md#eleventh-round-endgames-threads-and-the-layout-of-the-state).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the

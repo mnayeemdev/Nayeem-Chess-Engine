@@ -2307,14 +2307,14 @@ The scripts, the measurements, the notes and the patches of the candidate branch
 
 ## Eleventh round: endgames, threads and the layout of the state
 
-26 December 2026, 16:45, to 27 December, 02:00. The code, the builds and the reference are those of the tenth
-round: the Rust engine of `master` `581c4b85` (Rust code identical to `0556e29b`) against official
-Stockfish `081a29c1` with GCC 16.2.0 PGO for AVX-VNNI, both with `nn-36f9fbc7c134.nnue`, bench
-2753196. Upstream Stockfish moved on this day to `2ff5946d`: "Check movetime after every
-iteration" and a change of its build script. Neither carries a new bench, so the measurements
-stayed on `081a29c1`, the Stockfish that matches the Rust code. The plan, with its rules, was
-written and its SHA-256 recorded at 16:52, before the first measurement. Changes of the procedure
-came later; they are recorded in it with their times and described below.
+26 December 2026, 16:45, to 27 December, 02:00. The code, the builds and the reference are those of
+the tenth round: the Rust engine of `master` `581c4b85` (Rust code identical to `0556e29b`) against
+official Stockfish `081a29c1` with GCC 16.2.0 PGO for AVX-VNNI, both with `nn-36f9fbc7c134.nnue`,
+bench 2753196. Upstream Stockfish moved on this day to `2ff5946d`: "Check movetime after every
+iteration" and a change of its build script. Neither carries a new bench, so the measurements stayed
+on `081a29c1`, the Stockfish that matches the Rust code. The plan, with its rules, was written and
+its SHA-256 recorded at 16:52, before the first measurement. Changes of the procedure came later;
+they are recorded in it with their times and described below.
 
 **What was new.**
 - **A quiet gate.** The branchless threat rows had lost 0.6 % with eight threads in the tenth
@@ -2330,45 +2330,51 @@ came later; they are recorded in it with their times and described below.
   threads, so that a loss that appears only with several threads can be told apart from the
   length of the searches.
 
-The gate also required the total load to be at most 10 %. In 16 checks from 16:53 to 17:43 it was
-never below 19 %, also with the virtual machine nearly idle, because of the owner's browser (about
+The gate also required the total load to be at most 10 %. In 17 checks from 16:53 to 17:43 it was
+never below 18 %, also with the virtual machine nearly idle, because of the owner's browser (about
 two logical processors), a backup job and the virus scanner. At 17:50, before any data that needed
 the gate existed, the limit was raised to 25 %; the conditions on the virtual machine stayed. A
 quiet computer in this round therefore means an idle virtual machine, not an idle computer.
 
-The limit of half a logical processor for the virtual machine was its floor when idle. From 18:00
-to 22:00 its mean in the gate's 16 seconds was at most half a processor in 1 of 230 checks, and
-its lowest values were 0.44 to 0.61. At 22:20, before the first chunk that needed the gate, both
-limits on its mean, before a chunk and during a set, were raised to 0.75 logical processors; the
-limits on single samples stayed. At 23:30 the second session of the rows and their third session
-with one thread were dropped (below), and at 02:00 the measurements ended with two chunks of the
-baseline not run: the second half of ho5 and the baseline with one thread.
+The limit of half a logical processor for the virtual machine turned out to be its floor when idle:
+from about 22:05 it idled at 0.44 to 0.57 logical processors in the gate's 16 seconds. From 18:00 to
+22:00 its mean was at most half a processor in 1 of 230 checks. At 22:20, before the first chunk
+that needed the gate, both limits on its mean, before a chunk and during a set, were raised to 0.75
+logical processors; the limits on single samples stayed, and the end of the measurements was moved
+from 23:50 to 02:00. At 23:30 the second session of the rows and their third session with one thread
+were dropped (below), and at 02:00 the measurements ended with two chunks of the baseline not run:
+the second half of ho5 and the baseline with one thread.
 
 **Computer and load.** The same laptop.
-- The owner's virtual machine used 1.7 to 7.5 logical processors most of the afternoon and 3.8 to
-  11.9 from 18:43 on. From about 21:00 it fell: in the gate's checks from 22:00 to 02:00 its mean
-  was 0.44 to 3.2 logical processors, and at most 0.75 in 75 of 130 checks.
+- The owner's virtual machine used 1.7 to 7.5 logical processors most of the afternoon. From 18:44
+  to 20:15 its mean in the gate's checks was 3.8 to 10.5 (single samples up to 11.9), and from
+  20:15 to 21:00 0.5 to 5. From 22:00 to 02:00 its mean in the gate's checks was 0.44 to 3.2
+  logical processors, and at most 0.75 in 75 of 130 checks.
 - The free memory fell to about 1 GB at times (the virtual machine held 9 GB of 32).
 - At about 17:43, while the computer was short of memory, Claude Code stopped two of the lead's
   background jobs: the waiting queue of the quiet measurements and a screening in its first set.
   The records of the interrupted set were set aside and the set was measured again in full. From
   then on the chunks ran from calls in the foreground. Claude Code moves such a call to the
-  background after 10 minutes, and at about 00:17 the guard stopped one there during the last
-  round of the first ho5 set. That set was set aside too, ho5 was run as two halves of five pairs,
-  and a lock that gives up after 30 seconds without 2.5 GB free kept later calls within the time.
+  background after 10 minutes, and at about 00:17 Claude Code's memory guard stopped one there
+  during the last round of the first ho5 set. That set was set aside too. ho5 was then split into
+  two halves of five pairs, of which only the first ran, and a lock that gives up after 30 seconds
+  without 2.5 GB free kept later calls within the time.
 
 ### Profiles of endgames and real games (agent A)
 
 Profiles of the Rust engine (`rs9-g`) and Stockfish (`sf9-vnni-g`), 12 runs of each on each set,
 interleaved, on one logical processor: the 40 endgames, and a new set of 43 positions from five
 games of the ninth round's match after ply 60 (glate43; the three games of the timed replays were
-left out). The computer was busy (runs 17 to 90 % slower than in the tenth round), so only shares
-of each run are compared. Inside the program the Rust engine needed 1.9 % more time on the
-endgames and 2.9 % more on glate43, about 21 and 35 nanoseconds more per node.
+left out). The computer was busy (runs 17 to 90 % slower than in the tenth round), so the times
+below hold only for that slower clock. Each run was scaled to the mean time of its engine inside
+the program, so that the changing speed of the computer drops out. Inside the program the Rust
+engine needed 1.9 % more time on the endgames and 2.9 % more on glate43, about 21 and 35
+nanoseconds more per node at that clock.
 
-| Area, Rust minus Stockfish, ms per run (± standard error) | 40 endgames | glate43 |
+| Selected areas, Rust minus Stockfish, ms per run (± standard error) | 40 endgames | glate43 |
 | --- | --- | --- |
-| making moves (position and the search's wrapper) | +68 ± 10 | +51 ± 8 |
+| making moves (position) | +68 ± 10 | +51 ± 8 |
+| the search's wrapper of making and taking back moves | +8.6 ± 5.7 | +15.8 ± 7.7 |
 | move picker, next move | +31 ± 4.5 | +38 ± 5.4 |
 | search, own lines | +20 ± 8 | +25 ± 10 |
 | network code without line information | +17 ± 1.7 | +23 ± 1.7 |
@@ -2381,10 +2387,14 @@ endgames and 2.9 % more on glate43, about 21 and 35 nanoseconds more per node.
 | sorting the moves | -23 ± 6 | -23 ± 5 |
 | check information and threats | -21 ± 5.5 | -1 ± 4.5 |
 
+Left out: the accessors of the position (+7 and +7), the scoring in the move picker (-11 and +7)
+and the search's wrapper of the evaluation (-7 and -11).
+
 - The hottest lines that only the Rust engine has were all known: the copy of the carried state
   (56.5 ms per run), the copy of the threats out of `compute_threats` (16.5 ms), the start and
   dispatch of `MovePicker::next` (about 54 ms, against 50 ms for all of Stockfish's `next_move`)
-  and the packing of the board (13 and 8 ms against 1.3 and 3.4). The changes against each of them
+  and the packing of the board (13 and 8 ms on the endgames and glate43, against 1.3 and 3.4 in
+  Stockfish). The changes against each of them
   were rejected in earlier rounds.
 - The move generation is 61 to 74 % larger in the Rust engine, but its push loops cost the same as
   Stockfish's (34 against 37 ms); the extra time is spread, no address above 2 ms.
@@ -2393,12 +2403,16 @@ endgames and 2.9 % more on glate43, about 21 and 35 nanoseconds more per node.
   or larger, and no access touches two cache lines. Lookups and computations are the same.
 - **A flaw of both engines.** A bundle of correction values has 10 bytes. Both engines prefetch its
   start, but the entry that is read lies in the next cache line in 2, 3 or 4 of every 32 bundles.
-  In both engines the waits after those loads carry 75 to 85 % of the wait of the correction
-  values. A candidate prefetched the line of the entry that is read (below).
+  In both engines the loads of the two non-pawn entries carry 75 to 85 % of the wait of the four
+  correction loads. That fits the split lines, but also late prefetches: the non-pawn keys change
+  on most moves, so their bundles are more often in lines that are not yet in the cache. A
+  candidate prefetched the line of the entry that is read (below). In its profile the wait at
+  those loads fell by about 5 ms per run (about 0.15 %): part of the wait, not most of it.
 
 ### Threads (agent B)
 
-No cost that only the Rust engine has with several threads was found.
+No cost per node that only the Rust engine has with several threads was found. The profiles ran
+while other programs used 30 to 38 % of the processor; only shares are compared.
 - Neither engine has a locked instruction per node. Their shared data per node are the same (the
   transposition table, the shared continuation history, the pawn history and the correction
   values, with the same sizes and prefetches), and both write their node counter with a plain
@@ -2417,23 +2431,25 @@ No cost that only the Rust engine has with several threads was found.
 - **A fixed cost per search.** The Rust engine copies its position (512 states, about 152 KB)
   several times per `go` and fills it on every `position` command: about 36 microseconds per search
   with one thread against about 4 in Stockfish. With very short searches its helper threads start
-  later. Estimated effect 0.03 to 0.06 %; a cheaper copy of the ninth round measured no change. Not
-  built.
+  later. Estimated effect 0.02 to 0.06 %; the ninth round's copy without the lock measured no
+  change. Not built.
 
 ### Code and data layout (agent C)
 
-- **Footprint of the hot code**, a stand-in for the instruction cache: the Rust engine needs 6 to 17
-  % fewer lines of 64 bytes than Stockfish for 90 and 99 % of the samples (bench 443 against 530,
-  endgames 459 against 489 at 90 %); pages of 4 KB about the same at 90 %. Code for panics and other
+- **Footprint of the hot code**, a stand-in for the instruction cache: the Rust engine needs 6 to 16
+  % fewer lines of 64 bytes than Stockfish for 90 % of the samples (bench 443 against 530, endgames
+  459 against 489) and 3.5 to 9 % fewer for 99 %. It needs about as many pages of 4 KB at 90 %, and
+  slightly more at 99 % (27 to 32 against 23 to 25). Code for panics and other
   rare paths is 0.7 to 0.9 % of the hot bytes, so there is nothing to gain by moving it out.
 - **Inlining:** what LLVM keeps apart and GCC inlines was all tried before (the network's evaluation,
   `MovePicker::next`, `undo_move`, the sort).
-- **Alignment:** the transposition table, the histories, the network's data and the attack tables
-  are aligned as in Stockfish or better. A rare split load in `write_ranked` gets under 0.05 % of
-  the samples.
+- **Alignment:** no hot vector access to the transposition table, the histories or the network's
+  data can split a cache line. Stockfish aligns some of them to pages, the Rust engine to 64
+  bytes. The attack tables are read only with scalar 8-byte loads. A rare split load in
+  `write_ranked` gets under 0.05 % of the samples.
 - **Prefixes that change the length of an instruction** (16-bit constants, which slow down the
   decoder): 26 in the Rust engine, none in code with samples; 182 in Stockfish's GCC build, 40 of
-  them in its search and in making moves. Here the Rust engine is ahead.
+  them in its search and in making moves. What they cost Stockfish was not measured.
 - **The state:** with 296 bytes each state access multiplies its index by 296, and in 6 of 8 states
   some 32-byte accesses touch two cache lines, because the states start at changing offsets
   within a line. A candidate
@@ -2454,16 +2470,20 @@ Pairs that count in brackets where fewer than 10.
 - Both are speed-only changes: the bench stays 2753196 and, for the state, the consistency checks
   after every move pass with the same node counts. Both passed `cargo fmt`, clippy, the unit tests
   and `tests/nayeem.py`; the state also passed the differential test against the C++ engine (perft,
-  positions, search, time).
+  positions, search, time). The differential test and the consistency checks ran on the state's
+  first version (`54f45699`). The screened version (`681cc41c`) changes only the order of the
+  fields of `Position`; it passed the other checks and gave the same bench in all three layouts.
 - The agents' profiles had estimated 0.1 to 0.2 % for the prefetch and 0.1 to 0.4 % for the state.
-  The screenings did not show a gain of that size. The state's 0.9891 on the endgames is not
+  With intervals of ±0.4 to 1 %, the screenings were too coarse to show a gain of that size, and
+  their point estimates gave no sign of one. The state's 0.9891 on the endgames is not
   significant, but it gives no reason to go on; the tenth round's 512-byte version was also slower.
 - They stay on their branches.
 
 ### The quiet recheck of the rows, and the baseline
 
-**How quiet it got.** After 17:50 the gate let 39 of 369 checks pass, 36 of them after 22:20. From
-22:20 to 01:48, 15 chunks ran with four and eight threads or with one.
+**How quiet it got.** After 17:50 the gate let 39 of 364 checks pass, 36 of them after 22:20. From
+22:20 to 01:48, 15 chunks with four, eight or one thread ran to the end; a sixteenth was cut off
+(above).
 
 **No set with several threads was quiet.** During every set with four or eight threads the
 virtual machine's mean was 0.94 to 2.64 logical processors, with single samples up to 6.2, while
@@ -2498,9 +2518,10 @@ the same way, 8 pairs per set; pairs that count in brackets where fewer than 8:
   also lose 0.4 % over all layouts.
 - With one thread nothing new was measured. The tenth round's rules 1 to 3 hold over its two
   sessions: bench 1.0041 (1.0026 to 1.0056), ho40 1.0031 (1.0013 to 1.0048), 60 pairs each.
-- At 23:30 the second session Q2 and the third session with one thread were dropped. Rule 2
-  could not pass without quiet sets, so the rows could not be accepted whatever these sessions
-  gave. The time went to the third layout and the baseline.
+- At 23:30 the second session Q2 and the third session with one thread were dropped. No set of Q1
+  had been quiet, the gate stayed shut for long stretches, and the loss on ho40 with eight threads
+  was back. Without quiet sets the plan's rule for several threads (no quiet set with its interval
+  entirely below 1) could not pass. The time went to the third layout and the baseline.
 - **Decision:** not accepted. The plan foresaw that without quiet sets the rows stay rejected as
   in the tenth round. Its condition for rejecting them for good, a quiet ho40 with eight threads
   entirely below 1, was not formally reached, since no set was quiet. The loss appeared in all
@@ -2514,57 +2535,60 @@ builds as in the tenth round; Student t intervals over the pairs that count):
 | --- | --- | --- | --- | --- |
 | 1 | ho40 with 500,000 nodes per position (ho5), first half | 0.992 (0.978 to 1.006) | 5 | |
 | 4 | bench12 | 0.973 (0.961 to 0.986) | 9 | 0.974 (0.944 to 1.004) |
-| 4 | ho40 | 0.985 (0.973 to 0.997) | 10 | 0.989 (0.969 to 1.010) |
+| 4 | ho40 | 0.985 (0.973 to 0.996) | 10 | 0.989 (0.969 to 1.010) |
 | 8 on sibling processors | bench12 | 0.976 (0.971 to 0.980) | 10 | 0.983 (0.977 to 0.989) |
 | 8 on sibling processors | ho40 | 0.988 (0.985 to 0.990) | 10 | 0.988 (0.985 to 0.991) |
 | 8 on whole cores | bench12 | 0.965 (0.961 to 0.969) | 10 | |
 | 8 on whole cores | ho40 | did not count (6 of 10 pairs; all pairs 0.981, 0.979 to 0.982) | | |
 
-- Only ho5 is quiet. The sets with four and eight threads are not, but all four of their chunks
+- Only ho5 is quiet. The sets with four and eight threads are not, but all three of their chunks
   meet the supplementary condition.
 - The replays did not count: in 4 of 5 pairs a run got less than 85 % of its processor.
 - **Identical programs:** the same program against itself on ho40 with eight threads gave 0.9987
   (0.9946 to 1.0028; 5 pairs) on sibling processors. On whole cores the set did not count (4 of 6
-  pairs; all pairs 0.9972, 0.9906 to 1.0038). So no slot of either layout is favoured by more than
-  about half a percent.
+  pairs; all pairs 0.9972, 0.9906 to 1.0038). So neither slot is favoured by more than about half a
+  percent on sibling processors. On whole cores the set did not count, and its interval allows
+  0.9 %.
 
-**One thread against several (stage 2).** On the same work per position (ho40 with 500,000 nodes),
+**One thread against several.** On the same work per position (ho40 with 500,000 nodes),
 the ratio with four threads divided by the ratio with one is 0.9926 (0.9765 to 1.0090), and with
 eight on sibling processors 0.9959 (0.9816 to 1.0103) (Welch). No loss with more threads is
-shown. With only 5 pairs with one thread the intervals are ±1.5 % wide, so a loss as large as the
-remaining gap could still hide in them. By the plan, which counted only quiet sets, stage 2 is not
-done.
+shown. With only 5 pairs with one thread the intervals are ±1.5 % wide, so a loss of up to 2.3 %
+with four threads or 1.8 % with eight could still hide in them. By the plan, which counted only
+quiet sets, this analysis is not done.
 
 **The two layouts with eight threads** (an observation after the data, not planned). The Rust
 engine is further behind Stockfish when each engine has four whole cores than when the two engines
 share each core. The ratio of the two ratios is 0.989 (0.983 to 0.995) on bench12 and 0.992
-(0.989 to 0.994) on ho40 (10 and 6 pairs that count; all pairs on ho40 0.993, 0.990 to 0.996).
+(0.989 to 0.994) on ho40. On ho40 this uses the 6 pairs that count of a set that did not count;
+over all its pairs it is 0.993 (0.990 to 0.996).
 - On whole cores both logical processors of a core run threads of the same engine. On sibling
   processors each Rust thread shares its core with a Stockfish thread.
 - One possible reading: the Rust engine gains less than Stockfish from a second thread of its own
   on the same core. This was not tested. The runs with identical programs show no bias of the
   slots that would explain it.
-- Whole cores are closer than sibling processors to one engine that uses both logical processors
-  of each core.
+- Whole cores resemble one engine running alone on both logical processors of its cores.
 
 ### Result
 
 No change is accepted; the measured program stays that of `master`. Rejected in this round: the
 prefetch of the correction entry that is read and the state of 256 bytes (screenings), and again
-the branchless rows. Against Stockfish `081a29c1`, the Rust engine reaches (eleventh round where it
-measured, otherwise the tenth):
+the branchless rows. Against Stockfish `081a29c1`, the Rust engine reaches the figures below. They
+come from the eleventh round where it measured (four and eight threads, not quiet, and the half
+set ho5 with 5 pairs), otherwise from the tenth:
 - with one thread, 0.983 on bench positions, 0.995 and 0.997 on the two held-out sets, 0.987 on
   middle games, 0.960 on endgames and 0.972 in replays of match games (tenth round), and 0.992 on
-  ho40 with 500,000 nodes per position (5 pairs);
-- with four threads, 0.973 on bench12 and 0.985 on ho40;
-- with eight threads on sibling processors, 0.976 and 0.988; on whole cores 0.965 on bench12
-  (ho40 did not count; over all pairs 0.981);
+  ho40 with 500,000 nodes per position (ho5);
+- with four threads, 0.973 on bench12 and 0.985 on ho40 (tenth round: 1.000 on the older held-out
+  set);
+- with eight threads on sibling processors, 0.976 and 0.988 (tenth round: 0.989 on the older
+  held-out set); on whole cores 0.965 on bench12 (ho40 did not count; over all pairs 0.981);
 - inside games, 0.965 (tenth round).
 
 To reach 1.01 it still needs:
-- 1.3 to 1.8 % on held-out positions with one thread;
-- 2.6 % on ho40 with four threads, 2.2 % with eight on sibling processors and about 3 % on whole
-  cores;
+- 1.3 to 1.8 % on held-out positions with one thread (1.8 % from ho5);
+- with four threads, 1 % on the older held-out set (tenth round) and 2.6 % on ho40; with eight on
+  sibling processors 2.1 % and 2.2 %; on whole cores about 3 %, from a set that did not count;
 - 2.7 % on bench positions with one thread, 3.8 % with four threads, and 3.5 % and 4.7 % with
   eight;
 - 2.3 % on middle games, 5.2 % on endgames, 3.9 % in the replays and 4.7 % inside games.
@@ -2655,8 +2679,8 @@ branches are in `dist/perf-round11-20261226/`.
     read gained nothing measurable (0.998 on average over three sets);
   - the branchless rows gain 0.3 to 0.5 % on the bench positions with one thread in every
     layout (0 to 0.6 % on ho40, nothing on endgames). With eight threads on sibling processors
-    they lost 0.4 to 0.5 % on ho40 in all three layouts in the eleventh round as well; only a
-    changed version is worth measuring again;
+    they lost 0.4 to 0.5 % on ho40 in all three layouts in the eleventh round as well (not on a
+    quiet computer); only a changed version is worth measuring again;
   - with each engine on four whole cores, the Rust engine was about 1 % further behind Stockfish
     than on sibling processors (eleventh round, an observation after the data); profiles in that
     setup could show why;
