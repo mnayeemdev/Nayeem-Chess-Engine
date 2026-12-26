@@ -222,13 +222,17 @@ inside the games of a match 96.5 %. The Rust engine is still slower than Stockfi
 held-out positions with one thread, where it is at parity. The packages for AVX2 and SSSE3 were
 not measured in this round. See the [ninth round](PERFORMANCE_REVIEW.md#ninth-round-after-the-update-to-stockfish-081a29c1).
 
-The tenth round (26 December 2026) measured the same programs again with more pairs. With one
-thread it got 98.3 % on the bench positions, 99.5 % and 99.7 % on two sets of held-out positions,
-98.7 % on middle games and 96.0 % on endgames. With four threads it got 97.4 % and 100.0 % /
-98.9 %, with eight 98.3 % and 98.9 % / 98.8 %. It kept no change. The carried state was faster
-only in the default code layout. The branchless rows of the network were 0.3 to 0.5 % faster
-with one thread in every layout, but 0.6 % slower with eight threads on held-out positions. See
-the [tenth round](PERFORMANCE_REVIEW.md#tenth-round-code-placement-controls).
+The tenth round (26 December 2026) measured the same programs again with more pairs. As a share
+of Stockfish's nodes per second, the Rust engine reached:
+- with one thread, 98.3 % on the bench positions, 99.5 % and 99.7 % on two sets of held-out
+  positions, 98.7 % on middle games and 96.0 % on endgames;
+- with four threads, 97.4 % on the bench positions and 100.0 % and 98.9 % on the held-out sets;
+- with eight threads, 98.3 %, 98.9 % and 98.8 %.
+
+The round kept no change. The carried state was clearly faster only in the default code layout.
+The branchless rows of the network were 0.3 to 0.5 % faster on the bench positions with one
+thread in every layout, but 0.6 % slower with eight threads on held-out positions. See the
+[tenth round](PERFORMANCE_REVIEW.md#tenth-round-code-placement-controls).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
