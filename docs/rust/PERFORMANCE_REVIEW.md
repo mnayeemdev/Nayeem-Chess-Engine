@@ -2406,13 +2406,14 @@ and the search's wrapper of the evaluation (-7 and -11).
   In both engines the loads of the two non-pawn entries carry 75 to 85 % of the wait of the four
   correction loads. That fits the split lines, but also late prefetches: the non-pawn keys change
   on most moves, so their bundles are more often in lines that are not yet in the cache. A
-  candidate prefetched the line of the entry that is read (below). In its profile the wait at
-  those loads fell by about 5 ms per run (about 0.15 %): part of the wait, not most of it.
+  candidate prefetched the line of the entry that is read (below). In its profile the wait of
+  the correction code fell by about 5 ms per run (about 0.15 %), most of it at those loads: part
+  of the wait, not most of it.
 
 ### Threads (agent B)
 
 No cost per node that only the Rust engine has with several threads was found. The profiles ran
-while other programs used 30 to 38 % of the processor; only shares are compared.
+while other programs used 14 to 38 % of the processor; only shares are compared.
 - Neither engine has a locked instruction per node. Their shared data per node are the same (the
   transposition table, the shared continuation history, the pawn history and the correction
   values, with the same sizes and prefetches), and both write their node counter with a plain
@@ -2441,12 +2442,13 @@ while other programs used 30 to 38 % of the processor; only shares are compared.
   459 against 489) and 3.5 to 9 % fewer for 99 %. It needs about as many pages of 4 KB at 90 %, and
   slightly more at 99 % (27 to 32 against 23 to 25). Code for panics and other
   rare paths is 0.7 to 0.9 % of the hot bytes, so there is nothing to gain by moving it out.
-- **Inlining:** what LLVM keeps apart and GCC inlines was all tried before (the network's evaluation,
-  `MovePicker::next`, `undo_move`, the sort).
+- **Inlining:** what LLVM keeps apart and GCC inlines was all tried before (the network's
+  evaluation, `MovePicker::next`, `undo_move`, the sort).
 - **Alignment:** no hot vector access to the transposition table, the histories or the network's
-  data can split a cache line. Stockfish aligns some of them to pages, the Rust engine to 64
-  bytes. The attack tables are read only with scalar 8-byte loads. A rare split load in
-  `write_ranked` gets under 0.05 % of the samples.
+  data can split a cache line. Both engines align the table and the histories to pages; the
+  network's data Stockfish aligns to pages, the Rust engine to 64 bytes. The attack tables are
+  read only with scalar 8-byte loads. A rare split load in `write_ranked` gets under 0.05 % of the
+  samples.
 - **Prefixes that change the length of an instruction** (16-bit constants, which slow down the
   decoder): 26 in the Rust engine, none in code with samples; 182 in Stockfish's GCC build, 40 of
   them in its search and in making moves. What they cost Stockfish was not measured.
@@ -2474,7 +2476,7 @@ Pairs that count in brackets where fewer than 10.
   first version (`54f45699`). The screened version (`681cc41c`) changes only the order of the
   fields of `Position`; it passed the other checks and gave the same bench in all three layouts.
 - The agents' profiles had estimated 0.1 to 0.2 % for the prefetch and 0.1 to 0.4 % for the state.
-  With intervals of ±0.4 to 1 %, the screenings were too coarse to show a gain of that size, and
+  With intervals of ±0.4 to 1.3 %, the screenings were too coarse to show a gain of that size, and
   their point estimates gave no sign of one. The state's 0.9891 on the endgames is not
   significant, but it gives no reason to go on; the tenth round's 512-byte version was also slower.
 - They stay on their branches.
@@ -2490,7 +2492,7 @@ virtual machine's mean was 0.94 to 2.64 logical processors, with single samples 
 it was often 0.5 to 0.75 in the gate's checks just before. Only the first half of ho5, with one
 thread, was quiet (0.66 on average). These counters cannot tell whether the virtual machine
 worked more during the sets, or whether its usual work took more processor time while the
-engines filled the performance cores. By the plan, the stages that needed quiet sets are
+engines filled the performance cores. By the plan, the parts that needed quiet sets are
 therefore not done. The figures below were measured after a passed gate and pass the load rule
 per pair, but they are not quiet. A supplementary condition was declared at 22:38, after the first
 two chunks: it keeps the chunks where the gate's check right before and the first check after both
@@ -2520,8 +2522,9 @@ the same way, 8 pairs per set; pairs that count in brackets where fewer than 8:
   sessions: bench 1.0041 (1.0026 to 1.0056), ho40 1.0031 (1.0013 to 1.0048), 60 pairs each.
 - At 23:30 the second session Q2 and the third session with one thread were dropped. No set of Q1
   had been quiet, the gate stayed shut for long stretches, and the loss on ho40 with eight threads
-  was back. Without quiet sets the plan's rule for several threads (no quiet set with its interval
-  entirely below 1) could not pass. The time went to the third layout and the baseline.
+  was back. Without quiet sets the plan's rule for several threads (no set's interval, pooled
+  over the quiet sets, entirely below 1) could not pass. The time went to the third layout and the
+  baseline.
 - **Decision:** not accepted. The plan foresaw that without quiet sets the rows stay rejected as
   in the tenth round. Its condition for rejecting them for good, a quiet ho40 with eight threads
   entirely below 1, was not formally reached, since no set was quiet. The loss appeared in all
@@ -2547,13 +2550,12 @@ builds as in the tenth round; Student t intervals over the pairs that count):
 - **Identical programs:** the same program against itself on ho40 with eight threads gave 0.9987
   (0.9946 to 1.0028; 5 pairs) on sibling processors. On whole cores the set did not count (4 of 6
   pairs; all pairs 0.9972, 0.9906 to 1.0038). So neither slot is favoured by more than about half a
-  percent on sibling processors. On whole cores the set did not count, and its interval allows
-  0.9 %.
+  percent on sibling processors; on whole cores the interval allows 0.9 %.
 
 **One thread against several.** On the same work per position (ho40 with 500,000 nodes),
 the ratio with four threads divided by the ratio with one is 0.9926 (0.9765 to 1.0090), and with
 eight on sibling processors 0.9959 (0.9816 to 1.0103) (Welch). No loss with more threads is
-shown. With only 5 pairs with one thread the intervals are ±1.5 % wide, so a loss of up to 2.3 %
+shown. With only 5 pairs with one thread the intervals are ±1.5 % wide, so a loss of up to 2.4 %
 with four threads or 1.8 % with eight could still hide in them. By the plan, which counted only
 quiet sets, this analysis is not done.
 
@@ -2631,10 +2633,10 @@ branches are in `dist/perf-round11-20261226/`.
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
   The goal of #19, 1 % faster than Stockfish, needs (tenth and eleventh rounds) about 1.3 to 1.8 %
   more on the held-out positions with one thread and 1 to 3 % with several, 2.7 to 4.7 % on the
-  bench positions, 2.3 % on middle games, 5.2 % on endgames and 4.7 % inside games. Against the same C++
-  built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
-  round; it was not measured again. It is spread over search, making moves, the history tables
-  and small helpers. To narrow it further, the hot functions would have to be compared
+  bench positions, 2.3 % on middle games, 5.2 % on endgames and 4.7 % inside games. Against the
+  same C++ built with Clang, the gap was about 6 % with one thread and 9 % with eight before the
+  second round; it was not measured again. It is spread over search, making moves, the history
+  tables and small helpers. To narrow it further, the hot functions would have to be compared
   instruction by instruction, or measured with hardware counters (branch misses, cache misses).
   These counters need administrator rights on Windows or a Linux system with `perf`; neither
   was available in the fifth to seventh rounds. The seventh round found the network at parity and
