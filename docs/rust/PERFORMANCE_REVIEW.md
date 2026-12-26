@@ -2040,6 +2040,271 @@ positions and 0.4 to 0.9 % on the held-out positions. Inside the games of this e
 The scripts, the measurements, the notes and the patches of the candidate branches are in
 `dist/perf-round9-20261225/`.
 
+## Tenth round: code-placement controls
+
+26 December 2026, 05:10 to 11:00. The code, the builds and the reference are those of the ninth
+round: the Rust engine of `master` `c96bc57f` (Rust code identical to `0556e29b`; a new build of
+`master` differs from the measured one only in the embedded commit id) against official Stockfish
+`081a29c1` with GCC 16.2.0 PGO for AVX-VNNI, both with `nn-36f9fbc7c134.nnue`, bench 2753196.
+Upstream was still at `081a29c1`. The plan, with its acceptance rules, was written and its SHA-256
+recorded before the first measurement. Changes of the procedure came later; they are recorded in
+it with their times and described below.
+
+**What was new.** A candidate that reached the confirmation was built in three code layouts:
+- the default flags;
+- `-C llvm-args=-align-all-functions=6` (f6);
+- f6 plus `-align-all-nofallthru-blocks=5` (b5).
+
+Each build was measured against the unchanged program built the same way. The same program in
+another layout is the control for where the code lies in memory, which the eighth round's A/A
+runs with identical programs could not give. A candidate was accepted only if:
+1. the bench positions and ho40 count (load rule below) in at least two sessions;
+2. the interval of all layouts and sessions together lies above 1 on the bench positions and on
+   ho40;
+3. in each layout the point estimate is above 1 on the bench positions and on ho40;
+4. no other set has its interval entirely below 1: the endgames (all layouts together), the
+   middle games, the older held-out set and the replays (default layout), four and eight threads;
+5. the checks pass.
+
+Before that, a screening in the default layout decided which candidates went on (below).
+
+There was also a new held-out set (ho40: 40 lines of the UHO book not in the older set, drawn
+with a fixed seed, never used to develop or profile a candidate) and replays of three games of
+the ninth round's match against Stockfish with 100,000 nodes per move, the hash and the histories
+carried over between the moves as in a game.
+
+**Computer and load.** The same laptop.
+- From about 05:35 to 05:41 the owner's ChessBase ran an analysis with 29 threads on 20 to 25
+  logical processors.
+- The owner's WSL virtual machine used up to 11 logical processors in phases. From about 07:00
+  to 08:00 it used 4.5 to 10 at every check.
+- A gate checked the load before each chunk of measurements. From 05:20 it checked only the
+  virtual machine (below one logical processor in three samples of 2 seconds). From 05:40 it also
+  checked the owner's engines (below half of one) and the free memory (at least 2.5 GB). From 07:30
+  it took 16 seconds, with the virtual machine below one logical processor on average and never
+  above 2.5. The baseline, the first session of the carried state and the first three screenings
+  ran under the weaker gates.
+- A gate sees only the start of a chunk; the load can rise during it. The load rule below catches
+  the runs that this disturbs.
+- During every chunk a monitor recorded this load and the clock of the measured processors.
+- The temperature of the processor cannot be read without administrator rights.
+
+**Rule for the load.** As in the ninth round per run: with one thread at least 85 % of the wall
+time as processor time; with four and eight threads 2.9 to 3.65 and 6.7 to 7.6 processors. New,
+fixed at 05:27 and 05:40, after the first chunks of the baseline and before any data of a
+candidate existed (they also apply to the baseline):
+- **Per pair:** the rule is applied per pair instead of per set. A pair counts if its four runs
+  pass, and a set counts if at least 70 % of its pairs do; only those pairs are used. In the
+  first chunk a few disturbed runs had made whole sets of ten pairs worthless: three runs in two
+  pairs on the bench positions, three in two pairs on the middle games, and every run on logical
+  processor 2 on the endgames.
+- **One repeat:** a set that does not count may be repeated once in the same session.
+
+Later, with four threads, the upper limit of 3.65 processors excluded runs that got slightly more
+(up to 3.71): the first attempt of the carried state on the bench positions and both attempts of
+the threat rows there. The rule stayed as written.
+
+### Against Stockfish 081a29c1, again
+
+The baseline of the ninth round rested on 5, 4 and 3 pairs. Rust engine against Stockfish
+`081a29c1`, Student t intervals over the pairs that count:
+
+| Threads | Positions | Tenth round | Pairs | Ninth round |
+| --- | --- | --- | --- | --- |
+| 1 | bench | 0.983 (0.976 to 0.990) | 8 | 0.981 (0.964 to 0.998) |
+| 1 | held out (uho40) | 0.995 (0.984 to 1.006) | 10 | 1.000 (0.992 to 1.009) |
+| 1 | new held-out set (ho40) | 0.997 (0.990 to 1.005) | 10 | |
+| 1 | 40 middle games | 0.987 (0.975 to 0.999) | 8 | 0.989 (0.984 to 0.994) |
+| 1 | 40 endgames | 0.960 (0.953 to 0.967) | 10 | 0.961 (0.951 to 0.972) |
+| 1 | replays of three match games | 0.972 (0.970 to 0.974) | 5 | |
+| 4 | bench | 0.974 (0.944 to 1.004) | 5 | 0.971 (0.941 to 1.001) |
+| 4 | held out (uho40) | 1.000 (0.981 to 1.020) | 6 | 0.996 (0.979 to 1.013) |
+| 4 | new held-out set (ho40) | 0.989 (0.969 to 1.010) | 5 | |
+| 8 | bench | 0.983 (0.977 to 0.989) | 6 | 0.972 (0.962 to 0.983) |
+| 8 | held out (uho40) | 0.989 (0.983 to 0.995) | 6 | 0.991 (0.985 to 0.996) |
+| 8 | new held-out set (ho40) | 0.988 (0.985 to 0.991) | 5 | |
+
+- **Endgames:** the first two attempts did not count. In the first, the engine on logical
+  processor 2 got only 60 to 74 % of a processor in every round, whichever engine it was; the
+  second ran during ChessBase's analysis. The third attempt goes beyond the one repeat and is
+  shown for information.
+- **The same program against itself:**
+  - with one thread 1.001 (0.998 to 1.003) on the bench positions and 0.999 (0.995 to 1.002) on
+    ho40;
+  - with four threads 1.000 (0.979 to 1.020).
+- **Inside games:** the ninth round's 0.965 (0.956 to 0.973) inside its 400-game match was
+  recomputed from the PGN files and confirmed. The replays of three of its games, each engine on
+  its own processor, give 0.972. The eighth round also found the replays faster than the match
+  games, by 1.7 to 3.1 points with other code; here the difference is 0.7 points.
+- **Against the ninth round:** the intervals of the two rounds overlap in every row. With one
+  thread the Rust engine is at parity on the held-out sets, 1 to 2 % slower on bench positions
+  and middle games, and 4 % slower on endgames.
+
+### The carried state with three layouts
+
+The candidate of the ninth round (`exp/r9a-search`, one file: the carried part of the state is
+changed in the next state instead of a copy on the stack) in three sessions, at 06:02, 08:12 and
+09:03, against the unchanged program in the same layout. Each session had 10 pairs per set and
+layout. Every set counted, the four-thread bench set only in its repeat.
+
+| Positions | Default | f6 | b5 | All |
+| --- | --- | --- | --- | --- |
+| bench | 1.0066 (1.0024 to 1.0109) | 1.0009 (0.9970 to 1.0047) | 0.9995 (0.9960 to 1.0030) | 1.0023 (1.0000 to 1.0045) |
+| ho40 | 1.0036 (0.9994 to 1.0078) | 1.0002 (0.9965 to 1.0039) | 1.0004 (0.9963 to 1.0046) | 1.0013 (0.9991 to 1.0036) |
+| 40 endgames | 1.0041 (0.9970 to 1.0112) | 1.0024 (0.9991 to 1.0058) | 1.0019 (0.9990 to 1.0050) | 1.0028 (1.0001 to 1.0055) |
+
+- **Only in the default layout:**
+  - one thread: 40 middle games 1.0054 (1.0029 to 1.0079), the older held-out set 1.0054
+    (1.0025 to 1.0084), the replays 1.0083 (1.0014 to 1.0153);
+  - four threads (session 1, bench and ho40): 1.0099 (0.9926 to 1.0275, 5 pairs) and 1.0021
+    (0.9788 to 1.0260, 6 pairs);
+  - eight threads (session 1): 1.0041 (0.9965 to 1.0118, 6 pairs) and 1.0008 (0.9974 to 1.0042,
+    5 pairs).
+- **The layout alone:** the unchanged program in layout f6 against the default gave 0.988
+  (0.977 to 0.999) on the bench positions and 0.997 (0.987 to 1.008, 9 pairs) on ho40. In b5 it
+  gave 1.002 (0.995 to 1.008) and 0.998 (0.989 to 1.006). Where the code lies moves the speed
+  by up to 1.2 %, more than the effect sought.
+- **Decision:** not accepted. Rule 3 fails on the bench positions, where the point estimate of
+  layout b5 is below 1. Rule 2 fails on ho40, where the interval of all layouts includes 1.
+- **Interpretation:** the clear gain appears only in the default layout. That fits an effect of
+  where the code lies, which alone moves the speed by up to 1.2 %; the data cannot separate it
+  from an interaction of the change with the layout. The ninth round's late sessions, about
+  0.3 %, used the default layout. Over all layouts, the bench positions and the endgames are 0.2
+  to 0.3 % faster, with intervals at the edge of 1.
+- **Agent A's profiles, with a hypothesis:** on the bench positions (two and three profiles) the
+  stall line of the copy is gone (112.5 ms of a run of 12,300 ms; on the endgames 34.6 ms of
+  3,075 ms). But the share of making moves stays the same (7.68 against 7.67 %), because
+  `update_piece_threats` grows from 3.55 to 4.17 % of the samples, on the table loads of the
+  slider rays. Agent A's interpretation: while the processor waited for the copy, it had already
+  started loads that are paid anyway. So few profiles cannot separate this from the variation
+  between runs.
+
+### Other candidates
+
+Screening in one session (default layout, one thread, bench, ho40 and endgames, 10 pairs each).
+A candidate went on only if the mean of the three ratios was at least 1.003 and no interval lay
+entirely below 1.
+
+| Candidate | bench | ho40 | 40 endgames | Result |
+| --- | --- | --- | --- | --- |
+| Target gnullvm without PGO, against rs9 (reference only) | 0.9920 (0.9856 to 0.9985) | 0.9971 (0.9900 to 1.0044) | 1.0005 (0.9932 to 1.0078) | |
+| PGO (gnullvm, training of `scripts/rust_pgo.py`) against the same build without | 0.9865 (0.9778 to 0.9952; 9) | 0.9806 (0.9757 to 0.9856) | 1.0026 (0.9982 to 1.0070) | rejected: slower |
+| States aligned to 512 bytes, so that a shift replaces a multiplication by 296 (repeat; the first was disturbed) | 0.9928 (0.9880 to 0.9977) | 0.9929 (0.9861 to 0.9997) | 0.9937 (0.9869 to 1.0006) | rejected: slower |
+| `undo_move` inlined into the move loop (`exp/r9a-undo`) | 0.9963 (0.9848 to 1.0078) | 0.9893 (0.9653 to 1.0139; 8) | 0.9951 (0.9890 to 1.0012; 7) | rejected |
+| `compute_threats` stores into the state (`exp/r9a-threats`) | 1.0025 (0.9981 to 1.0070) | 1.0025 (0.9938 to 1.0112; 9) | 0.9999 (0.9968 to 1.0029) | rejected |
+| Changed threat rows without branches (`exp/r9c-rows`) | 1.0076 (1.0033 to 1.0119; 9) | 1.0034 (0.9959 to 1.0110; 8) | 0.9984 (0.9959 to 1.0010; 8) | confirmation |
+
+Ten pairs unless a smaller number of pairs that count is given.
+
+- **Transposition-table writes:** the entry was not written when nothing changes (`exp/r9b-tt`).
+  It was screened with four threads, 0.994 (0.981 to 1.008) on the bench positions and 0.999
+  (0.991 to 1.007) on ho40, and with eight, 0.999 (0.996 to 1.002) and 0.999 (0.996 to 1.002),
+  6 or 7 pairs. Rejected. Agent B's counts explain it: it skips 1.0 to 2.2 % of the writes with
+  one thread (0.009 to 0.016 per node) and 3.2 % with four.
+- **Not screened:**
+  - inlining the sort of the moves, which PGO does: only if PGO had been faster;
+  - packing the board after `set_extra_bitboards`: its stall is gone in the profile, but the time
+    moves to the code before it;
+  - the hybrid update of the ninth round: it is built on the rejected one-pass refresh.
+- **Upstream:** Stockfish PR 7505, a speedup without functional change, is only for
+  processors with AVX-512 (all of it is inside `#ifdef USE_AVX512ICL`); this computer has none.
+
+**Threat rows without branches.** The idea is from Viren6's speed branch of Stockfish (`70175f42`),
+which is not in official Stockfish. The sixth round had rejected a branch-free push of these rows
+as not reproducible, on code that the seventh round rewrote. Two further sessions at 09:36 and
+10:35 in the three layouts:
+
+| Positions | Default | f6 | b5 | All |
+| --- | --- | --- | --- | --- |
+| bench | 1.0048 (1.0017 to 1.0079) | 1.0047 (1.0021 to 1.0073) | 1.0028 (1.0002 to 1.0053) | 1.0041 (1.0026 to 1.0056) |
+| ho40 | 1.0029 (1.0006 to 1.0053) | 1.0062 (1.0029 to 1.0095) | 1.0000 (0.9968 to 1.0033) | 1.0031 (1.0013 to 1.0048) |
+| 40 endgames | 1.0018 (0.9989 to 1.0046) | 1.0010 (0.9984 to 1.0037) | 0.9961 (0.9938 to 0.9984) | 0.9996 (0.9981 to 1.0012) |
+
+- **One thread, default layout:** 40 middle games 1.0035 (1.0005 to 1.0066), the older held-out
+  set 1.0029 (0.9980 to 1.0078), the replays 1.0042 (1.0010 to 1.0075).
+- **Eight threads:** with the two engines on the two logical processors of the same cores, ho40
+  gave 0.9938 (0.9929 to 0.9947, 6 pairs). The first attempt had 3 of 6 pairs outside the range
+  of processor time and gave 0.9949 (0.9922 to 0.9976) over all pairs. The bench positions gave
+  0.992 (0.981 to 1.003, 5 pairs).
+- **Load:** the four- and eight-thread sets ran while the virtual machine used 1.2 to 2.5 logical
+  processors (median of a chunk; up to 7). Their pairs passed the load rule.
+- **Four threads:** ho40 gave 0.983 (0.950 to 1.018). The bench set did not count twice, because
+  its runs got more than 3.65 processors; over all pairs it gave 1.011 and 1.006.
+- **Decision:** not accepted. Rules 1 to 3 pass. Rule 4 fails, because of the significant loss
+  with eight threads. With one thread the bench positions are 0.3 to 0.5 % faster in every
+  layout, ho40 0.0 to 0.6 %, and the endgames are not faster (b5 0.4 % slower). Rule 4 judges the
+  endgames over all layouts together (0.9996), so b5 alone did not decide it.
+- **A possible explanation, not tested:** the change trades branch misses for more work (every
+  row is written twice and prefetched, also when it is no feature). With eight threads the two
+  engines run on the two logical processors of the same cores. There the other thread can use the
+  time of a branch miss, but the extra work costs both. The carried state, measured the same way,
+  gave 1.001 there. Since these sets ran under the load above, the rows would need a measurement
+  with eight threads on a quiet computer before they are tried again.
+- **Correctness:** the change passes the local checks: `cargo fmt`, clippy, the unit tests, the
+  bench, `tests/nayeem.py` and the differential test against the C++ engine of `master` (without
+  its tablebase part). It did not run in the CI. It stays on its branch.
+
+### Profiles
+
+Agents A and B profiled under the same lock as the measurements; agent C worked from listings
+and the profiles of the ninth round. Single profiles vary by about 2 %.
+- **Endgames against Stockfish (agent B)**, ms per run on the 40 endgames and on the 42 late
+  positions of the eighth round:
+  - the network +27 / +34;
+  - making moves (position and the search's wrapper) +63 / +67;
+  - the move picker +29 / +18;
+  - move generation +16 / +25;
+  - the search's own lines +19 / +16;
+  - the correction values +9 / +11;
+  - the history updates +13 / +3;
+  - `update_piece_threats` and `see_ge` at parity;
+  - the transposition table 13 / 17 ms faster in Rust.
+
+  Of the differences found in the machine code, one was new: the index of each state is
+  multiplied by its size, 296 bytes. The alignment to 512 bytes above tested it. The others were
+  tried before:
+  - the length of the move list is reloaded after each store (eighth round);
+  - the same in the list of changed threats (23 December);
+  - the frame of `MovePicker::next` (seventh and eighth rounds).
+
+  No branch where Stockfish has none was found.
+- **Bounds checks (agent C):** 245 calls of `panic_bounds_check` and 111 of `slice_index_fail`
+  in the program. Every check made per node is one compare and branch on values already in
+  registers (or on a length loaded from the first-level cache), never taken. In the listings
+  agent C found none that prevents vectorisation or forces a reload. Together they are estimated
+  below 0.1 %.
+- **What PGO changes (agent C):** it inlines the sort of the moves into the move picker, the
+  network's evaluation into the search's `evaluate`, and four small helpers into the search. The
+  engine's code shrinks from 341,280 to 323,918 bytes. The result is slower (above). The gnullvm
+  target alone gives the hot functions the same size as the gnu target.
+
+### Result
+
+No change is accepted; the measured program stays that of `master`. Against Stockfish
+`081a29c1`, the Rust engine reaches (from the baseline above):
+- with one thread, 0.983 on bench positions, 0.995 and 0.997 on the two held-out sets, 0.987 on
+  middle games, 0.960 on endgames and 0.972 in replays of match games;
+- with four threads, 0.974 on bench positions and 1.000 / 0.989 on the held-out sets;
+- with eight threads, 0.983 and 0.989 / 0.988;
+- inside games, 0.965.
+
+To reach 1.01 it still needs:
+- about 1.3 to 1.5 % on held-out positions with one thread, 1 to 2.1 % with four threads, and
+  2.1 to 2.2 % with eight;
+- 2.7 to 3.7 % on bench positions;
+- 2.3 % on middle games;
+- 5.2 % on endgames;
+- 3.9 % in the replays and 4.7 % inside games.
+
+Two lessons for later rounds:
+- **Placement:** with one layout, effects below about 1 % cannot be told apart from where the code
+  lies.
+- **Branch-free code:** it should also be measured with two threads sharing a core, on a quiet
+  computer.
+
+The scripts, the measurements, the notes and the patches of the candidate branches are in
+`dist/perf-round10-20261226/`.
+
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
@@ -2049,10 +2314,11 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   differed. Most likely this comes from where the code lies in memory. Hardware counters could
   confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
   exception on 23 December 2026.
-- **Against official Stockfish with GCC PGO** at Stockfish `081a29c1` after the ninth round:
-  at parity on the held-out positions and 1.9 % slower on the bench positions with one thread,
-  3.9 % on endgames, 2.8 to 2.9 % on the bench positions and 0.4 to 0.9 % on the held-out
-  positions with four and eight threads. Before that, **1 to 3 % slower** at Stockfish
+- **Against official Stockfish with GCC PGO** at Stockfish `081a29c1` after the tenth round,
+  with more pairs than the ninth: at parity on the held-out positions (0.995 and 0.997) and
+  1.7 % slower on the bench positions with one thread, 1.3 % on middle games, 4.0 % on endgames,
+  1.7 to 2.6 % on the bench positions and 0 to 1.2 % on the held-out positions with four and
+  eight threads (the ninth round: 1.9 %, 1.1 %, 3.9 %, 2.8 to 2.9 % and 0.4 to 0.9 %). Before that, **1 to 3 % slower** at Stockfish
   `eddeb1ef` after the seventh round (1.3 to 3.2 % with one thread, 1.1 to 2.8 % with four,
   1.5 to 3.2 % with eight; the eighth round measured 0.9 to 2.0 % with one thread, 0.6 to 3.4 %
   with four and 2.7 to 6.0 % with eight, with wider intervals, and changed nothing), after 2 to
@@ -2060,9 +2326,9 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   after the sixth round, after 2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
   again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
-  The goal of #19, 1 % faster than Stockfish, needs (ninth round) about 1 % more on the held-out
-  positions with one thread and 1.5 to 2 % with several, 3 to 4 % on the bench positions, 2 % on
-  middle games, and 5 % on endgames and inside games. Against the same C++
+  The goal of #19, 1 % faster than Stockfish, needs (tenth round) about 1.3 to 1.5 % more on the
+  held-out positions with one thread and 1 to 2.2 % with several, 2.7 to 3.7 % on the bench
+  positions, 2.3 % on middle games, 5.2 % on endgames and 4.7 % inside games. Against the same C++
   built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
   round; it was not measured again. It is spread over search, making moves, the history tables
   and small helpers. To narrow it further, the hot functions would have to be compared
@@ -2081,7 +2347,9 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   of more than about 1 %. In the ninth round's reference match against Stockfish `081a29c1` it
   searched 96.5 % (95.6 to 97.3 %) of Stockfish's nodes per second.
 - **PGO** gives the C++ baseline 3 to 6 % with GCC, but nothing measurable with Clang, and
-  nothing measurable for Rust, see [above](#profile-guided-optimization). What GCC's PGO
+  nothing measurable for Rust in the earlier rounds, see [above](#profile-guided-optimization).
+  In the tenth round a PGO build with the gnullvm target was 1.4 and 1.9 % slower on the bench
+  and held-out positions than the same build without PGO. What GCC's PGO
   achieves would have to be found and reproduced in the code itself.
 - **Done since the second round:**
   - the sorting of the moves and the wait of the history prefetches (third round);
@@ -2094,13 +2362,19 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   - the start of a search with several threads, the layout of the data shared by the threads
     (apart from the writes to the transposition table), the tiles of the network and its affine
     layers (ninth round).
-- **Left by the ninth round** for a quiet computer: the four candidates of the search, the hybrid
-  update and the branchless rows of the network (the hybrid update was built on top of the
-  rejected one-pass refresh and would have to be rebuilt alone) and the transposition-table
-  writes (see its table); the carried state, about 0.3 % in three late sessions, would need more
-  pairs and a control for the placement of code on a quiet computer;
-  the move generation (+11.5 ms of 3,075 in the endgame profile on the quiet machine, needs a new
-  idea after the eighth round); the correction values (+17 ms on the bench positions).
+- **Left by the tenth round.** It tested the carried state, the branchless rows, the
+  transposition-table writes, `undo_move` inlined and the stored threats, and kept none of them
+  (see its tables). Left:
+  - the hybrid update, which would have to be rebuilt without the rejected one-pass refresh;
+  - the packing of the board after `set_extra_bitboards` (`exp/r9a-pack`, and `exp/r10a-pack` on
+    top of the carried state), not screened;
+  - the move generation (+16 to +25 ms per run in the endgame profiles; it needs a new idea after
+    the eighth round);
+  - the correction values (+9 to +11 ms per run in the endgame profiles, +17 ms on the bench
+    positions in the ninth round);
+  - the branchless rows gain 0.3 to 0.5 % on the bench positions with one thread in every
+    layout (0 to 0.6 % on ho40, nothing on endgames). A version that does not lose with eight
+    threads, measured on a quiet computer, would be a new candidate.
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
   in new profiles against Stockfish `a41917b9`, and its two candidates were not kept. The sixth
   round kept the inlining of three helpers of the search and rejected three other candidates.
@@ -2108,13 +2382,18 @@ The scripts, the measurements, the notes and the patches of the candidate branch
   symbol tables of the two engines.
 - **Third round:** The three other changes whose intervals were
   entirely above 1 alone gave nothing on top of the kept changes, or made them slower.
+- **Placement of code.** The same program built with other alignment flags was up to 1.2 %
+  slower (tenth round). A gain below about 1 % in one build can come from the placement alone,
+  so candidates need builds in several layouts.
 - **Busy computer.** With both engines running at the same time, gains of 0.5 % can be shown
   even while other programs run: the intervals of 20 pairs of rounds with one thread are ±0.2 to
   0.4 % wide. This method does not show effects that depend on an otherwise idle processor,
   such as the higher clock with one active core. Run one after the other, `tests/speed.py` gave
   intervals of ±0.55 to 2 % in 40 rounds, ±0.65 to 1.25 % in 100. This holds for a moderate
   load: in the ninth round a virtual machine that used 4 to 8 logical processors made the
-  sessions unusable even with this method (intervals of ±1 to 3 % in 10 pairs).
+  sessions unusable even with this method (intervals of ±1 to 3 % in 10 pairs). In the tenth
+  round an analysis of the owner with 29 threads made a chunk worthless; a check of the load
+  before each chunk and the load rule per pair kept such runs out.
 
 Limits of this review:
 - one computer, a laptop whose clock depends on temperature;
