@@ -2618,15 +2618,15 @@ that decide were made only by the lead; the agents' profiles and diagnostic timi
 lock, with one slip of 2 seconds by agent C during a job of agent A that only built and counted
 nodes.
 
-The computer was busy all day: the owner's virtual machine used 0.4 to 4.8 logical processors,
-a browser 1.2 to 2.8, and for a while another program's engine match 2 to 2.6. Every chunk ran
-under the tenth round's gate (the virtual machine below one processor on average over 16
-seconds). The eleventh round's quiet gate was logged before each chunk and let 8 of 13 chunks
-pass, but by the eleventh round's rule per set no set with several threads was quiet (the
-virtual machine used 1.1 to 2.9 processors on average during them), and of the one-thread sets
-that count only bench was. The per-pair load
-rule decided which sets count. A first one-thread baseline at 11:00 did not count in any set,
-and a screening was stopped by Claude Code's memory guard and measured again from the start.
+The computer was busy all day: the owner's virtual machine used 0.4 to 4.8 logical processors, a
+browser 1.2 to 2.8, and for a while another program's engine match 2 to 2.6. Every chunk ran under
+the tenth round's gate (the virtual machine below one processor on average over 16 seconds). The
+eleventh round's quiet gate was logged before each chunk but did not decide. By the eleventh round's
+rule per set no set with several threads was quiet (the virtual machine used 1.1 to 2.9 processors
+on average during them); of the one-thread sets that count, bench was quiet in both sessions, ho40
+and glate43 only in session 2, and the endgames in neither. The per-pair load rule decided which
+sets count. A first one-thread baseline at 11:00 did not count in any set, and a screening was
+stopped by Claude Code's memory guard and measured again from the start.
 
 ### What profile-guided optimization does for Stockfish (agent A)
 
@@ -2678,8 +2678,9 @@ jumps (7.8 ms).
   same file made each engine faster by about 6.8 % than a byte-identical copy in another file
   (Rust 1.068, 1.045 to 1.092; Stockfish 1.067, 1.055 to 1.080). The ratio of the two gains is
   1.00 ± 2.5 %: both engines gain alike, which by itself predicts no difference between the
-  layouts, and a difference of 1 % on the Rust side lies within it. The twelfth round's baseline
-  again found whole cores 0.5 % worse on bench12 (0.9638 against 0.9689). When the two engines
+  layouts, and a difference of 1 % on the Rust side lies within it. In the twelfth round's
+  baseline whole cores were again lower on bench12 (0.9643 against 0.9689 in session 1, 0.9638
+  pooled over both sessions), but not significantly. When the two engines
   share each core, both lose this gain; with whole cores both keep it. Neither engine harms its
   sibling more than the other (0.999, 0.978 to 1.020).
 - Per-thread data (histories of about 2.9 MB, the accumulator stack, the 512 states of the
@@ -2688,7 +2689,7 @@ jumps (7.8 ms).
   The transposition table differs only in details that cost nothing measurable or were rejected
   before (`exp/r9b-tt`).
 - These were diagnostics on a heavily loaded computer, compared by processor time (by wall time
-  the intervals were ±5 to 10 %); no candidate.
+  the intervals were ±2 to 16 %); no candidate.
 
 ### Candidates
 
@@ -2717,24 +2718,27 @@ that does not count gets one repeat.
 
 Two sessions as planned, `rs9` against `sf9-vnni`, 10 pairs per set with one thread and 8 with four
 and eight threads; session 2 began 30 minutes after session 1 ended. Below, pooled over the sets
-that count; a set that did not count got one repeat (tag `-r2`).
+that count; each set that did not count got one repeat (tag `-r2`). The last two repeats of session
+2 ran after a restart of the computer.
 
 | Threads | bench (bench12 with 4 and 8) | ho40 | 40 endgames | glate43 |
 | --- | --- | --- | --- | --- |
 | 1 | 0.9803 (0.9779 to 0.9827; 20) | 1.0018 (0.9992 to 1.0044; 20) | 0.9603 (0.9577 to 0.9629; 20) | 0.9686 (0.9667 to 0.9705; 20) |
-| 4 | 0.9668 (0.9500 to 0.9839; 8, session 2) | 0.9979 (0.9843 to 1.0117; 8, session 1) | | |
+| 4 | 0.9668 (0.9500 to 0.9839; 8, session 2) | 0.9915 (0.9788 to 1.0043; 16) | | |
 | 8, siblings | 0.9689 (0.9666 to 0.9713; 8, session 1) | 0.9909 (0.9897 to 0.9920; 16) | | |
-| 8, whole cores | 0.9638 (0.9585 to 0.9691; 16) | did not count (0.9810 to 0.9829 over all pairs) | | |
+| 8, whole cores | 0.9638 (0.9585 to 0.9691; 16) | did not count (0.9736 to 0.9829 over all pairs) | | |
 
 - Per session, one thread: bench 0.9798 and 0.9809, ho40 1.0001 and 1.0034, endgames 0.9585
   and 0.9621, glate43 0.9680 and 0.9693. The one-thread sets of session 1 count only in their
   repeat: the first attempt at 11:00 did not count in any set.
 - With several threads, which sets counted depended on the session. With four threads bench12
-  counted only in session 2 and ho40 only in the repeat of session 1; with eight on siblings
-  bench12 did not count in session 2. ho40 on whole cores did not count in any of three attempts.
-  Most runs that failed used more processor time than the upper limits of 3.65 and 7.6 allow (up
-  to 3.72 and 7.72); the tenth round noted that 3.65 excluded runs of up to 3.71, and kept the
-  rule. In session 2, eight threads on siblings failed on runs below the lower limit (6.53).
+  counted only in session 2, and ho40 only in the repeats of both sessions; with eight on siblings
+  bench12 did not count in session 2, also not in its repeat. ho40 on whole cores did not count in
+  any of four attempts. Of the 77 runs with several threads that were outside the limits, 60 used
+  more processor time than the upper limits of 3.65 and 7.6 allow (up to 3.72 and 7.72; the tenth
+  round noted that 3.65 excluded runs of up to 3.71, and kept the rule), and 17, all with eight
+  threads in session 2, less than the lower limit (down to 5.50). The 40 one-thread runs that failed
+  were all in the first attempt at 11:00 and got too little.
 - None of the sets with several threads was quiet by the eleventh round's rule: the virtual
   machine used 1.1 to 2.9 processors on average during them.
 - Against the tenth round: 0.983, 0.997 and 0.960 with one thread on bench, ho40 and the
@@ -2830,7 +2834,7 @@ positions, 5.2 % on the endgames and 4.3 % on positions of real games with one t
     quiet computer); only a changed version is worth measuring again;
   - with each engine on four whole cores, the Rust engine was 0.5 to 1 % further behind than on
     sibling processors (eleventh and twelfth rounds). Both engines gain alike from a sibling that
-    runs the same file (twelfth round), so shared code alone does not explain it; within ±2.5 %
+    runs the same file (twelfth round), so shared code is not shown to explain it; within ±2.5 %
     the cause is not resolved;
   - the layout of branches: the Rust engine spends 6.5 % of its time on the endgames in blocks
     entered only by a taken jump, Stockfish's PGO build 2.5 % (twelfth round). The cold

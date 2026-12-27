@@ -266,28 +266,29 @@ of rounds for each set with one thread and 8 with four and eight threads, 95 % i
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
 | --- | --- | --- | --- | --- |
 | 1 | 98.0 % (97.8 to 98.3 %) | 100.2 % (99.9 to 100.4 %) | 96.0 % (95.8 to 96.3 %) | 96.9 % (96.7 to 97.1 %) |
-| 4 | 96.7 % (95.0 to 98.4 %), session 2 only | 99.8 % (98.4 to 101.2 %), session 1 only | not measured | not measured |
+| 4 | 96.7 % (95.0 to 98.4 %), session 2 only | 99.1 % (97.9 to 100.4 %) | not measured | not measured |
 | 8, the engines sharing each core | 96.9 % (96.7 to 97.1 %), session 1 only | 99.1 % (99.0 to 99.2 %) | not measured | not measured |
 | 8, each engine on four whole cores | 96.4 % (95.9 to 96.9 %) | did not count | not measured | not measured |
 
 With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
-each, and the 40 other positions are searched with 500,000 nodes each, with a hash of 64 MB. Sets
-that did not count got one repeat. The one-thread sets of the first session count only in their
-repeat, and with several threads some sets counted in only one session, as marked. The other
-positions with eight threads on whole cores did not count in any of three attempts (98.1 to 98.3 %
-over all pairs of rounds). Most runs that failed used more processor time than the upper limit
-allows. By the stricter rule of the previous round, none of the sets with several threads was run on
-a quiet computer: the virtual machine used 1.1 to 2.9 logical processors on average during them.
+each, and the 40 other positions are searched with 500,000 nodes each, with a hash of 64 MB. Each
+set that did not count got one repeat. The one-thread sets of the first session count only in their
+repeat, and two sets with several threads counted in only one session, as marked. The other
+positions with eight threads on whole cores did not count in any of four attempts (97.4 to 98.3 %
+over all pairs of rounds). The one-thread runs that failed got too little processor time; with
+several threads most failed runs got more than the upper limit allows. By the stricter rule of the
+previous round, none of the sets with several threads was run on a quiet computer: the virtual
+machine used 1.1 to 2.9 logical processors on average during them.
 
 The goal of #19, 1 % faster than the matching Stockfish, is not reached. With one thread the Rust
-engine is about 2 % slower than Stockfish on the bench positions, 4 % on the endgames and 3 % on
-the positions of real games, and at parity on the positions outside the bench; with eight threads
-3 to 4 % slower on the bench positions and 1 % on the others. Nothing is
+engine is about 2 % slower than Stockfish on the bench positions, 4 % on the endgames and 3 % on the
+positions of real games, and at parity on the positions outside the bench; with eight threads 3 to
+4 % slower on the bench positions and 1 % on the others (engines sharing each core). Nothing is
 claimed about playing strength: no games were played for it.
 
 The published packages of 11.1.0 are measured after the release, against Stockfish built for the
-same instructions; their figures are on the
-[release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
+same instructions; their figures will be added to the [release
+page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
