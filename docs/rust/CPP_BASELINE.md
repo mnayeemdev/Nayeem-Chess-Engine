@@ -10,7 +10,8 @@ below. Pull request #54 moves the reference to Stockfish `a41917b9` with the net
 `nn-c4ea7c94357a.nnue` and bench 2812857, tag `nayeem-cpp-baseline-20261224`, the C++ source of
 11.0.2. Pull request #67 moves it to Stockfish `3d0c5c22` and pull request #76 to `eddeb1ef`,
 with the same network and bench. Pull request #84 moves it to `081a29c1` with the network
-`nn-36f9fbc7c134.nnue` and bench 2753196, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
+`nn-36f9fbc7c134.nnue` and bench 2753196, the C++ source of 11.1.0, which is `src/` of the tag
+`v11.1.0`, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
 
 | | |
 | --- | --- |

@@ -197,7 +197,7 @@ class TestUci(unittest.TestCase):
             # The C++ engine, or the Rust port with its version number, which may have a
             # pre-release part such as "-dev"
             name = next(line for line in output if line.startswith("id name "))
-            version = r"11\.0(\.\d+)?(-[0-9A-Za-z.]+)?"
+            version = r"11\.\d+(\.\d+)?(-[0-9A-Za-z.]+)?"
             self.assertRegex(name, rf"^id name Nayeem ({version} )?Chess Engine( |$)")
             author = next(line for line in output if line.startswith("id author "))
             self.assertIn("Mohamed Nayeem", author)

@@ -4,18 +4,19 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
-## 11.0.3-dev, not released
+## 11.1.0, 27 December 2026
 
-What builds of `master` contain after
-[11.0.2](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.2). No packages are
-made from it; a release needs the decision of the owner.
+Both engines follow official Stockfish `081a29c1` of 25 December 2026, with its new network
+`nn-36f9fbc7c134.nnue`. `bench` is now 2753196, so 11.1.0 searches differently from 11.0.2. The
+owner decided on 27 December 2026 to publish it as a stable minor release (#91), with the same
+tests deferred as for 11.0.0, listed under "Still deferred". The C++ reference of 11.1.0 is
+`src/` of the same tag. Changes since
+[11.0.2](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.2):
 
-**Name.** Builds of `master` report "Nayeem 11.0.3-dev Chess Engine" (#68). The C++ reference
-keeps its Stockfish-style name.
-
-**Stockfish `3d0c5c22`** (#64, #67, #70). Six commits of Stockfish after `a41917b9`; the network
-and the bench (2812857) are unchanged. Three of them correct small bugs that were in both
-engines, and were ported to the Rust engine by hand:
+**Stockfish `3d0c5c22`** (#64, #67, #70). Six commits of Stockfish after `a41917b9`, with the
+network and the bench (2812857) of `a41917b9`. Three of them correct small bugs that were in
+both engines of 11.0.2, where they were listed as known limits, and were ported to the Rust
+engine by hand:
 
 - `1a257238`: a search with a node limit checks the limit from its first node. After an earlier
   search, `go nodes 1` searched several hundred nodes: after `go movetime 50`, with one thread,
@@ -57,24 +58,102 @@ new network:
 **UCI input** (#71). In the Rust engine a vertical tab now separates the words of a command, as
 it does in the C++ engine; before, it was read as part of a word.
 
-**Speed** (#19). Three small functions of the search, which LLVM kept apart, are now inlined, as
-GCC does with two of them in Stockfish. The search is unchanged. Against the build before, with
-one thread, the build for AVX-VNNI is 0.6 to 0.8 % faster and the package builds 0.1 to 0.4 %;
-with eight threads about 0.2 % on the held-out positions, and with four threads the
-measurements were too noisy to show it. Against official Stockfish `3d0c5c22` built with GCC
-and profile-guided optimization, the Rust engine reaches 96.5 % (bench positions) and 97.9 %
-(held-out positions) of its speed with one thread, 98.0 % with four (with a wide interval on the
-bench positions), and 94.9 % and 97.4 % with eight. It is still slower than
+**Speed, sixth round** (#19). Three small functions of the search, which LLVM kept apart, are
+now inlined, as GCC does with two of them in Stockfish. The search is unchanged. Against the
+build before, with one thread, the build for AVX-VNNI was 0.6 to 0.8 % faster and the package
+builds 0.1 to 0.4 %; with eight threads about 0.2 % on the held-out positions, and with four
+threads the measurements were too noisy to show it. Against official Stockfish `3d0c5c22` built
+with GCC and profile-guided optimization, the Rust engine reached 96.5 % (bench positions) and
+97.9 % (held-out positions) of its speed with one thread, 98.0 % with four (with a wide interval
+on the bench positions), and 94.9 % and 97.4 % with eight. It was still slower than
 Stockfish. See [the sixth round of the performance review](PERFORMANCE_REVIEW.md#sixth-round-after-the-update-to-stockfish-3d0c5c22).
 
 **Speed, seventh round** (#19). Two more changes without a change of the search: `gives_check` is
 inlined for the usual moves, and the rows of the changed threats of the network are collected as
-Stockfish does. Against the build before they make the build for AVX-VNNI 0.9 to 1.7 % faster
-with 1, 4 and 8 threads; with one thread the AVX2 code gains 1.3 to 1.8 % and the SSSE3 code 0.5
-to 0.8 %. A second session repeated the build for AVX-VNNI with one thread: 0.9 to 1.4 %. Against official Stockfish `eddeb1ef` built with GCC and profile-guided
-optimization, the build for AVX-VNNI reaches 96.8 to 97.2 % (bench positions) and 98.5 to 98.7 %
-(held-out positions) of its speed with one thread, 97.2 % and 98.9 % with four, and 96.8 % and
-98.5 % with eight. It is still slower than Stockfish. See [the seventh round of the performance review](PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef).
+Stockfish does. Against the build before they made the build for AVX-VNNI 0.9 to 1.7 % faster with
+1, 4 and 8 threads; with one thread the AVX2 code gained 1.3 to 1.8 % and the SSSE3 code 0.5 to
+0.8 %. A second session repeated the build for AVX-VNNI with one thread: 0.9 to 1.4 %. Against
+official Stockfish `eddeb1ef` built with GCC and profile-guided optimization, the build for AVX-VNNI
+reached 96.8 to 97.2 % (bench positions) and 98.5 to 98.7 % (held-out positions) of its speed with
+one thread, 97.2 % and 98.9 % with four, and 96.8 % and 98.5 % with eight. It was still slower than
+Stockfish. See [the seventh round of the performance
+review](PERFORMANCE_REVIEW.md#seventh-round-after-the-update-to-stockfish-eddeb1ef).
+
+**Speed, eighth to twelfth round** (#19). These rounds measured the speed inside games, on endgames,
+on positions from real games and with several threads, and tried further changes of the code and of
+its layout. Their candidates were rejected, so they changed no engine code. See [the performance
+review](PERFORMANCE_REVIEW.md#twelfth-round-what-pgo-does-the-state-index-and-hyperthreads).
+
+**Speed of 11.1.0.** Against official Stockfish `081a29c1` built with GCC 16.2 and profile-guided
+optimization, with the same network, on an Intel Core i9-14900HX with Windows 11, on 27 December
+2026. The Rust engine was built for AVX-VNNI from the same code as 11.1.0 except the version. Both
+engines ran at the same time, and their processors were swapped every round. Other programs were
+running: the owner's WSL virtual machine, a browser, and for a while another program's engine match;
+a pair of rounds counted only if both engines used the processor time expected for their threads,
+and a set only if 70 % of its pairs did. Share of Stockfish's nodes per second, pooled over two
+sessions, each with 10 pairs of rounds for each set with one thread and 8 with four and eight
+threads, with 95 % intervals:
+
+| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
+| --- | --- | --- | --- | --- |
+| 1 | 98.0 % (97.8 to 98.3 %) | 100.2 % (99.9 to 100.4 %) | 96.0 % (95.8 to 96.3 %) | 96.9 % (96.7 to 97.1 %) |
+| 4 | 96.7 % (95.0 to 98.4 %), session 2 only | 99.1 % (97.9 to 100.4 %) | not measured | not measured |
+| 8, the engines sharing each core | 96.9 % (96.7 to 97.1 %), session 1 only | 99.1 % (99.0 to 99.2 %) | not measured | not measured |
+| 8, each engine on four whole cores | 96.4 % (95.9 to 96.9 %) | did not count | not measured | not measured |
+
+With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
+each, and the 40 other positions are searched with 500,000 nodes each, with a hash of 64 MB. Each
+set that did not count got one repeat. The one-thread sets of the first session count only in their
+repeat, and two sets with several threads counted in only one session, as marked. The other
+positions with eight threads on whole cores did not count in any of four attempts (97.4 to 98.3 %
+over all pairs of rounds). The one-thread runs that failed got too little processor time; with
+several threads most failed runs got more than the upper limit allows. By the stricter rule of the
+previous round, none of the sets with several threads was run on a quiet computer: the virtual
+machine used 1.1 to 2.9 logical processors on average during them.
+
+The goal of #19, 1 % faster than the matching Stockfish, is not reached. With one thread the Rust
+engine is about 2 % slower than Stockfish on the bench positions, 4 % on the endgames and 3 % on the
+positions of real games, and at parity on the positions outside the bench; with eight threads 3 to
+4 % slower on the bench positions and 1 % on the others (engines sharing each core). The published
+packages are measured after the release, against Stockfish built for the same instructions; their
+figures will be added to the [release
+page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0). Nodes per second of
+11.1.0 and 11.0.2 cannot be compared directly, because they search differently. No games were played
+for strength, so nothing is claimed about playing strength; the goal of +19.5 Elo against Stockfish
+(#78) is not reached.
+
+**Tests.** On the release build of `1773c4fe` (rustc 1.100.1, `x86_64-pc-windows-gnu`, the
+default flags, which are those of the portable package): formatting, clippy with `-D warnings`
+and the 23 unit tests; `bench` 2753196 with the AVX-VNNI, AVX2, SSSE3 and scalar code; all 25
+tests of `tests/nayeem.py` (UCI and opening book, with the name test of `ee2f066f`); all 20 of
+`tests/perft.sh`; and the differential test against the C++ engine of the same `src/` (Stockfish
+`081a29c1`), with the AVX-VNNI and with the SSSE3 code and with tablebases of 3 and 4 pieces,
+without any difference in any part: perft on 20 positions with 13,237,177,237 nodes, 21,550
+positions, 18 valid and 24 invalid FENs, `eval` of 5,799 positions, 400 searches, 481 with
+clocks, 100 with reduced strength, 13 option changes with 78 searches, and 2,000 positions with
+tablebases. In 120 seconds of complete games with a
+clock, with every move checked by the C++ engine: 325 games and 46,659 plies, without a crash,
+an illegal move or a loss on time.
+
+**Known limits.** Stockfish commits after `081a29c1` are not in 11.1.0 (#89). One of them,
+`7974e961` "Check movetime after every iteration", corrects that a search with `go movetime` can run
+over when the root position is in the tablebases: extending the principal variation there takes time
+but no nodes. With 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took
+more than 100 ms before the fix and 26 after. Both engines of 11.1.0 behave like Stockfish
+`081a29c1`. All five are marked "No functional change" upstream; of the others, `2ff5946d` changes a
+build script, `2ae8ef04` and `288d1d9f` are refactors, and `58f7c3bd` is a benchmark script.
+
+**Still deferred.** As for 11.0.0: the sequential match that could exclude a loss of more than
+3 Elo against the C++ engine (#23), the tests on an AMD processor and on a processor without
+AVX2 (#17), the stability test of eight hours (#28), and a test in a second chess program (#29).
+11.1.0 was not run in Fritz.
+
+**Name.** The engine reports "Nayeem 11.1.0 Chess Engine"; builds of `master` between 11.0.2
+and 11.1.0 reported "Nayeem 11.0.3-dev Chess Engine" (#68). The C++ reference keeps its
+Stockfish-style name. The name test of `tests/nayeem.py` accepted only version 11.0.x; it now
+accepts any 11.x version, with or without a pre-release part.
+
+**Not changed.** The UCI options, the opening book and the files in the packages.
 
 ## 11.0.2, 24 December 2026
 
