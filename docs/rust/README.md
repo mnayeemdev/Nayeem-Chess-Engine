@@ -10,7 +10,7 @@ licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas be
 The owner decided to release them before all planned tests were done** (see
 [Before a stable release](#before-a-stable-release)). The engine is complete and searches
 exactly what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine, depending
-on positions and threads; with one thread 11.1.0 reaches 95.9 to 100.0 % of the speed of
+on positions and threads; with one thread 11.1.0 reaches 96.0 to 100.2 % of the speed of
 official Stockfish `081a29c1`, which is built with profile-guided optimization, depending on the
 positions (11.0.2: 95 to 97 % of Stockfish `a41917b9`; 11.0.1: 97 to 99 % of Stockfish
 `358d1948`). The goal of #19, 1 % more speed than Stockfish, is not reached. A first match
@@ -255,31 +255,34 @@ twelfth round rejected its candidates as well, so the eighth to twelfth rounds c
 code. See the [twelfth
 round](PERFORMANCE_REVIEW.md#twelfth-round-what-pgo-does-the-state-index-and-hyperthreads).
 
-**11.1.0** (27 December 2026, both engines at the same time, their processors swapped every
-round). The Rust build for AVX-VNNI, whose code differs from that of 11.1.0 only in its version,
-against official Stockfish `081a29c1` built with GCC 16.2 and PGO, both with
-`nn-36f9fbc7c134.nnue`. Other programs were running, the owner's WSL virtual machine and a
-browser; a pair of rounds counted only if both engines used the
-processor time expected for their threads, and a set only if 70 % of its pairs did. 10 pairs
+**11.1.0** (27 December 2026, both engines at the same time, their processors swapped every round).
+The Rust build for AVX-VNNI, whose code differs from that of 11.1.0 only in its version, against
+official Stockfish `081a29c1` built with GCC 16.2 and PGO, both with `nn-36f9fbc7c134.nnue`. Other
+programs were running: the owner's WSL virtual machine, a browser, and for a while another program's
+engine match; a pair of rounds counted only if both engines used the processor time expected for
+their threads, and a set only if 70 % of its pairs did. Pooled over two sessions, each with 10 pairs
 of rounds for each set with one thread and 8 with four and eight threads, 95 % intervals:
 
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
 | --- | --- | --- | --- | --- |
-| 1 | 98.0 % (97.7 to 98.3 %) | 100.0 % (99.6 to 100.4 %) | 95.9 % (95.4 to 96.3 %) | 96.8 % (96.5 to 97.1 %) |
-| 4 | did not count, see below | 99.8 % (98.4 to 101.2 %) | not measured | not measured |
-| 8, the engines sharing each core | 96.9 % (96.7 to 97.1 %) | 99.1 % (98.9 to 99.2 %) | not measured | not measured |
-| 8, each engine on four whole cores | 96.4 % (95.5 to 97.4 %) | did not count, see below | not measured | not measured |
+| 1 | 98.0 % (97.8 to 98.3 %) | 100.2 % (99.9 to 100.4 %) | 96.0 % (95.8 to 96.3 %) | 96.9 % (96.7 to 97.1 %) |
+| 4 | 96.7 % (95.0 to 98.4 %), session 2 only | 99.8 % (98.4 to 101.2 %), session 1 only | not measured | not measured |
+| 8, the engines sharing each core | 96.9 % (96.7 to 97.1 %), session 1 only | 99.1 % (99.0 to 99.2 %) | not measured | not measured |
+| 8, each engine on four whole cores | 96.4 % (95.9 to 96.9 %) | did not count | not measured | not measured |
 
-With four and eight threads the bench positions are 12 positions of the bench with 1,000,000
-nodes each, and the 40 other positions are searched with 500,000 nodes each, with a hash of
-64 MB. Two sets did not count, also not in their one repeat, because too many runs used more
-or less processor time than the limits allow: the bench positions with four threads (95.7 and
-97.7 % over all pairs of rounds) and the other positions with eight threads on whole cores (98.1
-and 98.3 %).
+With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
+each, and the 40 other positions are searched with 500,000 nodes each, with a hash of 64 MB. Sets
+that did not count got one repeat. The one-thread sets of the first session count only in their
+repeat, and with several threads some sets counted in only one session, as marked. The other
+positions with eight threads on whole cores did not count in any of three attempts (98.1 to 98.3 %
+over all pairs of rounds). Most runs that failed used more processor time than the upper limit
+allows. By the stricter rule of the previous round, none of the sets with several threads was run on
+a quiet computer: the virtual machine used 1.1 to 2.9 logical processors on average during them.
 
 The goal of #19, 1 % faster than the matching Stockfish, is not reached. With one thread the Rust
 engine is about 2 % slower than Stockfish on the bench positions, 4 % on the endgames and 3 % on
-the positions of real games, and at parity on the positions outside the bench. Nothing is
+the positions of real games, and at parity on the positions outside the bench; with eight threads
+3 to 4 % slower on the bench positions and 1 % on the others. Nothing is
 claimed about playing strength: no games were played for it.
 
 The published packages of 11.1.0 are measured after the release, against Stockfish built for the
