@@ -2607,6 +2607,128 @@ Two lessons for later rounds:
 The scripts, the measurements, the notes, the agents' reports and the patches of the candidate
 branches are in `dist/perf-round11-20261226/`.
 
+## Twelfth round: what PGO does, the state index and hyperthreads
+
+27 December 2026, before the release of 11.1.0, with the pins of the tenth and eleventh rounds:
+the Rust code of `master` `56ea09f6` (identical to `0556e29b`, build `rs9`) against official
+Stockfish `081a29c1` built with GCC 16.2 and PGO (`sf9-vnni`). The plan with its rules was
+written and hashed before the first timed run (`dist/perf-round12-20261227/notes/PLAN.txt`). Three
+agents profiled and read the code on questions the earlier rounds had left open; the timed runs
+were made only by the lead, one at a time.
+
+The computer was busy all day: the owner's virtual machine used 0.4 to 4.8 logical processors,
+a browser 1.2 to 2.8, and for a while another program's engine match 2 to 2.6. Every chunk ran
+under the tenth round's gate (the virtual machine below one processor on average over 16
+seconds); the eleventh round's quiet gate was logged and refused most chunks. The per-pair load
+rule decided which sets count. A first one-thread baseline at 11:00 did not count in any set,
+and a screening was stopped by Claude Code's memory guard and measured again from the start.
+
+### What profile-guided optimization does for Stockfish (agent A)
+
+Stockfish `081a29c1` built without PGO (same flags otherwise, bench 2753196) against the PGO
+build, profiled in turns on one processor while a browser was running, needed 6.0 % more time
+inside the program on the endgames and 5.2 % on bench12. The largest savings of PGO, in ms per
+run on the endgames and bench12: the network 94 and 72, the move picker's next move 44 and 44,
+the check information and threats 43 and 22, move generation 41 and 25, the search's own code 26
+and 53. GCC with PGO inlines `Worker::do_move`, `next_move`, `gives_check`, the move picker's
+constructor, `probe` and `correction_value` into the search, shrinks `next_move` from 4096 to
+608 bytes (without PGO it unrolls the selection eight times), turns divisions into shifts and
+conditional moves, and lays out the quiet-move branches of the search as the path that falls
+through.
+
+LLVM's code for the Rust engine already looks like the PGO build in most of this: it inlines the
+small helpers, does not unroll these short loops, and folds the divisions (2 `idiv` in the
+search against 17 in Stockfish's PGO build). It looks like the build without PGO only where
+functions stay apart (`MovePicker::next`, the network's evaluation, `undo_move`), and inlining
+them was rejected before. One difference is new: the share of time in blocks that are entered
+only by a taken jump. On the endgames, in functions with at least 25 ms, it is 6.5 % in the
+Rust engine (6.2 % on glate43) against 2.5 % in Stockfish's PGO build and 2.8 % without PGO; in
+the search alone 126 of 786 ms against 37 of 911. The largest such blocks in the Rust engine are
+the quiet branch of the statistics score (24.5 ms), the quiet branch of the pruning at small
+depths (9.7 and 9.0 ms) and the normal move in `capture_stage` behind two jumps (7.8 ms).
+
+### The cost per node in endgames and real games (agent B)
+
+- The "network code without line information" of the eleventh round is not separate code: it
+  is instructions of the network's update (`apply`) whose inline chain names only library
+  functions. The network as a whole shows no stable difference (+113 ± 14, −66 ± 18 and +37 ± 25
+  ms per run on the endgames, glate43 and bench); its update waits on the first reads of the
+  weight rows, with the same tiles as Stockfish.
+- The excess of the search's wrapper around making moves is the wait after the prefetch of the
+  transposition table (the page walk), 84, 98 and 122 ms against 81, 90 and 96, not the wrapper.
+- The excess of making moves is the known store-forwarding stall of the carried state, the copy
+  out of `compute_threats` and the reloads of list lengths, all with rejected changes.
+- **The state index.** Every access to the current state loads the index, masks it and
+  multiplies it by the 296 bytes of a state, where Stockfish follows its `st` pointer: 179 such
+  multiplications in the code, 20 to 40 of these chains per node, about 19 cycles against 10.
+  Samples on the ends of the chains give an upper bound of 1.0 to 1.4 % of the time.
+
+### Hyperthreads (agent C)
+
+- The eleventh round's observation is explained. Two programs on the two hyperthreads of a core
+  share the cached lines of their code only if they run the same file: a sibling that ran the
+  same file made each engine faster by about 6.8 % than a byte-identical copy in another file
+  (Rust 1.068, 1.045 to 1.092; Stockfish 1.067, 1.055 to 1.080). The ratio of the two gains is
+  1.00 ± 2.5 %, and the eleventh round's 0.989 and 0.992 lie within it. When the two engines
+  share each core, both lose this gain; with whole cores both keep it. Neither engine harms its
+  sibling more than the other (0.999, 0.978 to 1.020).
+- Per-thread data (histories of about 2.9 MB, the accumulator stack, the 512 states of the
+  position, frames of 2920 against 2680 to 3160 bytes per ply) and shared data have the same
+  design, sizes and alignment in both engines; no line is written by several threads per node.
+  The transposition table differs only in details that cost nothing measurable or were rejected
+  before (`exp/r9b-tt`).
+- These were diagnostics on a loaded computer (intervals of ±2.5 to 10 %); no candidate.
+
+### Candidates
+
+Screening as planned: layout d against `rs9`, one thread, 10 pairs each; a candidate goes on only
+if the mean of the three ratios is at least 1.003 and no interval lies entirely below 1; a set
+that does not count gets one repeat.
+
+| Candidate | bench | ho40 | 40 endgames | Result |
+| --- | --- | --- | --- | --- |
+| `capture_stage` with the rare kinds of moves in a cold function, so that the normal move falls through (`exp/r12a-cold`, `187f7c8f`) | 1.0027 (1.0005 to 1.0049), repeat | 1.0027 (0.9995 to 1.0059), repeat | 1.0024 (0.9962 to 1.0087; 8 pairs) | mean 1.0026: rejected |
+| The current state addressed by its byte offset, without the multiplication (`exp/r12b-stoffsq`, `6fdd3c22`) | 0.9985 (0.9970 to 1.0000) | 0.9979 (0.9941 to 1.0018) | 1.0043 (1.0011 to 1.0076) | mean 1.0002: rejected |
+| `cold_path` in the capture branches of the search, so that the quiet branches fall through (`exp/r12a-qcold`, `ecd8f04d`) | 0.9967 (0.9938 to 0.9997) | 0.9971 (0.9956 to 0.9987) | 0.9984 (0.9959 to 1.0008) | slower: rejected |
+
+- The first runs of `capture_stage` on bench and ho40 did not count (3 of 10 pairs each; 1.0070
+  and 0.9962 over all pairs).
+- All three keep the bench at 2753196, also with `-align-all-functions=6`, and passed `cargo fmt`,
+  clippy, the unit tests and `tests/nayeem.py`; `cold_path` needs Rust 1.95, newer than the
+  `rust-version` 1.93 of the crate, so clippy refuses it there. The state offset adds unsafe code
+  with a written invariant.
+- `capture_stage` gained about 0.25 % in all three sets, the state offset 0.4 % on the endgames
+  but nothing on the other two sets. Neither reached the threshold, so neither went on to the
+  layouts and sessions of the confirmation. They stay on their branches.
+
+### Against Stockfish 081a29c1, again
+
+One session (the plan's second session was not run), `rs9` against `sf9-vnni`, 10 pairs with one
+thread and 8 with four and eight threads:
+
+| Threads | bench (bench12 with 4 and 8) | ho40 | 40 endgames | glate43 |
+| --- | --- | --- | --- | --- |
+| 1 | 0.9798 (0.9768 to 0.9828) | 1.0001 (0.9961 to 1.0042) | 0.9585 (0.9542 to 0.9627) | 0.9680 (0.9648 to 0.9712) |
+| 4 | did not count (0.9767 and 0.9567 over all pairs) | 0.9979 (0.9843 to 1.0117) | | |
+| 8, siblings | 0.9689 (0.9666 to 0.9713) | 0.9906 (0.9890 to 0.9923) | | |
+| 8, whole cores | 0.9643 (0.9548 to 0.9738) | did not count (0.9829 and 0.9810 over all pairs) | | |
+
+- The one-thread figures were measured after a first attempt that did not count, under the
+  repeat that the plan allows. With four threads and with eight on whole cores, the runs of the
+  sets that did not count used up to 3.72 and 7.72 processors, more than the upper limits of 3.65
+  and 7.6, which the tenth round already found too strict for a quiet computer.
+- Against the tenth round: 0.983, 0.997 and 0.960 with one thread on bench, ho40 and the
+  endgames.
+
+### Result
+
+No change. The Rust code of 11.1.0 is the code measured in the tenth to twelfth rounds. With one
+thread it is 2.0 % slower than Stockfish on the bench positions, at parity on the held-out
+positions, 4.2 % slower on the endgames and 3.2 % on positions of real games; with eight threads
+3.1 % (siblings) to 3.6 % (whole cores) slower on bench12 and 0.9 % on ho40 (siblings). The goal
+of #19, 1 % faster than Stockfish, needs 3.1 % on the bench positions, 1.0 % on the held-out
+positions, 5.4 % on the endgames and 4.3 % on positions of real games with one thread.
+
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
@@ -2631,9 +2753,10 @@ branches are in `dist/perf-round11-20261226/`.
   after the sixth round, after 2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
   again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
-  The goal of #19, 1 % faster than Stockfish, needs (tenth and eleventh rounds) about 1.3 to 1.8 %
-  more on the held-out positions with one thread and 1 to 3 % with several, 2.7 to 4.7 % on the
-  bench positions, 2.3 % on middle games, 5.2 % on endgames and 4.7 % inside games. Against the
+  The goal of #19, 1 % faster than Stockfish, needs (tenth to twelfth rounds) about 1.0 to 1.8 %
+  more on the held-out positions with one thread and 1 to 3 % with several, 2.7 to 4.8 % on the
+  bench positions, 2.3 % on middle games, 5.2 to 5.4 % on endgames, 4.3 % on positions of real
+  games and 4.7 % inside games. Against the
   same C++ built with Clang, the gap was about 6 % with one thread and 9 % with eight before the
   second round; it was not measured again. It is spread over search, making moves, the history
   tables and small helpers. To narrow it further, the hot functions would have to be compared
@@ -2667,10 +2790,11 @@ branches are in `dist/perf-round11-20261226/`.
   - the start of a search with several threads, the layout of the data shared by the threads
     (apart from the writes to the transposition table), the tiles of the network and its affine
     layers (ninth round).
-- **Left by the tenth and eleventh rounds.** The tenth tested the carried state, the branchless
+- **Left by the tenth to twelfth rounds.** The tenth tested the carried state, the branchless
   rows, the transposition-table writes, `undo_move` inlined and the stored threats, and kept none
   of them (see its tables). The eleventh rejected the prefetch of the correction entry that is read
-  and the state of 256 bytes in screenings, and the branchless rows again. Left:
+  and the state of 256 bytes in screenings, and the branchless rows again. The twelfth rejected
+  three changes in screenings (the layout of branches and the state index). Left:
   - the hybrid update, which would have to be rebuilt without the rejected one-pass refresh;
   - the packing of the board after `set_extra_bitboards` (`exp/r9a-pack`, and `exp/r10a-pack` on
     top of the carried state), not screened;
@@ -2683,9 +2807,14 @@ branches are in `dist/perf-round11-20261226/`.
     layout (0 to 0.6 % on ho40, nothing on endgames). With eight threads on sibling processors
     they lost 0.4 to 0.5 % on ho40 in all three layouts in the eleventh round as well (not on a
     quiet computer); only a changed version is worth measuring again;
-  - with each engine on four whole cores, the Rust engine was about 1 % further behind Stockfish
-    than on sibling processors (eleventh round, an observation after the data); profiles in that
-    setup could show why;
+  - the eleventh round's observation with whole cores is explained by the shared code of
+    hyperthreads that run the same file (twelfth round), not by the Rust engine;
+  - the layout of branches: the Rust engine spends 6.5 % of its time on the endgames in blocks
+    entered only by a taken jump, Stockfish's PGO build 2.5 % (twelfth round). The cold
+    `capture_stage` gained about 0.25 % in all three sets of its screening, short of the
+    threshold; a hint in the search's capture branches was slower;
+  - the state index: addressing the state by its byte offset gained 0.4 % on the endgames and
+    nothing on the bench and held-out positions (twelfth round);
   - the fixed cost per search, about 36 microseconds against 4 in Stockfish (copies of the
     position), estimated at 0.03 to 0.06 %.
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
@@ -2744,7 +2873,7 @@ harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (
 `dist/perf-1101-sse-20261223/` (fourth round), `dist/perf-round5-20261224/` (fifth round),
 `dist/perf-round6-20261224/` (sixth round), `dist/perf-round7-20261225/` (seventh round),
 `dist/perf-round8-20261225/` (eighth round), `dist/perf-round9-20261225/` (ninth round),
-`dist/perf-round10-20261226/` (tenth round) and `dist/perf-round11-20261226/` (eleventh round) on
-the computer that measured. Official Stockfish
+`dist/perf-round10-20261226/` (tenth round), `dist/perf-round11-20261226/` (eleventh round) and
+`dist/perf-round12-20261227/` (twelfth round) on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
 to run.
