@@ -24,7 +24,7 @@ earlier preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like 
 | --- | --- | --- |
 | **Nayeem 11.1.0 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue`, bench 2753196. [Download][releases] · [Results and limits](docs/rust/README.md) · [Changes](docs/rust/RELEASE_NOTES.md) |
 | Nayeem 11.0.2 Chess Engine | Previous release | Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`, bench 2812857. [Download](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.2) |
-| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `bdd7e18e` (#89). The C++ source of 11.1.0 is `src/` of the tag `v11.1.0` (Stockfish `081a29c1`). The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
+| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `2d917461` (#89). The C++ source of 11.1.0 is `src/` of the tag `v11.1.0` (Stockfish `081a29c1`). The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster than Stockfish: built for the same processor, with one thread
 11.1.0 reaches 98 % of the speed of official Stockfish `081a29c1` on the bench positions, 100 %
@@ -49,8 +49,8 @@ preview in Fritz). 11.0.1 (speed and name), 11.0.2 (Stockfish `a41917b9`) and 11
 
 | | |
 | --- | --- |
-| Based on Stockfish commit | [`bdd7e18ed883af61cb429931b0ee4e4a908ec05c`][pin] (`master`; 11.1.0: `081a29c1`) |
-| Commit date | 2026-12-27 (development version after Stockfish 19) |
+| Based on Stockfish commit | [`2d917461dfcfd24d128fab9c13b36e981d1b1cd7`][pin] (`master`; 11.1.0: `081a29c1`) |
+| Commit date | 2026-12-28 (development version after Stockfish 19) |
 | Network | `nn-36f9fbc7c134.nnue` |
 | Bench | 2753196, identical to upstream |
 
@@ -189,7 +189,7 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   blitz games of the C++ version and 20 of the Rust preview against Stockfish, all ended by
   Fritz with agreed draws. 11.0.0, 11.0.1, 11.0.2 and 11.1.0 were not run in Fritz, and a
   second program was not tested (#29). All other tests used the UCI protocol directly.
-- 11.1.0 does not include the Stockfish commits after `081a29c1`; `master` follows `bdd7e18e`
+- 11.1.0 does not include the Stockfish commits after `081a29c1`; `master` follows `2d917461`
   (#89). One of them, `7974e961`, makes a search with `go movetime` run over less often when the
   root position is in the tablebases.
 - AVX-512 code is compiled into the universal build but has not been run.
@@ -227,7 +227,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
 [releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
-[pin]: https://github.com/official-stockfish/Stockfish/commit/bdd7e18ed883af61cb429931b0ee4e4a908ec05c
+[pin]: https://github.com/official-stockfish/Stockfish/commit/2d917461dfcfd24d128fab9c13b36e981d1b1cd7
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
 [odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt
