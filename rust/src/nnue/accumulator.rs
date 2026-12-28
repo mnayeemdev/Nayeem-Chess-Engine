@@ -55,7 +55,8 @@ struct AccumulatorState {
     acc: [Accumulation; 2],
     /// The position that the accumulation of each side was last computed for. It may be the
     /// current one without an update: when a move is searched again with more depth or an open
-    /// window, it is often still the last one that was tried at this ply.
+    /// window, it is often still the last one that was tried at this height of the stack (null
+    /// moves push no state; the key includes the side to move).
     computed_key: [Key; 2],
     /// Blocks of weights before the move
     block_before: [u8; 2],

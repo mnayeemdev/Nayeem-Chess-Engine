@@ -108,7 +108,7 @@ fn incremental_evaluation_equals_full_refresh() {
 }
 
 /// An accumulator that is still on the stack is used again when the same position is reached
-/// at the same ply, and only then.
+/// at the same height of the stack, and only then.
 #[test]
 fn accumulators_on_the_stack_are_reused() {
     let net = network(Isa::detect());
@@ -274,7 +274,11 @@ fn moves_and_keys() {
 fn key_after_a_move() {
     let mut rng = Rng(5);
     let ep = ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1 ", false);
-    for (fen, chess960) in FENS.into_iter().chain([ep]) {
+    // Rooks in their corners with and without castling rights: captures of a rook that still
+    // has its right, and rook and king moves after the rights are gone
+    let corners = ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1 ", false);
+    let no_rights = ("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1 ", false);
+    for (fen, chess960) in FENS.into_iter().chain([ep, corners, no_rights]) {
         for rule50 in [0, 12, 13, 14, 20, 21, 22, 29, 30] {
             let mut fields: Vec<&str> = fen.split_whitespace().collect();
             let count = rule50.to_string();

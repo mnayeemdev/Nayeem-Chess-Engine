@@ -49,7 +49,8 @@ struct StateInfo {
     key: Key,
     checkers: Bitboard,
     /// Blockers, pinners and check squares are computed by `ensure_check_info`, at the first
-    /// call of `generate` or `legal`. Entry `KNIGHT` of the check squares is never empty then.
+    /// call of `generate` or `legal`, or of the plain `do_move`. Entry `KNIGHT` of the check
+    /// squares is never empty then.
     blockers: [Cell<Bitboard>; 2],
     pinners: [Cell<Bitboard>; 2],
     check_squares: [Cell<Bitboard>; 8],
