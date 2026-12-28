@@ -310,7 +310,6 @@ pub struct Manager {
     calls: i32,
     iteration_values: [Value; 4],
     previous_time_reduction: f64,
-    best_previous_score: Value,
     best_previous_average_score: Value,
     stop_on_ponderhit: bool,
     rng: Rng,
@@ -323,7 +322,6 @@ impl Manager {
             calls: 0,
             iteration_values: [0; 4],
             previous_time_reduction: 0.85,
-            best_previous_score: VALUE_INFINITE,
             best_previous_average_score: VALUE_INFINITE,
             stop_on_ponderhit: false,
             rng: Rng::from_time(),
@@ -333,7 +331,7 @@ impl Manager {
     fn clear(&mut self) {
         self.best_previous_average_score = VALUE_INFINITE;
         self.previous_time_reduction = 0.85;
-        self.best_previous_score = VALUE_INFINITE;
+        self.iteration_values = [VALUE_ZERO; 4];
         self.time.clear();
     }
 }
@@ -470,7 +468,7 @@ pub fn run_main(data: &mut ThreadData, cx: &std::sync::Arc<SearchContext>) {
         (s.root_moves, s.root_depth) = (best.root_moves, best.depth);
     }
 
-    s.manager.best_previous_score = s.root_moves[0].score;
+    s.manager.iteration_values = [s.root_moves[0].score; 4];
     s.manager.best_previous_average_score = s.root_moves[0].average_score;
 
     if s.root_moves[0].pv.len() == 1 && s.root_moves[0].extract_ponder_from_tt(s.tt, s.pos) {
@@ -759,11 +757,6 @@ impl<'a> Search<'a> {
 
         for i in 0..ROOT_INDEX {
             self.stack[i].static_eval = VALUE_NONE;
-        }
-        if self.is_main {
-            let score = self.manager.best_previous_score;
-            self.manager.iteration_values =
-                [if score == VALUE_INFINITE { VALUE_ZERO } else { score }; 4];
         }
 
         // With limited strength the choice is made among several good moves
