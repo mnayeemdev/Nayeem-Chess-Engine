@@ -35,7 +35,7 @@ const MAX_PAIRS_PER_PAWN: usize = 17;
 
 const _: () = assert!(4 + MAX_DIRTY_THREATS + 3 * MAX_PAIRS_PER_PAWN <= MAX_ROWS);
 
-/// The rows of both lists, and one more for the update, see `simd::update`.
+/// The rows of both lists, and one more for the update, see `simd::update_accumulator`.
 const LIST_SIZE: usize = 2 * MAX_ROWS + 1;
 
 /// The memory of a `RowLists`. The accumulator stack keeps two and uses them

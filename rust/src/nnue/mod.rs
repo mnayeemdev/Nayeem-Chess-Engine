@@ -39,7 +39,7 @@ const RAW_STACKS: usize = 192;
 const THREAT_ROWS: usize = features::THREAT_DIMENSIONS + features::PAIR_DIMENSIONS;
 
 /// The weights of one feature. For the variants of the code that add rows in
-/// pairs (SSSE3, AVX2), they are stored with an offset of 128, `w ^ -128`, see
+/// pairs (SSSE3, AVX2, AVX-VNNI), they are stored with an offset of 128, `w ^ -128`, see
 /// `simd::update_accumulator`.
 #[repr(C, align(64))]
 #[derive(Clone)]
