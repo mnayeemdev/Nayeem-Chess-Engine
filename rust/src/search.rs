@@ -962,6 +962,15 @@ impl<'a> Search<'a> {
                     self.cx.signals.increase_depth.store(increase, Relaxed);
                 }
             }
+
+            // Check movetime here as well: extending a tablebase PV takes time but no nodes,
+            // so check_limits() may notice the limit several iterations late.
+            if self.limits.move_time != 0
+                && !self.cx.signals.pondering()
+                && self.elapsed() >= self.limits.move_time
+            {
+                self.cx.signals.stop();
+            }
             self.manager.iteration_values[iteration] = best_score;
             iteration = (iteration + 1) & 3;
         }
