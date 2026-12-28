@@ -404,6 +404,8 @@ pub const MAX_DIRTY_THREATS: usize = 96;
 /// Everything a move changes that the evaluation has to know.
 #[derive(Clone, Copy, Default)]
 pub struct Dirties {
+    /// Of the position after the move
+    pub key: Key,
     pub piece: DirtyPiece,
     pub threats: ArrayVec<DirtyThreat, MAX_DIRTY_THREATS>,
     pub pawns_before: [Bitboard; 2],

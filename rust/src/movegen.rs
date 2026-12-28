@@ -185,6 +185,8 @@ fn generate_moves(pos: &Position, list: &mut MoveList, pt: PieceType, target: Bi
 pub fn generate<const TYPE: u8>(pos: &Position, list: &mut MoveList) {
     debug_assert!((TYPE == EVASIONS) == (pos.checkers() != 0));
 
+    pos.ensure_check_info();
+
     let us = pos.side_to_move();
     let ksq = pos.king(us);
     let mut target = 0;
