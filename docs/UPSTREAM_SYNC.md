@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `081a29c11188417690398143f650d58d10aa2cf4`
-- Date and bench: 2026-12-25, 2753196
-- Ledger complete up to: `081a29c1` (2026-12-25)
+- Integrated commit: `bdd7e18ed883af61cb429931b0ee4e4a908ec05c`
+- Date and bench: 2026-12-27, 2753196
+- Ledger complete up to: `bdd7e18e` (2026-12-27)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -66,6 +66,13 @@ class from the names of the files until the commit has a line in the ledger.
 | `22d76427` | 2026-12-25 | Use the accumulator lane type in SIMDTiling | NNUE | Ported | Not applicable | `nnue/simd.h`. The registers per tile are worked out from the accumulator's lane type (`i16`) instead of the weight type, which became `i8` with SFNNv18. No functional change; upstream found the code identical at L1 = 1024, which this network has. C++: #84, merge `b8a38ef8`. The Rust tiles are fixed at 8 vectors of `i16` values in `nnue/simd.rs` and do not depend on the weight type. |
 | `ab8e6a6d` | 2026-12-25 | Update default net to nn-36f9fbc7c134.nnue | NNUE | Ported | Ported | `evaluate.h`. Same size (138,360,528 bytes) and architecture as `nn-c4ea7c94357a.nnue`. SHA-256 `36f9fbc7c134e5ab557ab187d80c688d64079380a2994bc875cd9733206df261`. New bench 2753196. C++: #84, merge `b8a38ef8`. Rust: #85, `467c938b`. |
 | `081a29c1` | 2026-12-25 | Prefetch more of the weight rows for accumulator updates | performance | Ported | Ported | `nnue/features/full_threats.cpp`, `nnue/features/pp_3wide.cpp`, `nnue/nnue_accumulator.cpp`, `nnue/nnue_common.h`. Each weight row of an accumulator update is prefetched as soon as its index is known: the piece-square rows too, and 256 bytes of every row instead of 64. No functional change, bench unchanged. C++: #84, merge `b8a38ef8`. Rust: #85, `5bb9e9af`. |
+| `7974e961` | 2026-12-26 | Check movetime after every iteration | search | Ported | In progress | `search.cpp`, test in `tests/instrumented.py`. The main thread also checks `go movetime` after each iteration: with the root in the tablebases, extending the PV takes time but no nodes, so `check_time()` could notice the limit several iterations late. No functional change, bench unchanged. C++: merge `5040148b`. |
+| `2ff5946d` | 2026-12-26 | Rebuild the universal binary when sources or the net change | build | Ported | Not applicable | `Makefile`. The slices of `ARCH=x86-64-universal` depend on the sources and the network header, so a changed source rebuilds them. No functional change, bench unchanged. C++: merge `5040148b`. The Rust engine is built with Cargo. |
+| `2ae8ef04` | 2026-12-26 | Base PVMoves on ValueList | search | Ported | Not applicable | `misc.h`, `search.h`, `AUTHORS`. The C++ container of the PV moves reuses `ValueList`. Code structure, no functional change, bench unchanged. C++: merge `5040148b`. The Rust engine keeps its PV in a type of its own (`PvLine`), which this does not concern. |
+| `58f7c3bd` | 2026-12-26 | Integrate pyshbench | build | Ported | Not applicable | Adds `scripts/pyshbench.py`, which compares the speed of two engine binaries in pairs until a confidence interval is reached. Not engine code, bench unchanged. C++: merge `5040148b`. No Rust code. |
+| `288d1d9f` | 2026-12-26 | Initialize iterValue directly and remove bestPreviousScore | search | Ported | In progress | `search.cpp`, `search.h`, `AUTHORS`. `iterValue` is filled when the best thread is chosen and reset in `SearchManager::clear()`, instead of from `bestPreviousScore` at the start of the next search. No functional change, bench unchanged. C++: merge `5040148b`. |
+| `3c56285f` | 2026-12-27 | Use one function for all accumulator updates | performance | Ported | In progress | `nnue/nnue_accumulator.cpp`, `nnue/nnue_common.h`, `nnue/nnue_feature_transformer.h`, `nnue/simd.h`, `nnue/features/*`, `misc.h`. The changed features list the addresses of their weight rows, and one function does every kind of accumulator update. On x86 with SSSE3 the weights are stored with an offset of 128, so that any two rows are added with one unpack and one `maddubs`, whatever their signs; with AVX2 fewer lines of each row are prefetched, and then its next tile. Upstream measured +2.5 to +4.8 % on AMD processors and -2.6 % on one with AVX-512. No functional change, bench unchanged. C++: merge `5040148b`. |
+| `bdd7e18e` | 2026-12-27 | Exit on an invalid NumaPolicy value | correctness | Ported | In progress | `engine.cpp`, `AUTHORS`, tests in `tests/instrumented.py`. An invalid `NumaPolicy` was reported, but used at the next change of `Threads`; it is now a critical error that ends the program, like an invalid FEN. Bench unchanged. C++: merge `5040148b`. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).
