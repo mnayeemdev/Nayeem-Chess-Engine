@@ -315,7 +315,11 @@ pub struct DirtyPiece {
     pub add_pc: Piece,
 }
 
-/// One threat that a move adds or removes, packed into 32 bits.
+/// One threat that a move adds or removes, packed into 32 bits. From the
+/// lowest bit: 6 for the threatened square, 6 for the square of the piece, 4
+/// for the piece and 4 for the threatened piece, and in bit 31 whether it is
+/// added. Squares and pieces are read together as positions in two tables, see
+/// `features::row_number`.
 #[derive(Clone, Copy, Default)]
 #[repr(transparent)]
 pub struct DirtyThreat(pub u32);
@@ -325,15 +329,15 @@ impl DirtyThreat {
     pub fn new(pc: Piece, target: Piece, pc_sq: Square, target_sq: Square, add: bool) -> Self {
         DirtyThreat(
             (add as u32) << 31
-                | (pc as u32) << 20
                 | (target as u32) << 16
-                | (target_sq as u32) << 8
-                | pc_sq as u32,
+                | (pc as u32) << 12
+                | (pc_sq as u32) << 6
+                | target_sq as u32,
         )
     }
     #[inline(always)]
     pub fn pc(self) -> Piece {
-        (self.0 >> 20 & 15) as Piece
+        (self.0 >> 12 & 15) as Piece
     }
     #[inline(always)]
     pub fn threatened_pc(self) -> Piece {
@@ -341,11 +345,11 @@ impl DirtyThreat {
     }
     #[inline(always)]
     pub fn threatened_sq(self) -> Square {
-        (self.0 >> 8 & 255) as Square
+        (self.0 & 63) as Square
     }
     #[inline(always)]
     pub fn pc_sq(self) -> Square {
-        (self.0 & 255) as Square
+        (self.0 >> 6 & 63) as Square
     }
     #[inline(always)]
     pub fn add(self) -> bool {

@@ -11,7 +11,10 @@
 //!
 //! A feature is a row of 1024 weights. Instead of feature numbers, the
 //! functions list the addresses of these rows in a `RowLists`, as Stockfish
-//! does since commit 3c56285f.
+//! does since commit 3c56285f. The rows of threats and pawn pairs lie in memory
+//! in blocks of four, for both perspectives and the mirror image, and not in
+//! the order of the features in the file (Stockfish d0c57b66), see
+//! `threat_features_of_rows`.
 
 use core::marker::PhantomData;
 
@@ -38,9 +41,9 @@ const _: () = assert!(4 + MAX_DIRTY_THREATS + 3 * MAX_PAIRS_PER_PAWN <= MAX_ROWS
 /// The rows of both lists, and one more for the update, see `simd::update_accumulator`.
 const LIST_SIZE: usize = 2 * MAX_ROWS + 1;
 
-/// The memory of a `RowLists`. The accumulator stack keeps two and uses them
-/// again for every update. On the stack, lists of this size would need stack
-/// probes, two of them in the update of both sides.
+/// The memory of a `RowLists`. The accumulator stack keeps one and uses it
+/// again for every update. On the stack, a list of this size would need a
+/// stack probe.
 pub struct RowRoom([*const i8; LIST_SIZE]);
 
 // SAFETY: Only the `RowLists` that wrote the pointers of a room reads them, and
@@ -110,13 +113,63 @@ impl<'a> RowLists<'a> {
         let first = self.room.0.as_mut_ptr().wrapping_add(self.removed);
         (first, MAX_ROWS - self.removed, self.added - self.removed)
     }
+
+    /// Where both lists end now, see `back_to`.
+    #[inline(always)]
+    pub fn mark(&self) -> Mark {
+        Mark { removed: self.removed, added: self.added }
+    }
+
+    /// Forgets the rows listed after `mark`. Those listed before are still
+    /// there: `push` writes only outside `removed..added`, and so does
+    /// `simd::update_accumulator` with the entry behind the rows.
+    #[inline(always)]
+    pub fn back_to(&mut self, mark: Mark) {
+        // Every entry in `removed..added` was written by `push` of this list,
+        // and a `Mark` has `removed <= MAX_ROWS <= added`. So the invariant
+        // holds for any mark within the lists, even one of another list.
+        assert!(self.removed <= mark.removed && mark.added <= self.added, "mark of another list");
+        (self.removed, self.added) = (mark.removed, mark.added);
+    }
+
+    /// Changes the rows of threats and pawn pairs over to those of the other
+    /// perspective, as Stockfish's `RowLists::turn`: another row of the same
+    /// block of four, see `threat_features_of_rows`. Exclusive or of the
+    /// number of the row with 1 if both kings stand on the same half of the
+    /// board, with 3 otherwise, done on the address as upstream.
+    ///
+    /// # Safety
+    /// Every row in the lists is one of `Network::threats`.
+    #[inline(always)]
+    pub unsafe fn turn(&mut self, same_half: bool) {
+        let change = if same_half { 1 } else { 3 } * size_of::<Row>();
+        // A row of `Network::threats` is at `table + i * size_of::<Row>()`,
+        // the table is aligned to the size of a block of four rows (`RowBlock`),
+        // and `Network::threats` has whole blocks. So the exclusive or of the
+        // address with `change` gives row `i ^ 1` or `i ^ 3` of the same block,
+        // also a row of the table, which lives as long. `map_addr` keeps the
+        // provenance of the table.
+        for row in &mut self.room.0[self.removed..self.added] {
+            *row = row.map_addr(|address| address ^ change);
+        }
+    }
 }
 
-/// The address of a row, not read here: for threats that are no features, it
-/// can be outside the table.
+/// A place in a `RowLists`, see `RowLists::mark`. Invariant, as that of the
+/// lists: `removed <= MAX_ROWS <= added < LIST_SIZE`.
+#[derive(Clone, Copy)]
+pub struct Mark {
+    removed: usize,
+    added: usize,
+}
+
+/// The address of a row of threats or pawn pairs, not read here. All numbers
+/// of rows that `row_number` and `PAIR_NUMBERS` give are below `THREAT_ROWS`,
+/// also those that are not listed, so this is always a row of the table.
 #[inline(always)]
-fn row_at(table: *const Row, index: usize) -> *const i8 {
-    table.wrapping_add(index).cast()
+fn row_at(net: &Network, index: usize) -> *const i8 {
+    debug_assert!(index < THREAT_ROWS);
+    net.threats.as_ptr().cast::<Row>().wrapping_add(index).cast()
 }
 
 /// Starts loading a row and returns it. The rows are spread over tables
@@ -139,11 +192,23 @@ fn fetched_row(net: &Network, row: *const i8) -> *const i8 {
     row
 }
 
-/// Mirrors the board so that the king is on the files e to h, and flips it
-/// for black.
+/// Mirrors the board so that the king is on the files e to h: 7 if it stands
+/// on the files a to d, to change the squares with an exclusive or, else 0.
+#[inline(always)]
+const fn mirror(ksq: Square) -> usize {
+    if file_of(ksq) < 4 { 7 } else { 0 }
+}
+
+/// Also flips the board for black.
 #[inline(always)]
 const fn orientation(perspective: Color, ksq: Square) -> usize {
-    (if file_of(ksq) < 4 { 7 } else { 0 }) ^ (56 * perspective)
+    mirror(ksq) ^ (56 * perspective)
+}
+
+/// Whether both kings stand on the same half of the board, see `RowLists::turn`.
+#[inline(always)]
+pub fn same_half(white_ksq: Square, black_ksq: Square) -> bool {
+    mirror(white_ksq) == mirror(black_ksq)
 }
 
 // Pieces
@@ -267,14 +332,22 @@ struct ThreatTables {
     pairs: [[[u32; 2]; 16]; 16],
     /// Number of the attack, by piece type, origin and destination.
     attacks: [[[u16; 64]; 64]; 8],
+    /// By piece type and origin: the attacks of such a piece from the squares
+    /// of the files a to d before this one.
+    before: [[u16; 64]; 8],
 }
 
 static THREATS: ThreatTables = {
-    let mut t = ThreatTables { pairs: [[[0; 2]; 16]; 16], attacks: [[[0; 64]; 64]; 8] };
+    let mut t = ThreatTables {
+        pairs: [[[0; 2]; 16]; 16],
+        attacks: [[[0; 64]; 64]; 8],
+        before: [[0; 64]; 8],
+    };
     let mut sizes = [0usize; 8];
     let mut pt = PAWN;
     while pt <= KING {
         let mut offset = 0;
+        let mut before = 0;
         let mut from = 0;
         while from < 64 {
             let (below, above) = if pt == PAWN {
@@ -289,8 +362,12 @@ static THREATS: ThreatTables = {
                 t.attacks[pt][from][to] = offset + ((bb(to) - 1) & attacks).count_ones() as u16;
                 to += 1;
             }
+            t.before[pt][from] = before;
             if pt != PAWN || (from >= 8 && from < 56) {
                 offset += above.count_ones() as u16;
+                if file_of(from) < 4 {
+                    before += above.count_ones() as u16;
+                }
             }
             from += 1;
         }
@@ -326,12 +403,182 @@ static THREATS: ThreatTables = {
     t
 };
 
-/// Number of the threat, at least `THREAT_DIMENSIONS` if it is not a feature.
-#[inline(always)]
-fn threat_index(attacker: Piece, target: Piece, from: Square, to: Square) -> usize {
+/// Number of a feature for White with her king on the files e to h, at least
+/// `THREAT_DIMENSIONS` if there is no such feature. Two pieces of the same type
+/// threaten each other, and of these two threats only the one downwards is a
+/// feature.
+fn feature_index(attacker: Piece, from: Square, to: Square, attacked: Piece) -> usize {
     let (from, to) = (from & 63, to & 63);
-    THREATS.pairs[attacker & 15][target & 15][(from < to) as usize] as usize
+    THREATS.pairs[attacker & 15][attacked & 15][(from < to) as usize] as usize
         + THREATS.attacks[type_of(attacker)][from][to] as usize
+}
+
+/// Number of the row for the same threat, see `row_number`.
+fn row_index(attacker: Piece, from: Square, to: Square, attacked: Piece) -> usize {
+    let us = color_of(attacker);
+    let pt = type_of(attacker);
+    let mirror = (file_of(from) >= 4) as usize;
+    let turn = (56 * us) ^ (7 * mirror);
+    let (f, t) = (from ^ turn, to ^ turn);
+
+    // Half of the features of two pieces have the attacker on the files a to d
+    let first = THREATS.pairs[attacker ^ (8 * us)][attacked ^ (8 * us)][0] as usize / 2;
+    let row = &THREATS.attacks[pt][f];
+    let threat = first + THREATS.before[pt][f] as usize + (row[t] - row[0]) as usize;
+
+    4 * threat + 2 * (mirror ^ (threat & 1)) + us
+}
+
+/// The features of all rows of threats, `THREAT_DIMENSIONS` numbers, as
+/// Stockfish's `FullThreats::features_of_rows`.
+///
+/// In memory the rows of weights are numbered by what is on the board and not
+/// by feature. Every threat has a block of four rows: for the perspective whose
+/// piece attacks and for the other one, and the same two for the mirror image.
+/// So the number of a row for Black is the one for White ^ 1, or ^ 3 if the
+/// kings stand on different halves of the board (`RowLists::turn`), and the
+/// accumulator that is updated second mostly finds its rows right behind those
+/// of the first one. Numbers are those for White:
+///   4 * threat + 2 * ((attacker on the files e to h) ^ (threat is odd)) + (attacker is black)
+/// A block fills one way of a first level cache of 32 KB. With the odd threats
+/// the other way round, the rows of all the threats of a piece do not compete
+/// for the same quarter of it. Two pieces of the same type threaten each other:
+/// both threats have rows, and they are the same.
+pub fn threat_features_of_rows() -> Vec<u16> {
+    let mut features = vec![0; THREAT_DIMENSIONS];
+    for attacker in PIECES {
+        for attacked in PIECES {
+            let pt = type_of(attacker);
+            if TARGET_INDEX[pt - 1][type_of(attacked) - 1] < 0 {
+                continue;
+            }
+            for from in if pt == PAWN { 8..56 } else { 0..64 } {
+                let mut attacks = if pt == PAWN {
+                    pawn_attacks(color_of(attacker), from)
+                } else {
+                    pseudo_attacks(pt, from)
+                };
+                while attacks != 0 {
+                    let to = pop_lsb(&mut attacks);
+                    let feature = match feature_index(attacker, from, to, attacked) {
+                        f if f < THREAT_DIMENSIONS => f,
+                        _ => feature_index(attacked, to, from, attacker),
+                    };
+                    features[row_index(attacker, from, to, attacked)] = feature as u16;
+                }
+            }
+        }
+    }
+    features
+}
+
+/// Rows of threats by the pieces and by the squares, see `row_number`.
+#[repr(C, align(64))]
+struct RowTables {
+    /// By attacked and attacking piece
+    pieces: [u32; 16 * 16],
+    /// By type of the attacker, origin and target, squares as the side of the
+    /// attacker sees them
+    squares: [u16; 8 * 64 * 64],
+}
+
+/// Number of a row = that of the first one for the two pieces + that of the
+/// squares among those of the attacking piece. Both parts are stored times 4,
+/// and what is left over says whether there is such a row: not if the sum has
+/// bit 1 set. Two pieces of the same type threaten each other, and one of
+/// these two threats stands for both: that of the white piece or, if they have
+/// the same colour, the one downwards.
+static ROW_TABLES: RowTables = {
+    let mut t = RowTables { pieces: [0; 16 * 16], squares: [0; 8 * 64 * 64] };
+    let mut a = 0;
+    while a < 12 {
+        let attacker = PIECES[a];
+        let us = color_of(attacker);
+        let mut b = 0;
+        while b < 12 {
+            let attacked = PIECES[b];
+            let first = THREATS.pairs[attacker ^ (8 * us)][attacked ^ (8 * us)];
+            let mutual = first[0] != first[1];
+            let enemy = color_of(attacked) != us;
+            let none = first[0] == THREAT_DIMENSIONS as u32 || (mutual && enemy && us == BLACK);
+            // The number of the first threat of two pieces, first[0] / 2, is
+            // even: a threat is odd if its part in `squares` is
+            assert!(none || first[0].is_multiple_of(4));
+            t.pieces[attacked * 16 + attacker] =
+                if none { 2 } else { 4 * (2 * first[0] + us as u32) + (mutual && !enemy) as u32 };
+            b += 1;
+        }
+        a += 1;
+    }
+
+    let mut pt = PAWN;
+    while pt <= QUEEN {
+        let mut from = 0;
+        while from < 64 {
+            let mirror = (file_of(from) >= 4) as usize;
+            let row = &THREATS.attacks[pt][from ^ (7 * mirror)];
+            let before = THREATS.before[pt][from ^ (7 * mirror)] as usize;
+            let mut to = 0;
+            while to < 64 {
+                let threat = before + (row[to ^ (7 * mirror)] - row[0]) as usize;
+                let number = 4 * (4 * threat + 2 * (mirror ^ (threat & 1))) + (from < to) as usize;
+                t.squares[(pt * 64 + from) * 64 + to] = number as u16;
+                assert!(t.squares[(pt * 64 + from) * 64 + to] as usize == number);
+                to += 1;
+            }
+            from += 1;
+        }
+        pt += 1;
+    }
+
+    // Every number of a row is below THREAT_ROWS, also for what is no threat:
+    // the rows can be formed without checks, see `row_at`. The highest number
+    // of the squares for each type of attacker:
+    let mut highest = [0usize; 8];
+    let mut i = 0;
+    while i < 8 * 64 * 64 {
+        if t.squares[i] as usize > highest[i / 4096] {
+            highest[i / 4096] = t.squares[i] as usize;
+        }
+        i += 1;
+    }
+    let mut a = 0;
+    while a < 16 {
+        let mut b = 0;
+        while b < 16 {
+            // With the whole block of four: `THREAT_ROWS` is a multiple of 4
+            assert!((highest[a & 7] + t.pieces[b * 16 + a] as usize) / 4 < THREAT_ROWS);
+            b += 1;
+        }
+        a += 1;
+    }
+    t
+};
+
+/// Four times the number of the row of a threat for White, with bit 1 set if
+/// there is no such row. The bits of a threat as in `DirtyThreat`, from the
+/// lowest: 6 target, 6 origin, 4 attacker, 4 attacked; higher bits are left
+/// out. Below `4 * THREAT_ROWS` (`ROW_TABLES`).
+#[inline(always)]
+fn row_number(threat: u32) -> u32 {
+    // Black attackers: their side sees the board upside down
+    let turn = (threat >> 15 & 1) * (56 << 6 | 56);
+    ROW_TABLES.squares[((threat ^ turn) & 0x7FFF) as usize] as u32
+        + ROW_TABLES.pieces[(threat >> 12 & 0xFF) as usize]
+}
+
+/// What to change in a threat if the king of the perspective stands on the
+/// files a to d.
+#[inline(always)]
+fn mirror_of(ksq: Square) -> u32 {
+    mirror(ksq) as u32 * (1 << 6 | 1)
+}
+
+/// The row of a threat for a perspective and whether there is one.
+#[inline(always)]
+fn threat_row(net: &Network, perspective: Color, threat: u32) -> (*const i8, bool) {
+    let number = row_number(threat);
+    (row_at(net, (number / 4) as usize ^ (perspective & 1)), number & 2 == 0)
 }
 
 /// Lists the rows of all threats, as rows to add.
@@ -341,87 +588,68 @@ pub fn active_threats<'a>(
     pos: &Position,
     lists: &mut RowLists<'a>,
 ) {
-    let orient = orientation(perspective, pos.king(perspective));
-    let swap = 8 * perspective;
-    let minor_slider_targets = pos.typ2(PAWN, KNIGHT) | pos.typ2(BISHOP, ROOK);
-    let table = net.threats.as_ptr();
-    let mut add = |attacker: Piece, from: Square, mut attacks: Bitboard| {
+    let mirror = mirror_of(pos.king(perspective));
+    let row = |from: Square, to: Square| {
+        let threat = (pos.piece_on(to) as u32) << 16
+            | (pos.piece_on(from) as u32) << 12
+            | (from as u32) << 6
+            | to as u32;
+        threat_row(net, perspective, threat ^ mirror)
+    };
+
+    let pawn_targets = pos.typ2(KNIGHT, ROOK);
+    for (c, direction) in
+        [(WHITE, NORTH_EAST), (WHITE, NORTH_WEST), (BLACK, SOUTH_WEST), (BLACK, SOUTH_EAST)]
+    {
+        let mut attacks = shift(pos.of(c, PAWN), direction) & pawn_targets;
         lists.reserve(attacks.count_ones() as usize);
         while attacks != 0 {
             let to = pop_lsb(&mut attacks);
-            let target = pos.piece_on(to);
-            let i = threat_index(attacker ^ swap, target ^ swap, from ^ orient, to ^ orient);
-            // SAFETY: There is room for a row for each attack. Only indices
-            // below `THREAT_DIMENSIONS`, rows of `net.threats`, are listed.
-            unsafe { lists.push(row_at(table, i), true, i < THREAT_DIMENSIONS) }
+            let (row, valid) = row(step(to, -direction), to);
+            // SAFETY: There is room for a row for each attack, and the row is
+            // one of `net`, see `row_at`.
+            unsafe { lists.push(row, true, valid) }
         }
-    };
-    for c in [WHITE, BLACK] {
-        for pt in PAWN..KING {
-            let targets = match pt {
-                PAWN => pos.typ2(KNIGHT, ROOK),
-                KNIGHT | QUEEN => minor_slider_targets | pos.typ(QUEEN),
-                _ => minor_slider_targets,
-            };
-            let mut b = pos.of(c, pt);
-            while b != 0 {
-                let from = pop_lsb(&mut b);
-                let attacks = if pt == PAWN {
-                    pawn_attacks(c, from)
-                } else {
-                    attacks_bb(pt, from, pos.pieces())
-                };
-                add(make_piece(c, pt), from, attacks & targets);
+    }
+
+    let minor_slider_targets = pos.typ2(PAWN, KNIGHT) | pos.typ2(BISHOP, ROOK);
+    for pt in KNIGHT..=QUEEN {
+        let targets =
+            minor_slider_targets | if pt == KNIGHT || pt == QUEEN { pos.typ(QUEEN) } else { 0 };
+        let mut attackers = pos.typ(pt);
+        while attackers != 0 {
+            let from = pop_lsb(&mut attackers);
+            let mut attacks = attacks_bb(pt, from, pos.pieces()) & targets;
+            lists.reserve(attacks.count_ones() as usize);
+            while attacks != 0 {
+                let (row, valid) = row(from, pop_lsb(&mut attacks));
+                // SAFETY: As above.
+                unsafe { lists.push(row, true, valid) }
             }
         }
     }
 }
 
-/// A side whose rows are listed.
-pub struct Side<'r, 'a> {
-    pub perspective: Color,
-    pub ksq: Square,
-    pub lists: &'r mut RowLists<'a>,
-}
-
 /// Lists the rows of the threats that a move added and removed, the other way
-/// round if the move is taken back. The same numbers as `threat_index`, from the
-/// packed fields as Stockfish's `list_changed_rows`: both pieces swap their
-/// colour with one exclusive or of the byte that holds them.
+/// round if the move is taken back. No branches but the loop itself: what is
+/// listed where is a surprise.
 #[inline(always)]
-pub fn changed_threats<'a, const N: usize>(
+pub fn changed_threats<'a>(
     net: &'a Network,
+    perspective: Color,
+    ksq: Square,
     list: &[DirtyThreat],
-    sides: &mut [Side<'_, 'a>; N],
+    lists: &mut RowLists<'a>,
     take_back: bool,
 ) {
-    // Below 64 and 256, which removes the bounds checks of the tables
-    let orient: [usize; N] =
-        core::array::from_fn(|i| orientation(sides[i].perspective, sides[i].ksq) & 63);
-    let swap: [usize; N] = core::array::from_fn(|i| 0x88 * (sides[i].perspective & 1));
-    // At most one row for each side and threat
-    for side in sides.iter() {
-        side.lists.reserve(list.len());
-    }
-    let pairs = THREATS.pairs.as_flattened();
-    let table = net.threats.as_ptr();
+    let mirror = mirror_of(ksq);
+    // At most one row for each threat
+    lists.reserve(list.len());
     for &t in list {
-        let raw = t.0 as usize;
-        // `DirtyThreat` has the squares in bits 0 and 8 and the pieces in bits
-        // 16 (target) and 20 (attacker); squares are below 64.
-        let (from, to, pieces) = (raw & 63, raw >> 8 & 63, raw >> 16 & 0xFF);
-        debug_assert!(from == t.pc_sq() && to == t.threatened_sq());
-        debug_assert!(pieces == t.pc() << 4 | t.threatened_pc());
-        let attacks = &THREATS.attacks[pieces >> 4 & 7];
-        for i in 0..N {
-            let (from, to) = (from ^ orient[i], to ^ orient[i]);
-            let index =
-                pairs[pieces ^ swap[i]][(from < to) as usize] as usize + attacks[from][to] as usize;
-            let row = fetched_row(net, row_at(table, index));
-            // SAFETY: There is room for a row for each threat. Only indices below
-            // `THREAT_DIMENSIONS`, rows of `net.threats`, are listed.
-            unsafe { sides[i].lists.push(row, t.add() != take_back, index < THREAT_DIMENSIONS) }
-        }
+        let (row, valid) = threat_row(net, perspective, t.0 ^ mirror);
+        // SAFETY: There is room for a row for each threat, and the row is one
+        // of `net`, see `row_at`.
+        unsafe { lists.push(fetched_row(net, row), t.add() != take_back, valid) }
     }
 }
 
@@ -430,45 +658,120 @@ pub fn changed_threats<'a, const N: usize>(
 const PAWN_IDS: usize = 2 * 48;
 pub const PAIR_DIMENSIONS: usize = PAWN_IDS * (PAWN_IDS - 1) / 2;
 
-#[inline(always)]
-fn pair_index(a: usize, b: usize) -> usize {
-    let (hi, lo) = (a.max(b), a.min(b));
-    THREAT_DIMENSIONS + hi * (hi - 1) / 2 + lo
+/// The rows of weights of pawn pairs are numbered in blocks of four like those
+/// of threats: one block for every pair of squares, up to mirror images, of
+/// pawns of the same colour, and one for pawns of different colour.
+pub const PAIR_ROWS: usize = 4 * (189 + 213);
+
+/// The rows in memory: threats, followed by pawn pairs, whole blocks of four.
+pub const THREAT_ROWS: usize = THREAT_DIMENSIONS + PAIR_ROWS;
+
+const _: () = assert!(THREAT_DIMENSIONS.is_multiple_of(4) && PAIR_ROWS.is_multiple_of(4));
+
+/// Numbers of the rows of pawn pairs for White if the first pawn is white,
+/// ^ 1 if it is black; 0 for what is no pair. By whether the pawns have
+/// different colours, the first pawn and its partner, squares as the side of
+/// each pawn sees them. A pair may be looked at from both of its pawns, that
+/// leads to the same row. All numbers, also with bit 0 changed, are below
+/// `THREAT_ROWS`: they are 0 or `end` + 0 to 3 for an `end` below the last one.
+static PAIR_NUMBERS: [[[u16; 64]; 64]; 2] = {
+    let mut t = [[[0; 64]; 64]; 2];
+    let mut end = THREAT_DIMENSIONS;
+    let mut mixed = 0;
+    while mixed < 2 {
+        let mut a = 8;
+        while a < 56 {
+            let mut b = 8;
+            while b < 56 {
+                let files = (a & 7) as i32 - (b & 7) as i32;
+                if files >= -1 && files <= 1 && (a != b || mixed == 1) && t[mixed][a][b] == 0 {
+                    // The next block of four rows: the pair, seen from its other
+                    // pawn, and the mirror images of both
+                    let set =
+                        [(a, b, 0), (b, a, mixed), (a ^ 7, b ^ 7, 2), (b ^ 7, a ^ 7, 2 + mixed)];
+                    let mut k = 0;
+                    while k < 4 {
+                        let (pawn, partner, row) = set[k];
+                        if t[mixed][pawn][partner] == 0 {
+                            t[mixed][pawn][partner] = (end + (row ^ ((end / 2) & 2))) as u16;
+                        }
+                        k += 1;
+                    }
+                    end += 4;
+                }
+                b += 1;
+            }
+            a += 1;
+        }
+        mixed += 1;
+    }
+    assert!(end == THREAT_ROWS);
+    t
+};
+
+/// The features of all rows of pawn pairs, `PAIR_ROWS` numbers, as Stockfish's
+/// `PP_3Wide::features_of_rows`.
+pub fn pair_features_of_rows() -> Vec<u16> {
+    let mut features = vec![0; PAIR_ROWS];
+    // Number of a pawn for White: those of the other side come behind her own
+    let id = |color: Color, square: Square| {
+        (if color == WHITE { square } else { PAWN_IDS / 2 + (square ^ 56) }) - 8
+    };
+    for color in [WHITE, BLACK] {
+        for mixed in 0..2 {
+            for a in 8..56 {
+                for b in 8..56 {
+                    let row = PAIR_NUMBERS[mixed][a][b] as usize;
+                    if row == 0 {
+                        continue;
+                    }
+                    for mirror in 0..2 {
+                        let n0 = id(color, a ^ (7 * mirror));
+                        let n1 = id(color ^ mixed, b ^ (7 * mirror));
+                        let (hi, lo) = (n0.max(n1), n0.min(n1));
+                        features[(row ^ color ^ (2 * mirror)) - THREAT_DIMENSIONS] =
+                            (hi * (hi - 1) / 2 + lo) as u16;
+                    }
+                }
+            }
+        }
+    }
+    features
 }
 
-/// Lists the rows of the pairs of at least one pawn in `updated`, for each view
-/// in its list, as rows to add or to subtract. `FETCH` starts loading them.
+/// Lists the rows of the pairs of the pawns in `updated` with each other and
+/// with the unchanged pawns, as rows to add or to subtract. `FETCH` starts
+/// loading them.
 #[inline(always)]
-fn pawn_pairs<'a, const FETCH: bool, const N: usize>(
+fn pawn_pairs<'a, const FETCH: bool>(
     net: &'a Network,
-    mut updated: Bitboard,
+    perspective: Color,
+    ksq: Square,
+    updated: Bitboard,
     pawns: [Bitboard; 2],
-    views: [(Color, usize); N],
-    lists: [&mut RowLists<'a>; N],
+    lists: &mut RowLists<'a>,
     add: bool,
 ) {
+    let mirror = mirror(ksq);
     let unchanged = (pawns[WHITE] | pawns[BLACK]) & !updated;
-    let color = |s: Square| (pawns[BLACK] & bb(s) != 0) as usize;
-    let id = |s: Square, c: Color, (perspective, orient): (Color, usize)| {
-        48 * (c ^ perspective) + (s ^ orient) - 8
-    };
-    while updated != 0 {
-        let a = pop_lsb(&mut updated);
-        let a_color = color(a);
-        let mut partners = pawn_pair_bb(a) & (unchanged | updated);
-        for list in &lists {
-            list.reserve(partners.count_ones() as usize);
-        }
-        while partners != 0 {
-            let b = pop_lsb(&mut partners);
-            let b_color = color(b);
-            for (i, &view) in views.iter().enumerate() {
-                let index = pair_index(id(a, a_color, view), id(b, b_color, view));
-                let row = net.threats[index].0.as_ptr();
+    let mut u = updated;
+    while u != 0 {
+        let a = pop_lsb(&mut u);
+        let partners = pawn_pair_bb(a) & (unchanged | u);
+        let color = (pawns[BLACK] & bb(a) != 0) as usize;
+        // One row for each partner
+        lists.reserve(partners.count_ones() as usize);
+        for c in [BLACK, WHITE] {
+            let numbers = &PAIR_NUMBERS[(c != color) as usize][(a ^ mirror ^ (56 * color)) & 63];
+            let mut others = pawns[c] & partners;
+            while others != 0 {
+                let s = pop_lsb(&mut others);
+                let number = numbers[(s ^ mirror ^ (56 * c)) & 63] as usize;
+                let row = row_at(net, number ^ color ^ (perspective & 1));
                 let row = if FETCH { fetched_row(net, row) } else { row };
                 // SAFETY: There is room for a row for each partner, and the row
-                // is one of `net`.
-                unsafe { lists[i].push(row, add, true) }
+                // is one of `net`, see `PAIR_NUMBERS`.
+                unsafe { lists.push(row, add, true) }
             }
         }
     }
@@ -481,33 +784,30 @@ pub fn active_pairs<'a>(
     pos: &Position,
     lists: &mut RowLists<'a>,
 ) {
-    let view = (perspective, orientation(perspective, pos.king(perspective)));
     let pawns = [pos.of(WHITE, PAWN), pos.of(BLACK, PAWN)];
-    pawn_pairs::<false, 1>(net, pos.typ(PAWN), pawns, [view], [lists], true);
+    let ksq = pos.king(perspective);
+    pawn_pairs::<false>(net, perspective, ksq, pos.typ(PAWN), pawns, lists, true);
 }
 
 /// Lists the rows of the pawn pairs that a move changed, the other way round
 /// if the move is taken back.
 #[inline(always)]
-pub fn changed_pairs<'a, const N: usize>(
+pub fn changed_pairs<'a>(
     net: &'a Network,
+    perspective: Color,
+    ksq: Square,
     before: [Bitboard; 2],
     after: [Bitboard; 2],
-    sides: &mut [Side<'_, 'a>; N],
+    lists: &mut RowLists<'a>,
     take_back: bool,
 ) {
     if before == after {
         return;
     }
-    let views: [(Color, usize); N] = core::array::from_fn(|i| {
-        (sides[i].perspective, orientation(sides[i].perspective, sides[i].ksq))
-    });
     let new = (after[0] & !before[0]) | (after[1] & !before[1]);
     let old = (before[0] & !after[0]) | (before[1] & !after[1]);
-    let lists = sides.each_mut().map(|s| &mut *s.lists);
-    pawn_pairs::<true, N>(net, new, after, views, lists, !take_back);
-    let lists = sides.each_mut().map(|s| &mut *s.lists);
-    pawn_pairs::<true, N>(net, old, before, views, lists, take_back);
+    pawn_pairs::<true>(net, perspective, ksq, new, after, lists, !take_back);
+    pawn_pairs::<true>(net, perspective, ksq, old, before, lists, take_back);
 }
 
 // Pawns stand only on the ranks 2 to 7
@@ -519,3 +819,192 @@ const _: () = {
     }
 };
 const _: () = assert!(PSQ_DIMENSIONS == 67584 && PAIR_DIMENSIONS == 4560 && L1 == 1024);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::movegen::MoveList;
+    use crate::nnue::simd::Isa;
+
+    /// The feature of a threat for a perspective as before Stockfish d0c57b66,
+    /// at least `THREAT_DIMENSIONS` if there is none.
+    fn old_threat_feature(perspective: Color, mirror: usize, t: [usize; 4]) -> usize {
+        let [attacker, from, to, attacked] = t;
+        let (o, swap) = (mirror ^ (56 * perspective), 8 * perspective);
+        feature_index(attacker ^ swap, from ^ o, to ^ o, attacked ^ swap)
+    }
+
+    fn attacks_of(pc: Piece, s: Square) -> Bitboard {
+        if type_of(pc) == PAWN {
+            pawn_attacks(color_of(pc), s)
+        } else {
+            pseudo_attacks(type_of(pc), s)
+        }
+    }
+
+    /// Every threat, and both threats of two pieces of the same type that
+    /// threaten each other together, give rows with the same features as
+    /// before, for both perspectives and both halves of the king. And the
+    /// tables of `row_number` give the rows of `row_index`, which gave the
+    /// rows their features.
+    #[test]
+    fn rows_of_threats_have_the_features() {
+        let features = threat_features_of_rows();
+        let mut rows = 0;
+        for attacker in PIECES {
+            for attacked in PIECES {
+                let pawn = type_of(attacker) == PAWN;
+                for from in if pawn { 8..56 } else { 0..64 } {
+                    let mut attacks = attacks_of(attacker, from);
+                    while attacks != 0 {
+                        let to = pop_lsb(&mut attacks);
+                        let mut group = vec![[attacker, from, to, attacked]];
+                        if type_of(attacker) == type_of(attacked)
+                            && attacks_of(attacked, to) & bb(from) != 0
+                        {
+                            group.push([attacked, to, from, attacker]);
+                        }
+                        for perspective in [WHITE, BLACK] {
+                            for mirror in [0, 7] {
+                                let mut old: Vec<usize> = group
+                                    .iter()
+                                    .map(|&t| old_threat_feature(perspective, mirror, t))
+                                    .filter(|&f| f < THREAT_DIMENSIONS)
+                                    .collect();
+                                let mut new = Vec::new();
+                                for &[attacker, from, to, attacked] in &group {
+                                    let threat =
+                                        DirtyThreat::new(attacker, attacked, from, to, true);
+                                    let number =
+                                        row_number(threat.0 ^ (mirror as u32 * (1 << 6 | 1)));
+                                    let row = (number / 4) as usize ^ perspective;
+                                    assert!(row < THREAT_ROWS);
+                                    if number & 2 == 0 {
+                                        let (f, t) = (from ^ mirror, to ^ mirror);
+                                        let white = row_index(attacker, f, t, attacked);
+                                        assert_eq!((number / 4) as usize, white);
+                                        assert!(row < THREAT_DIMENSIONS);
+                                        new.push(features[row] as usize);
+                                        rows += 1;
+                                    }
+                                }
+                                old.sort();
+                                new.sort();
+                                assert_eq!(old, new, "{group:?} {perspective} {mirror}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(rows > 4 * 59808 / 2, "{rows}");
+    }
+
+    /// Every pair of pawns gives a row with the same feature as before.
+    #[test]
+    fn rows_of_pawn_pairs_have_the_features() {
+        let features = pair_features_of_rows();
+        let mut used = vec![false; PAIR_ROWS];
+        for a in 8..56 {
+            let mut partners = pawn_pair_bb(a);
+            while partners != 0 {
+                let b = pop_lsb(&mut partners);
+                for (ca, cb) in [(WHITE, WHITE), (WHITE, BLACK), (BLACK, WHITE), (BLACK, BLACK)] {
+                    for perspective in [WHITE, BLACK] {
+                        for mirror in [0, 7] {
+                            let o = mirror ^ (56 * perspective);
+                            let id = |s: Square, c: Color| 48 * (c ^ perspective) + (s ^ o) - 8;
+                            let (x, y) = (id(a, ca), id(b, cb));
+                            let old = x.max(y) * (x.max(y) - 1) / 2 + x.min(y);
+                            let numbers =
+                                &PAIR_NUMBERS[(ca != cb) as usize][a ^ mirror ^ (56 * ca)];
+                            let row = numbers[b ^ mirror ^ (56 * cb)] as usize ^ ca ^ perspective;
+                            assert!((THREAT_DIMENSIONS..THREAT_ROWS).contains(&row));
+                            assert_eq!(features[row - THREAT_DIMENSIONS] as usize, old);
+                            used[row - THREAT_DIMENSIONS] = true;
+                        }
+                    }
+                }
+            }
+        }
+        // Blocks of pairs that are their own mirror images use only two rows
+        let unused = used.iter().filter(|&&u| !u).count();
+        assert!(unused < PAIR_ROWS / 8, "{unused}");
+    }
+
+    /// The rows of the threats and pawn pairs of a move for one side, changed
+    /// by `RowLists::turn`, have the same features as those listed for the
+    /// other side.
+    #[test]
+    fn turned_rows_are_those_of_the_other_side() {
+        let file = std::fs::read(env!("NAYEEM_NET")).expect("network");
+        let net = Network::parse_for(&file, Isa::Scalar).expect("valid network");
+        let (threat_features, pair_features) = (threat_features_of_rows(), pair_features_of_rows());
+        let base = net.threats.as_ptr().addr();
+        // The features to subtract and to add, sorted
+        let features_of = |lists: &mut RowLists| {
+            let (rows, removed, count) = lists.rows();
+            let mut sets = [Vec::new(), Vec::new()];
+            for i in 0..count {
+                // SAFETY: `rows` gives `count` entries.
+                let row = (unsafe { *rows.add(i) }.addr() - base) / size_of::<Row>();
+                let feature = match row {
+                    r if r < THREAT_DIMENSIONS => threat_features[r] as usize,
+                    r => THREAT_DIMENSIONS + pair_features[r - THREAT_DIMENSIONS] as usize,
+                };
+                sets[(i >= removed) as usize].push(feature);
+            }
+            sets.iter_mut().for_each(|s| s.sort());
+            sets
+        };
+        let mut rng = 0x9E37_79B9_7F4A_7C15u64;
+        let (mut room, mut compared, mut other_half) = (RowRoom::new(), 0, 0);
+        for fen in [
+            "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP1B1PPP/R2QKB1R w KQ - 0 1",
+            "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        ] {
+            let mut pos = Position::from_fen(fen, false).unwrap();
+            for _ in 0..150 {
+                let list = MoveList::legal(&pos);
+                if list.is_empty() {
+                    break;
+                }
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                let m = list.as_slice()[(rng >> 20) as usize % list.len()];
+                let mut d = Dirties::default();
+                pos.do_move_tracked(m, pos.gives_check(m), &mut d, |_, _, _| ());
+                let ksq = [pos.king(WHITE), pos.king(BLACK)];
+                let first = color_of(d.piece.pc);
+                let second = first ^ 1;
+                let threats = d.threats.as_slice();
+                let (before, after) = (d.pawns_before, d.pawns_after);
+
+                let mut lists = RowLists::new(&mut room);
+                changed_threats(&net, second, ksq[second], threats, &mut lists, false);
+                changed_pairs(&net, second, ksq[second], before, after, &mut lists, false);
+                let direct = features_of(&mut lists);
+
+                let mut lists = RowLists::new(&mut room);
+                changed_threats(&net, first, ksq[first], threats, &mut lists, false);
+                changed_pairs(&net, first, ksq[first], before, after, &mut lists, false);
+                let mark = lists.mark();
+                changed_pieces(&net, 0, first, ksq[first], &d.piece, &mut lists, false);
+                lists.back_to(mark);
+                // SAFETY: Only rows of threats and pawn pairs were listed before the mark.
+                unsafe { lists.turn(same_half(ksq[WHITE], ksq[BLACK])) }
+                assert_eq!(features_of(&mut lists), direct, "{} {}", pos.fen(), move_name(m));
+                compared += 1;
+                other_half += !same_half(ksq[WHITE], ksq[BLACK]) as usize;
+            }
+        }
+        assert!(compared > 300 && other_half > 50, "{compared} {other_half}");
+    }
+
+    fn move_name(m: Move) -> String {
+        crate::uci::move_name(m, false)
+    }
+}

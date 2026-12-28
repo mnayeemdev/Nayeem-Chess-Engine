@@ -6,7 +6,7 @@
 //! The first layer of the network is a sum of rows of weights. It is kept for
 //! every position on the way from the root and updated with the difference.
 
-use super::features::{self, RowLists, RowRoom, Side};
+use super::features::{self, RowLists, RowRoom};
 use super::{Accumulation, Network, Transformed, simd};
 use crate::bitboard::*;
 use crate::position::Position;
@@ -65,8 +65,8 @@ pub struct AccumulatorStack {
     /// The input of the layers after the first one, written completely by
     /// `transform`. Kept here, so that it is not cleared for every evaluation.
     transformed: Transformed,
-    /// The memory of the lists of rows of two updates, see `RowRoom`
-    rooms: [RowRoom; 2],
+    /// The memory of the lists of rows of an update, see `RowRoom`
+    room: RowRoom,
 }
 
 impl AccumulatorStack {
@@ -79,12 +79,7 @@ impl AccumulatorStack {
                 dirties: Dirties::default(),
             })
             .collect();
-        AccumulatorStack {
-            states,
-            size: 1,
-            transformed: Transformed::zero(),
-            rooms: [RowRoom::new(), RowRoom::new()],
-        }
+        AccumulatorStack { states, size: 1, transformed: Transformed::zero(), room: RowRoom::new() }
     }
 
     /// Starts with a new root position.
@@ -219,11 +214,12 @@ impl AccumulatorStack {
         let (before, after) = self.states.split_at_mut(target + 1 - FORWARD as usize);
         let (before, after) = (&mut before[target - FORWARD as usize], &mut after[0]);
         let d = &after.dirties;
-        let mut lists = RowLists::new(&mut self.rooms[0]);
+        let mut lists = RowLists::new(&mut self.room);
         features::changed_pieces(net, block, c, ksq, &d.piece, &mut lists, !FORWARD);
-        let mut side = [Side { perspective: c, ksq, lists: &mut lists }];
-        features::changed_threats(net, d.threats.as_slice(), &mut side, !FORWARD);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side, !FORWARD);
+        let threats = d.threats.as_slice();
+        features::changed_threats(net, c, ksq, threats, &mut lists, !FORWARD);
+        let (pawns_before, pawns_after) = (d.pawns_before, d.pawns_after);
+        features::changed_pairs(net, c, ksq, pawns_before, pawns_after, &mut lists, !FORWARD);
         if FORWARD {
             debug_assert!(before.computed[c] && !after.computed[c]);
             simd::update(net.isa, &before.acc[c], &mut after.acc[c], &mut lists);
@@ -235,24 +231,41 @@ impl AccumulatorStack {
         }
     }
 
+    /// Both sides, as Stockfish's `update_accumulator_incremental_both`. First
+    /// the side of the player who moved: most of the threats that change are
+    /// those of their own pieces, and the first row of a block is the one for
+    /// the side of the attacker. The rows of the threats and pawn pairs are
+    /// listed once, and changed to those of the other side for its update.
     fn update_both(&mut self, net: &Network, ksq: [Square; 2], block: [usize; 2], target: usize) {
         let (before, after) = self.states.split_at_mut(target);
         let (before, after) = (&before[target - 1], &mut after[0]);
         let d = &after.dirties;
-        let [room_w, room_b] = &mut self.rooms;
-        let (mut white, mut black) = (RowLists::new(room_w), RowLists::new(room_b));
-        let mut sides = [
-            Side { perspective: WHITE, ksq: ksq[WHITE], lists: &mut white },
-            Side { perspective: BLACK, ksq: ksq[BLACK], lists: &mut black },
-        ];
-        for (c, s) in sides.iter_mut().enumerate() {
-            features::changed_pieces(net, block[c], c, ksq[c], &d.piece, s.lists, false);
-        }
-        features::changed_threats(net, d.threats.as_slice(), &mut sides, false);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut sides, false);
-        for (c, lists) in [(WHITE, &mut white), (BLACK, &mut black)] {
+        let first = color_of(d.piece.pc);
+        let mut lists = RowLists::new(&mut self.room);
+        let threats = d.threats.as_slice();
+        features::changed_threats(net, first, ksq[first], threats, &mut lists, false);
+        let (pawns_before, pawns_after) = (d.pawns_before, d.pawns_after);
+        features::changed_pairs(
+            net,
+            first,
+            ksq[first],
+            pawns_before,
+            pawns_after,
+            &mut lists,
+            false,
+        );
+        let mark = lists.mark();
+        for c in [first, first ^ 1] {
+            if c != first {
+                // The same threats and pawn pairs as the other side sees them
+                lists.back_to(mark);
+                // SAFETY: Before the mark only rows of threats and pawn pairs,
+                // rows of `net.threats`, were listed.
+                unsafe { lists.turn(features::same_half(ksq[WHITE], ksq[BLACK])) }
+            }
+            features::changed_pieces(net, block[c], c, ksq[c], &d.piece, &mut lists, false);
             debug_assert!(before.computed[c] && !after.computed[c]);
-            simd::update(net.isa, &before.acc[c], &mut after.acc[c], lists);
+            simd::update(net.isa, &before.acc[c], &mut after.acc[c], &mut lists);
             after.computed[c] = true;
         }
     }
@@ -262,7 +275,7 @@ impl AccumulatorStack {
         let ksq = pos.king(c);
         let block = features::psq_block(pos, c);
         let entry = &mut caches.entries[AccumulatorCaches::index(block, ksq, c)];
-        let room = &mut self.rooms[0];
+        let room = &mut self.room;
         entry.bring_to(net, c, ksq, block, pos.board(), pos.pieces(), room);
 
         let mut lists = RowLists::new(room);
@@ -317,7 +330,7 @@ impl AccumulatorStack {
 
         let old_index = AccumulatorCaches::index(old_block, old_ksq, c);
         let new_index = AccumulatorCaches::index(block, ksq, c);
-        let room = &mut self.rooms[0];
+        let room = &mut self.room;
         let old = &mut caches.entries[old_index];
         old.bring_to(net, c, old_ksq, old_block, &old_pieces, old_occupied, room);
         let new = &mut caches.entries[new_index];
@@ -329,9 +342,8 @@ impl AccumulatorStack {
         let (before, after) = (&before[target - 1], &mut after[0]);
         let d = &after.dirties;
         let mut lists = RowLists::new(room);
-        let mut side = [Side { perspective: c, ksq, lists: &mut lists }];
-        features::changed_threats(net, d.threats.as_slice(), &mut side, false);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side, false);
+        features::changed_threats(net, c, ksq, d.threats.as_slice(), &mut lists, false);
+        features::changed_pairs(net, c, ksq, d.pawns_before, d.pawns_after, &mut lists, false);
         let acc = &mut after.acc[c];
         simd::update(net.isa, &before.acc[c], acc, &mut lists);
 
