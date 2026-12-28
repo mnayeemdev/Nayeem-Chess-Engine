@@ -11,7 +11,8 @@ below. Pull request #54 moves the reference to Stockfish `a41917b9` with the net
 11.0.2. Pull request #67 moves it to Stockfish `3d0c5c22` and pull request #76 to `eddeb1ef`,
 with the same network and bench. Pull request #84 moves it to `081a29c1` with the network
 `nn-36f9fbc7c134.nnue` and bench 2753196, the C++ source of 11.1.0, which is `src/` of the tag
-`v11.1.0`, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
+`v11.1.0`. The update of 28 December 2026 (#89) moves it to `bdd7e18e` with the same network and
+bench, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md).
 
 | | |
 | --- | --- |
