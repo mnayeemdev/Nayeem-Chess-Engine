@@ -35,13 +35,14 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue`
-(#67, #70, #76, #77, #84, #85), from which 11.1.0 was made; its source is `src/` of the tag
-`v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
-`nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
-`nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference, Stockfish `10aa82cd`, tag
-`nayeem-cpp-baseline-20261221`, described in [CPP_BASELINE.md](CPP_BASELINE.md). Changes of
-Stockfish are collected in the [ledger](../UPSTREAM_SYNC.md).
+The reference is the C++ engine at Stockfish `bdd7e18e` with the network `nn-36f9fbc7c134.nnue`
+(#67, #70, #76, #77, #84, #85, #93, #94). 11.1.0 was made from it at Stockfish `081a29c1`; its
+source is `src/` of the tag `v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9`
+(#54), tag `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference,
+Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the
+earlier reference, Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
+[CPP_BASELINE.md](CPP_BASELINE.md). Changes of Stockfish are collected in the
+[ledger](../UPSTREAM_SYNC.md).
 
 ## Building
 
@@ -448,7 +449,7 @@ engine of the same source found no difference, but no games were played with 11.
 the test with a clock in the [release notes](RELEASE_NOTES.md), and it was not run in Fritz. It
 leaves conditions 1 to 5 as they were for 11.0.0. For condition 6 it fixes the three bugs of
 11.0.2 and has one new reservation: Stockfish commits after `081a29c1` are not in 11.1.0 (#89),
-among them `7974e961`, which keeps a search with `go movetime` from running over when the root
+among them `7974e961`, which makes a search with `go movetime` run over less often when the root
 position is in the tablebases. The owner decided to release it as a stable minor version
 nevertheless.
 

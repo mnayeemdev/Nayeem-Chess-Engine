@@ -11,6 +11,9 @@
 //! without AVX2 use 128 bit vectors, which keep the order of the scalar code.
 //! Processors without SSSE3 use the scalar code.
 
+#[cfg(target_arch = "x86_64")]
+use super::features::MAX_ROWS;
+use super::features::RowLists;
 use super::{Accumulation, L1, L2, L3, LayerStack, Row, Transformed};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
@@ -69,57 +72,131 @@ impl Isa {
             self
         }
     }
+
+    /// Whether the variant adds the rows of weights in pairs with `maddubs`,
+    /// which wants one unsigned operand: then the network stores the weights
+    /// of the rows with an offset of 128, see `update_accumulator`.
+    #[inline(always)]
+    pub fn paired(self) -> bool {
+        self.select() != Isa::Scalar
+    }
+
+    /// The lines of a row that are prefetched when it is listed: with AVX2 two
+    /// are faster than four (Stockfish 3c56285f).
+    #[inline(always)]
+    pub fn fetched_lines(self) -> usize {
+        if self.select() >= Isa::Avx2 { 2 } else { 4 }
+    }
 }
 
 // SAFETY of the calls below: a network has the variants `Ssse3`, `Avx2` and
 // `AvxVnni` only if `Isa::detect` found the instructions or the build requires
 // them, see `Network::parse`.
 
-/// `to = from - removed + added`
+/// `to = from - removed rows + added rows`
 #[inline(always)]
-pub fn update(
+pub fn update(isa: Isa, from: &Accumulation, to: &mut Accumulation, lists: &mut RowLists) {
+    let (rows, removed, count) = lists.rows();
+    // SAFETY: `from` and `to` are accumulations, and `RowLists::rows` gives
+    // rows of the network, which live as long as `lists`, with room behind them.
+    unsafe { update_accumulator(isa, &raw const from.0, &raw mut to.0, rows, removed, count) }
+}
+
+/// `acc = acc - removed rows + added rows`
+#[inline(always)]
+pub fn update_in_place(isa: Isa, acc: &mut Accumulation, lists: &mut RowLists) {
+    let (rows, removed, count) = lists.rows();
+    // One pointer for reading and writing: under Stacked Borrows a separate
+    // `&raw const` would lose its permission when the `&raw mut` is taken.
+    let acc = &raw mut acc.0;
+    // SAFETY: As in `update`.
+    unsafe { update_accumulator(isa, acc.cast_const(), acc, rows, removed, count) }
+}
+
+/// All changes of accumulations go through this one function, as in Stockfish
+/// 3c56285f: its code is large, and there is nothing to gain from copies for
+/// the different kinds of updates, which would push each other and the rest of
+/// the search out of the instruction cache.
+///
+/// The vector code adds two rows at a time with their signs: it pads an odd
+/// number of rows with a row of zeros, and takes back the offsets of 128 of all
+/// rows with one vector. maddubs cannot saturate: the absolute value of a sum
+/// of two weights with offset is at most 510. As the accumulation wraps modulo
+/// 2^16, the result is the same as row by row in any order.
+///
+/// # Safety
+/// `from` and `to` point to accumulations, which can be the same. `rows` points
+/// to `count` pointers to rows of weights of the network, the first `removed`
+/// of them to subtract, and the entry behind them can be written.
+#[inline(never)]
+unsafe fn update_accumulator(
     isa: Isa,
-    from: &Accumulation,
-    to: &mut Accumulation,
-    removed: &[&Row],
-    added: &[&Row],
+    from: *const [i16; L1],
+    to: *mut [i16; L1],
+    rows: *mut *const i8,
+    removed: usize,
+    count: usize,
 ) {
     match isa.select() {
-        Isa::Scalar => scalar::update(from, to, removed, added),
+        // SAFETY: Passed on from the caller.
+        Isa::Scalar => unsafe { scalar::update(from, to, rows, removed, count) },
         #[cfg(target_arch = "x86_64")]
-        Isa::Ssse3 => unsafe { ssse3::apply(&raw const from.0, &raw mut to.0, removed, added) },
-        #[cfg(target_arch = "x86_64")]
-        _ => unsafe { avx2::apply(&raw const from.0, &raw mut to.0, removed, added) },
-        #[cfg(not(target_arch = "x86_64"))]
-        _ => unreachable!(),
-    }
-}
-
-/// `acc = acc - removed + added`
-#[inline(always)]
-pub fn update_in_place(isa: Isa, acc: &mut Accumulation, removed: &[&Row], added: &[&Row]) {
-    match isa.select() {
-        Isa::Scalar => scalar::apply(acc, removed, added),
-        #[cfg(target_arch = "x86_64")]
-        isa => {
-            // One pointer for reading and writing: under Stacked Borrows a separate
-            // `&raw const` would lose its permission when the `&raw mut` is taken.
-            let acc = &raw mut acc.0;
+        // SAFETY: The caller lets write the entry behind the rows, and its rows
+        // and `ZERO_ROW` have the offset, as the network was loaded for a
+        // paired variant (`Network::parse_for`). The signs of the rows
+        // `0..count` are at `MAX_ROWS - removed..MAX_ROWS - removed + count`,
+        // within `ROW_SIGNS`: `removed <= MAX_ROWS` and
+        // `count - removed <= MAX_ROWS` rows to add.
+        isa => unsafe {
+            // Used if the number of rows is odd
+            *rows.add(count) = ZERO_ROW.0.as_ptr();
+            let count = count + (count & 1);
+            let signs = ROW_SIGNS.0.as_ptr().add(MAX_ROWS - removed);
+            // Takes back what the offsets of 128 of all rows add up to, modulo 2^16
+            let offset = (128 * (2 * removed as i32 - count as i32)) as i16;
             if isa == Isa::Ssse3 {
-                unsafe { ssse3::apply(acc.cast_const(), acc, removed, added) }
+                ssse3::update(from, to, rows, signs, count, offset);
             } else {
-                unsafe { avx2::apply(acc.cast_const(), acc, removed, added) }
+                avx2::update(from, to, rows, signs, count, offset);
             }
-        }
+        },
         #[cfg(not(target_arch = "x86_64"))]
         _ => unreachable!(),
     }
 }
 
-/// Adds or subtracts whole accumulations: `to = a + b - c`
-pub fn combine(a: &Accumulation, b: &Accumulation, c: &Accumulation, to: &mut Accumulation) {
+/// The signs of row i and row i + 1 are at `MAX_ROWS - removed + i`, where
+/// `removed` is the number of rows to subtract, which come first. One byte for
+/// each, and both twice: then the load alone spreads them over a vector.
+#[cfg(target_arch = "x86_64")]
+#[repr(C, align(64))]
+struct RowSigns([i32; 2 * MAX_ROWS + 1]);
+
+#[cfg(target_arch = "x86_64")]
+static ROW_SIGNS: RowSigns = {
+    let mut signs = [0; 2 * MAX_ROWS + 1];
+    let mut i = 0;
+    while i < signs.len() {
+        signs[i] = if i + 1 < MAX_ROWS {
+            -1
+        } else if i < MAX_ROWS {
+            0x01FF_01FF
+        } else {
+            0x0101_0101
+        };
+        i += 1;
+    }
+    RowSigns(signs)
+};
+
+/// Weights of zero, stored like all others. Makes the number of rows even.
+#[cfg(target_arch = "x86_64")]
+static ZERO_ROW: Row = Row([-128; L1]);
+
+/// Adds or subtracts whole accumulations: `acc += added - removed`
+pub fn exchange(acc: &mut Accumulation, removed: &Accumulation, added: &Accumulation) {
     for i in 0..L1 {
-        to.0[i] = a.0[i].wrapping_add(b.0[i]).wrapping_sub(c.0[i]);
+        acc.0[i] = acc.0[i].wrapping_add(added.0[i]).wrapping_sub(removed.0[i]);
     }
 }
 
@@ -182,20 +259,34 @@ fn activate<const BITS: i32>(x: i32) -> (u8, u8) {
 mod scalar {
     use super::*;
 
-    pub fn update(from: &Accumulation, to: &mut Accumulation, removed: &[&Row], added: &[&Row]) {
-        to.0 = from.0;
-        apply(to, removed, added);
-    }
-
-    pub fn apply(acc: &mut Accumulation, removed: &[&Row], added: &[&Row]) {
-        for row in removed {
-            for i in 0..L1 {
-                acc.0[i] = acc.0[i].wrapping_sub(row.0[i] as i16);
+    /// The weights without offset, added and subtracted row by row.
+    ///
+    /// # Safety
+    /// As `update_accumulator`.
+    pub unsafe fn update(
+        from: *const [i16; L1],
+        to: *mut [i16; L1],
+        rows: *const *const i8,
+        removed: usize,
+        count: usize,
+    ) {
+        // SAFETY: `from` and `to` point to accumulations, `copy` allows them to
+        // be the same, and the `count` rows have `L1` weights.
+        unsafe {
+            core::ptr::copy(from, to, 1);
+            let acc = &mut *to;
+            let row = |i: usize| &*(*rows.add(i)).cast::<[i8; L1]>();
+            for i in 0..removed {
+                let row = row(i);
+                for k in 0..L1 {
+                    acc[k] = acc[k].wrapping_sub(row[k] as i16);
+                }
             }
-        }
-        for row in added {
-            for i in 0..L1 {
-                acc.0[i] = acc.0[i].wrapping_add(row.0[i] as i16);
+            for i in removed..count {
+                let row = row(i);
+                for k in 0..L1 {
+                    acc[k] = acc[k].wrapping_add(row[k] as i16);
+                }
             }
         }
     }
@@ -268,116 +359,54 @@ mod ssse3 {
     const TILE: usize = REGS * 8;
     type Tile = [__m128i; REGS];
 
-    /// Loads the part of the row that is needed after this one.
-    #[inline(always)]
-    unsafe fn prefetch_next(row: *const i8) {
-        // SAFETY: Prefetching works with any address.
-        unsafe { _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(TILE)) }
-    }
-
-    /// Adds or subtracts two rows. The sum of two weights fits into 16 bits.
+    /// Adds two rows with their signs, one unpack and one maddubs for each
+    /// half. maddubs wants one unsigned operand, so the weights are stored with
+    /// an offset of 128.
     #[inline]
     #[target_feature(enable = "ssse3")]
-    unsafe fn pair<const ADD: bool>(acc: &mut Tile, a: *const i8, b: *const i8) {
+    unsafe fn pair(acc: &mut Tile, a: *const i8, b: *const i8, signs: __m128i) {
         // SAFETY: The caller passes pointers to `TILE` aligned weights.
         unsafe {
-            prefetch_next(a);
-            prefetch_next(b);
-            let ones = _mm_set1_epi8(1);
             for k in 0..REGS / 2 {
                 let a = _mm_load_si128(a.cast::<__m128i>().add(k));
                 let b = _mm_load_si128(b.cast::<__m128i>().add(k));
-                let lo = _mm_maddubs_epi16(ones, _mm_unpacklo_epi8(a, b));
-                let hi = _mm_maddubs_epi16(ones, _mm_unpackhi_epi8(a, b));
-                if ADD {
-                    acc[2 * k] = _mm_add_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm_add_epi16(acc[2 * k + 1], hi);
-                } else {
-                    acc[2 * k] = _mm_sub_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm_sub_epi16(acc[2 * k + 1], hi);
-                }
-            }
-        }
-    }
-
-    #[inline]
-    #[target_feature(enable = "ssse3")]
-    unsafe fn single<const ADD: bool>(acc: &mut Tile, row: *const i8) {
-        // SAFETY: The caller passes a pointer to `TILE` aligned weights.
-        unsafe {
-            prefetch_next(row);
-            let zero = _mm_setzero_si128();
-            for k in 0..REGS / 2 {
-                let w = _mm_load_si128(row.cast::<__m128i>().add(k));
-                let lo = _mm_srai_epi16::<8>(_mm_unpacklo_epi8(zero, w));
-                let hi = _mm_srai_epi16::<8>(_mm_unpackhi_epi8(zero, w));
-                if ADD {
-                    acc[2 * k] = _mm_add_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm_add_epi16(acc[2 * k + 1], hi);
-                } else {
-                    acc[2 * k] = _mm_sub_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm_sub_epi16(acc[2 * k + 1], hi);
-                }
-            }
-        }
-    }
-
-    /// Adds one row and subtracts another.
-    #[inline]
-    #[target_feature(enable = "ssse3")]
-    unsafe fn difference(acc: &mut Tile, add: *const i8, sub: *const i8) {
-        // SAFETY: The caller passes pointers to `TILE` aligned weights.
-        unsafe {
-            prefetch_next(add);
-            prefetch_next(sub);
-            // The bias that makes the weights unsigned cancels out
-            let bias = _mm_set1_epi8(-128);
-            let signs = _mm_set1_epi16(-255); // pairs of +1 and -1
-            for k in 0..REGS / 2 {
-                let a = _mm_xor_si128(_mm_load_si128(add.cast::<__m128i>().add(k)), bias);
-                let s = _mm_xor_si128(_mm_load_si128(sub.cast::<__m128i>().add(k)), bias);
-                let lo = _mm_maddubs_epi16(_mm_unpacklo_epi8(a, s), signs);
-                let hi = _mm_maddubs_epi16(_mm_unpackhi_epi8(a, s), signs);
+                let lo = _mm_maddubs_epi16(_mm_unpacklo_epi8(a, b), signs);
+                let hi = _mm_maddubs_epi16(_mm_unpackhi_epi8(a, b), signs);
                 acc[2 * k] = _mm_add_epi16(acc[2 * k], lo);
                 acc[2 * k + 1] = _mm_add_epi16(acc[2 * k + 1], hi);
             }
         }
     }
 
-    /// `from` and `to` must point to accumulations, which can be the same.
+    /// See `avx2::update`. Without AVX2, Stockfish prefetches no next tiles.
+    ///
+    /// # Safety
+    /// As `update_accumulator`, with an even `count`, and `signs` for the rows.
+    #[inline]
     #[target_feature(enable = "ssse3")]
-    pub unsafe fn apply(
+    pub unsafe fn update(
         from: *const [i16; L1],
         to: *mut [i16; L1],
-        removed: &[&Row],
-        added: &[&Row],
+        rows: *const *const i8,
+        signs: *const i32,
+        count: usize,
+        offset: i16,
     ) {
+        let offset = _mm_set1_epi16(offset);
         for j in (0..L1).step_by(TILE) {
-            // SAFETY: `j + TILE <= L1`, and rows and accumulations have `L1`
-            // elements and an alignment of 64 bytes.
+            // SAFETY: `j + TILE <= L1`, accumulations and rows have `L1`
+            // elements and an alignment of 64 bytes, and there are `count`
+            // rows and signs.
             unsafe {
-                let row = |r: &Row| r.0.as_ptr().add(j);
                 let source = from.cast::<i16>().add(j).cast::<__m128i>();
                 let mut acc: Tile = [_mm_setzero_si128(); REGS];
                 for k in 0..REGS {
-                    acc[k] = _mm_load_si128(source.add(k));
+                    acc[k] = _mm_add_epi16(_mm_load_si128(source.add(k)), offset);
                 }
-
-                let (pairs, odd_removed) = removed.as_chunks::<2>();
-                for [a, b] in pairs {
-                    pair::<false>(&mut acc, row(a), row(b));
+                for i in (0..count).step_by(2) {
+                    let (a, b) = (*rows.add(i), *rows.add(i + 1));
+                    pair(&mut acc, a.add(j), b.add(j), _mm_set1_epi32(*signs.add(i)));
                 }
-                let (pairs, odd_added) = added.as_chunks::<2>();
-                for [a, b] in pairs {
-                    pair::<true>(&mut acc, row(a), row(b));
-                }
-                match (odd_removed.first(), odd_added.first()) {
-                    (Some(r), Some(a)) => difference(&mut acc, row(a), row(r)),
-                    (Some(r), None) => single::<false>(&mut acc, row(r)),
-                    (None, Some(a)) => single::<true>(&mut acc, row(a)),
-                    (None, None) => {}
-                }
-
                 let target = to.cast::<i16>().add(j).cast::<__m128i>();
                 for k in 0..REGS {
                     _mm_store_si128(target.add(k), acc[k]);
@@ -525,124 +554,94 @@ mod avx2 {
     const TILE: usize = REGS * 16;
     type Tile = [__m256i; REGS];
 
-    /// Loads the part of the row that is needed after this one.
-    #[inline(always)]
-    unsafe fn prefetch_next(row: *const i8) {
-        // SAFETY: Prefetching works with any address.
-        unsafe {
-            _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(TILE));
-            _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(TILE + 64));
-        }
-    }
-
-    /// Adds or subtracts two rows. The sum of two weights fits into 16 bits.
+    /// Adds two rows with their signs, one unpack and one maddubs for each
+    /// half. maddubs wants one unsigned operand, so the weights are stored with
+    /// an offset of 128.
     #[inline]
     #[target_feature(enable = "avx2")]
-    unsafe fn pair<const ADD: bool>(acc: &mut Tile, a: *const i8, b: *const i8) {
+    unsafe fn pair(acc: &mut Tile, a: *const i8, b: *const i8, signs: __m256i) {
         // SAFETY: The caller passes pointers to `TILE` aligned weights.
         unsafe {
-            prefetch_next(a);
-            prefetch_next(b);
-            let ones = _mm256_set1_epi8(1);
             for k in 0..REGS / 2 {
                 let a = _mm256_load_si256(a.cast::<__m256i>().add(k));
                 let b = _mm256_load_si256(b.cast::<__m256i>().add(k));
-                let lo = _mm256_maddubs_epi16(ones, _mm256_unpacklo_epi8(a, b));
-                let hi = _mm256_maddubs_epi16(ones, _mm256_unpackhi_epi8(a, b));
-                if ADD {
-                    acc[2 * k] = _mm256_add_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm256_add_epi16(acc[2 * k + 1], hi);
-                } else {
-                    acc[2 * k] = _mm256_sub_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm256_sub_epi16(acc[2 * k + 1], hi);
-                }
-            }
-        }
-    }
-
-    #[inline]
-    #[target_feature(enable = "avx2")]
-    unsafe fn single<const ADD: bool>(acc: &mut Tile, row: *const i8) {
-        // SAFETY: The caller passes a pointer to `TILE` aligned weights.
-        unsafe {
-            prefetch_next(row);
-            let zero = _mm256_setzero_si256();
-            for k in 0..REGS / 2 {
-                let w = _mm256_load_si256(row.cast::<__m256i>().add(k));
-                let lo = _mm256_srai_epi16::<8>(_mm256_unpacklo_epi8(zero, w));
-                let hi = _mm256_srai_epi16::<8>(_mm256_unpackhi_epi8(zero, w));
-                if ADD {
-                    acc[2 * k] = _mm256_add_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm256_add_epi16(acc[2 * k + 1], hi);
-                } else {
-                    acc[2 * k] = _mm256_sub_epi16(acc[2 * k], lo);
-                    acc[2 * k + 1] = _mm256_sub_epi16(acc[2 * k + 1], hi);
-                }
-            }
-        }
-    }
-
-    /// Adds one row and subtracts another.
-    #[inline]
-    #[target_feature(enable = "avx2")]
-    unsafe fn difference(acc: &mut Tile, add: *const i8, sub: *const i8) {
-        // SAFETY: The caller passes pointers to `TILE` aligned weights.
-        unsafe {
-            prefetch_next(add);
-            prefetch_next(sub);
-            // The bias that makes the weights unsigned cancels out
-            let bias = _mm256_set1_epi8(-128);
-            let signs = _mm256_set1_epi16(-255); // pairs of +1 and -1
-            for k in 0..REGS / 2 {
-                let a = _mm256_xor_si256(_mm256_load_si256(add.cast::<__m256i>().add(k)), bias);
-                let s = _mm256_xor_si256(_mm256_load_si256(sub.cast::<__m256i>().add(k)), bias);
-                let lo = _mm256_maddubs_epi16(_mm256_unpacklo_epi8(a, s), signs);
-                let hi = _mm256_maddubs_epi16(_mm256_unpackhi_epi8(a, s), signs);
+                let lo = _mm256_maddubs_epi16(_mm256_unpacklo_epi8(a, b), signs);
+                let hi = _mm256_maddubs_epi16(_mm256_unpackhi_epi8(a, b), signs);
                 acc[2 * k] = _mm256_add_epi16(acc[2 * k], lo);
                 acc[2 * k + 1] = _mm256_add_epi16(acc[2 * k + 1], hi);
             }
         }
     }
 
-    /// `from` and `to` must point to accumulations, which can be the same.
+    /// Adds `count` rows to the tile at `j`. The hardware prefetcher does not
+    /// keep up with that many rows, so the next tile of each of them can be
+    /// requested meanwhile: two lines, as Stockfish's AVX2 tiles have 8
+    /// registers too.
+    ///
+    /// # Safety
+    /// As `update`, and `j + TILE <= L1`.
+    #[inline]
     #[target_feature(enable = "avx2")]
-    pub unsafe fn apply(
+    unsafe fn tile<const PREFETCH_NEXT: bool>(
+        j: usize,
         from: *const [i16; L1],
         to: *mut [i16; L1],
-        removed: &[&Row],
-        added: &[&Row],
+        rows: *const *const i8,
+        signs: *const i32,
+        count: usize,
+        offset: __m256i,
     ) {
-        for j in (0..L1).step_by(TILE) {
-            // SAFETY: `j + TILE <= L1`, and rows and accumulations have `L1`
-            // elements and an alignment of 64 bytes.
-            unsafe {
-                let row = |r: &Row| r.0.as_ptr().add(j);
-                let source = from.cast::<i16>().add(j).cast::<__m256i>();
-                let mut acc: Tile = [_mm256_setzero_si256(); REGS];
-                for k in 0..REGS {
-                    acc[k] = _mm256_load_si256(source.add(k));
-                }
-
-                let (pairs, odd_removed) = removed.as_chunks::<2>();
-                for [a, b] in pairs {
-                    pair::<false>(&mut acc, row(a), row(b));
-                }
-                let (pairs, odd_added) = added.as_chunks::<2>();
-                for [a, b] in pairs {
-                    pair::<true>(&mut acc, row(a), row(b));
-                }
-                match (odd_removed.first(), odd_added.first()) {
-                    (Some(r), Some(a)) => difference(&mut acc, row(a), row(r)),
-                    (Some(r), None) => single::<false>(&mut acc, row(r)),
-                    (None, Some(a)) => single::<true>(&mut acc, row(a)),
-                    (None, None) => {}
-                }
-
-                let target = to.cast::<i16>().add(j).cast::<__m256i>();
-                for k in 0..REGS {
-                    _mm256_store_si256(target.add(k), acc[k]);
-                }
+        // SAFETY: `j + TILE <= L1`, accumulations and rows have `L1` elements
+        // and an alignment of 64 bytes, and there are `count` rows and signs.
+        // Prefetching works with any address.
+        unsafe {
+            let source = from.cast::<i16>().add(j).cast::<__m256i>();
+            let mut acc: Tile = [_mm256_setzero_si256(); REGS];
+            for k in 0..REGS {
+                acc[k] = _mm256_add_epi16(_mm256_load_si256(source.add(k)), offset);
             }
+            for i in (0..count).step_by(2) {
+                let (a, b) = (*rows.add(i), *rows.add(i + 1));
+                if PREFETCH_NEXT {
+                    for row in [a, b] {
+                        for line in (0..TILE).step_by(64) {
+                            _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(j + TILE + line));
+                        }
+                    }
+                }
+                pair(&mut acc, a.add(j), b.add(j), _mm256_set1_epi32(*signs.add(i)));
+            }
+            let target = to.cast::<i16>().add(j).cast::<__m256i>();
+            for k in 0..REGS {
+                _mm256_store_si256(target.add(k), acc[k]);
+            }
+        }
+    }
+
+    /// The rows two at a time, with the signs of each pair: `signs[i]` for the
+    /// rows `i` and `i + 1`. `offset` is added to every element at first.
+    ///
+    /// # Safety
+    /// As `update_accumulator`, with an even `count`, and `signs` for the rows.
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn update(
+        from: *const [i16; L1],
+        to: *mut [i16; L1],
+        rows: *const *const i8,
+        signs: *const i32,
+        count: usize,
+        offset: i16,
+    ) {
+        let offset = _mm256_set1_epi16(offset);
+        // SAFETY: Passed on from the caller, with `j + TILE <= L1`.
+        unsafe {
+            // Behind the last tile lies another row, and lines of it in the
+            // cache would only be in the way.
+            for j in (0..L1 - TILE).step_by(TILE) {
+                tile::<true>(j, from, to, rows, signs, count, offset);
+            }
+            tile::<false>(L1 - TILE, from, to, rows, signs, count, offset);
         }
     }
 

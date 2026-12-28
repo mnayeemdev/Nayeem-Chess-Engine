@@ -4,6 +4,22 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
+## Next version (not released)
+
+**Stockfish `bdd7e18e`** (#89, #93, #94). Seven commits of Stockfish of 26 and 27 December 2026,
+all marked "No functional change" upstream; network and bench (2753196) are the same as in 11.1.0.
+
+- `7974e961`: `go movetime` is also checked after every iteration, so a search whose root is in
+  the tablebases runs over less often (a known limit of 11.1.0; upstream measured 26 instead of 88
+  of 2,809 moves over 100 ms with 50 ms per move).
+- `288d1d9f`: the values of the last iterations, used by the time management, are set when the
+  best thread is chosen.
+- `3c56285f`: one function for all accumulator updates; the weights are stored with an offset of
+  128 for the code that adds rows in pairs.
+- `bdd7e18e`: an invalid `NumaPolicy` ends the program with a critical error, like an invalid FEN.
+- `2ff5946d`, `2ae8ef04` and `58f7c3bd` concern only the C++ build, the C++ code structure and a
+  script.
+
 ## 11.1.0, 27 December 2026
 
 Both engines follow official Stockfish `081a29c1` of 25 December 2026, with its new network

@@ -361,10 +361,12 @@ impl Engine {
             "Debug Log File" => crate::uci::start_log(self.options.string(name)),
             "NumaPolicy" => {
                 let policy = self.options.string(name).to_string();
+                // An invalid value is a critical error, like an invalid position
                 if !is_numa_policy(&policy, processors()) {
-                    return say_info(&format!(
-                        "NumaPolicy: invalid value '{policy}', keeping previous config."
+                    say(&format!(
+                        "info string CRITICAL ERROR: NumaPolicy: invalid value '{policy}'"
                     ));
+                    std::process::exit(1);
                 }
                 // Starts again from scratch, like C++ with its new threads
                 self.set_threads(self.options.number("Threads") as usize);
