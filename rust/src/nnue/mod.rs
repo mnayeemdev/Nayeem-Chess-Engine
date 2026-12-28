@@ -38,7 +38,9 @@ const NETWORK_HASH: u32 = TRANSFORMER_HASH ^ STACK_HASH ^ STACK_TABLE_HASH;
 const RAW_STACKS: usize = 192;
 const THREAT_ROWS: usize = features::THREAT_DIMENSIONS + features::PAIR_DIMENSIONS;
 
-/// The weights of one feature.
+/// The weights of one feature. For the variants of the code that add rows in
+/// pairs (SSSE3, AVX2, AVX-VNNI), they are stored with an offset of 128, `w ^ -128`, see
+/// `simd::update_accumulator`.
 #[repr(C, align(64))]
 #[derive(Clone)]
 pub struct Row(pub [i8; L1]);
@@ -111,13 +113,14 @@ impl<'a> Reader<'a> {
             i32::from_le_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]])
         }))
     }
-    fn rows(&mut self, n: usize) -> Option<Vec<Row>> {
+    /// Rows of weights, each changed by an exclusive or with `offset`.
+    fn rows(&mut self, n: usize, offset: u8) -> Option<Vec<Row>> {
         let b = self.bytes(n * L1)?;
         let mut rows = Vec::with_capacity(n);
         for chunk in b.as_chunks::<L1>().0 {
             let mut row = Row([0; L1]);
             for (w, &x) in row.0.iter_mut().zip(chunk) {
-                *w = x as i8;
+                *w = (x ^ offset) as i8;
             }
             rows.push(row);
         }
@@ -199,8 +202,10 @@ impl Network {
             let source = i / 32 * 32 + order[i % 32 / 8] * 8 + i % 8;
             biases.0[i] = i16::from_le_bytes([raw[2 * source], raw[2 * source + 1]]);
         }
-        let threats = r.rows(THREAT_ROWS)?.into_boxed_slice().try_into().ok()?;
-        let psq = r.rows(features::PSQ_DIMENSIONS)?;
+        // The code that adds rows in pairs with maddubs wants unsigned weights
+        let offset = if isa.paired() { 0x80 } else { 0 };
+        let threats = r.rows(THREAT_ROWS, offset)?.into_boxed_slice().try_into().ok()?;
+        let psq = r.rows(features::PSQ_DIMENSIONS, offset)?;
 
         let mut stacks = Vec::with_capacity(stored);
         let place = |i| simd::activation_order(isa, i);
