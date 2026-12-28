@@ -112,9 +112,14 @@ pub struct Engine {
     endless: bool,
 }
 
-fn new_hash(mb: i64) -> Arc<TranspositionTable> {
+/// Writes the zeros like C++, so that the system maps the memory now and not
+/// during the first search.
+fn new_hash(mb: i64, threads: usize) -> Arc<TranspositionTable> {
     match TranspositionTable::new(mb as usize) {
-        Some(tt) => Arc::new(tt),
+        Some(mut tt) => {
+            tt.clear(threads);
+            Arc::new(tt)
+        }
         None => {
             eprintln!("Failed to allocate {mb}MB for transposition table.");
             std::process::exit(1);
@@ -159,7 +164,7 @@ impl Engine {
         let program = std::env::current_exe().unwrap_or_default();
         Engine {
             threads: ThreadPool::new(1, &net),
-            tt: new_hash(options.number("Hash")),
+            tt: new_hash(options.number("Hash"), 1),
             options,
             listener,
             quiet: false,
@@ -403,8 +408,8 @@ impl Engine {
 
     fn set_hash(&mut self) {
         // Free the memory first
-        self.tt = new_hash(1);
-        self.tt = new_hash(self.options.number("Hash"));
+        self.tt = new_hash(1, 1);
+        self.tt = new_hash(self.options.number("Hash"), self.threads.len());
     }
 
     fn open_tables(&mut self) {
