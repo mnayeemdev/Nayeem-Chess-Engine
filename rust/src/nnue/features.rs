@@ -10,9 +10,10 @@
 //! - every pair of pawns on the same or neighbouring files (PP_3Wide).
 //!
 //! A feature is a row of 1024 weights. Instead of feature numbers, the
-//! functions collect references to these rows.
+//! functions list the addresses of these rows in a `RowLists`, as Stockfish
+//! does since commit 3c56285f.
 
-use core::mem::MaybeUninit;
+use core::marker::PhantomData;
 
 use super::{L1, Network, Row};
 use crate::attacks::*;
@@ -20,93 +21,122 @@ use crate::bitboard::*;
 use crate::position::Position;
 use crate::types::*;
 
-/// Upper limit for the features that are active at once: threats and pawn
-/// pairs together at most 256, and at most 32 pieces.
-const MAX_ROWS: usize = 288;
+/// Upper limit for the rows of each kind, to subtract or to add, in a list: 32
+/// pieces, and 256 threats and pawn pairs. With the material that
+/// `Position::set` allows, a refresh has at most 232 of the latter:
+/// 80 + 8 * (16 - P) + 2 * P + P * (P - 1) / 2, for P <= 16 pawns. An update
+/// has at most 4 pieces, `MAX_DIRTY_THREATS` threats and the pairs of the at
+/// most three squares where a pawn leaves or arrives, `MAX_PAIRS_PER_PAWN` each.
+/// `RowLists::reserve` checks the limit.
+pub const MAX_ROWS: usize = 32 + 256;
 
 /// At most 17 squares with a possible partner pawn for a pawn, see `pawn_pair_bb`.
 const MAX_PAIRS_PER_PAWN: usize = 17;
 
-/// Upper limit for the rows of one side that a move removes and adds: two
-/// pieces removed and two added, one row for each dirty threat, and the pairs
-/// of the at most three squares where a pawn leaves or arrives.
-pub const MAX_CHANGES: usize = 4 + MAX_DIRTY_THREATS + 3 * MAX_PAIRS_PER_PAWN;
+const _: () = assert!(4 + MAX_DIRTY_THREATS + 3 * MAX_PAIRS_PER_PAWN <= MAX_ROWS);
 
-/// A list of weight rows without initialization of the unused part.
-pub struct Rows<'a, const N: usize = MAX_ROWS> {
-    rows: [MaybeUninit<&'a Row>; N],
-    len: usize,
-}
+/// The rows of both lists, and one more for the update, see `simd::update`.
+const LIST_SIZE: usize = 2 * MAX_ROWS + 1;
 
-impl<'a, const N: usize> Rows<'a, N> {
-    #[inline(always)]
-    pub fn new() -> Self {
-        Rows { rows: [const { MaybeUninit::uninit() }; N], len: 0 }
-    }
-    #[inline(always)]
-    pub fn push(&mut self, row: &'a Row) {
-        self.rows[self.len].write(row);
-        self.len += 1;
-    }
-    #[inline(always)]
-    pub fn as_slice(&self) -> &[&'a Row] {
-        // SAFETY: `push` checks the bounds and initializes the rows in order.
-        unsafe { core::slice::from_raw_parts(self.rows.as_ptr().cast(), self.len) }
-    }
-    #[inline(always)]
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
+/// The memory of a `RowLists`. The accumulator stack keeps two and uses them
+/// again for every update. On the stack, lists of this size would need stack
+/// probes, two of them in the update of both sides.
+pub struct RowRoom([*const i8; LIST_SIZE]);
+
+// SAFETY: Only the `RowLists` that wrote the pointers of a room reads them, and
+// it borrows the rows. What is left behind is never read.
+unsafe impl Send for RowRoom {}
+
+impl RowRoom {
+    pub fn new() -> RowRoom {
+        RowRoom([core::ptr::null(); LIST_SIZE])
     }
 }
 
-/// The rows of one side that a move removes and adds, in one list: the removed
-/// rows from the front, the added rows from the back. Smaller than two `Rows`,
-/// so that the updates need no stack probes. The order of the rows does not
-/// change the result: the accumulation wraps modulo 2^16, and the sum or
-/// difference of a pair of rows (at most 256) never saturates.
-pub struct Changes<'a> {
-    rows: [MaybeUninit<&'a Row>; MAX_CHANGES],
+/// The rows of weights that an update of an accumulation subtracts and adds,
+/// as Stockfish's `RowLists`. Both lists begin in the middle and grow outwards,
+/// so that in the end they lie side by side, whatever their sizes are: the rows
+/// `removed..MAX_ROWS` are subtracted, the rows `MAX_ROWS..added` added. The
+/// order of the rows does not change the result: the accumulation wraps modulo
+/// 2^16, and a pair of rows, added with `maddubs`, never saturates.
+///
+/// Invariant: `removed <= MAX_ROWS <= added < LIST_SIZE`, and every entry of
+/// `removed..added` points to a row of the network that lives for `'a`.
+pub struct RowLists<'a> {
+    room: &'a mut RowRoom,
     removed: usize,
-    /// The first added row
     added: usize,
+    lifetime: PhantomData<&'a Row>,
 }
 
-impl<'a> Changes<'a> {
+impl<'a> RowLists<'a> {
     #[inline(always)]
-    pub fn new() -> Self {
-        Changes {
-            rows: [const { MaybeUninit::uninit() }; MAX_CHANGES],
-            removed: 0,
-            added: MAX_CHANGES,
-        }
+    pub fn new(room: &'a mut RowRoom) -> Self {
+        RowLists { room, removed: MAX_ROWS, added: MAX_ROWS, lifetime: PhantomData }
     }
+
+    /// Makes room for `n` more rows of either kind, see `push`.
     #[inline(always)]
-    pub fn remove(&mut self, row: &'a Row) {
-        assert!(self.removed < self.added, "more than MAX_CHANGES rows");
-        self.rows[self.removed].write(row);
-        self.removed += 1;
+    pub fn reserve(&self, n: usize) {
+        assert!(n <= self.removed && self.added + n < LIST_SIZE, "more than MAX_ROWS rows");
     }
+
+    /// Lists a row to add or to subtract, if it is a valid one. There are no
+    /// branches, as they would be hard to predict: the row is written to both
+    /// ends, and one of them moves on or none.
+    ///
+    /// # Safety
+    /// Fewer than `n` rows were pushed since the last `reserve(n)`. If `valid`,
+    /// `row` points to a row of the network that lives for `'a`. Otherwise it
+    /// can be any address, which is never read.
     #[inline(always)]
-    pub fn add(&mut self, row: &'a Row) {
-        assert!(self.removed < self.added, "more than MAX_CHANGES rows");
-        self.added -= 1;
-        self.rows[self.added].write(row);
-    }
-    #[inline(always)]
-    pub fn removed(&self) -> &[&'a Row] {
-        // SAFETY: `remove` initializes the rows from the front in order.
-        unsafe { core::slice::from_raw_parts(self.rows.as_ptr().cast(), self.removed) }
-    }
-    #[inline(always)]
-    pub fn added(&self) -> &[&'a Row] {
-        // SAFETY: `add` initializes the rows from the back, `added` is at most MAX_CHANGES.
+    pub unsafe fn push(&mut self, row: *const i8, add: bool, valid: bool) {
+        debug_assert!(self.removed > 0 && self.added < LIST_SIZE - 1);
+        // SAFETY: `reserve(n)` checked `n <= removed` and `added + n < LIST_SIZE`,
+        // and each push since then took at most one from `removed` and added at
+        // most one to `added`. So `removed >= 1` and `added < LIST_SIZE - 1`.
         unsafe {
-            core::slice::from_raw_parts(
-                self.rows.as_ptr().add(self.added).cast(),
-                MAX_CHANGES - self.added,
-            )
+            *self.room.0.get_unchecked_mut(self.removed - 1) = row;
+            *self.room.0.get_unchecked_mut(self.added) = row;
+        }
+        self.removed -= (valid & !add) as usize;
+        self.added += (valid & add) as usize;
+    }
+
+    /// The rows to subtract followed by those to add, the number of the former,
+    /// and of all. The entry behind them can be written: `added < LIST_SIZE`.
+    #[inline(always)]
+    pub fn rows(&mut self) -> (*mut *const i8, usize, usize) {
+        let first = self.room.0.as_mut_ptr().wrapping_add(self.removed);
+        (first, MAX_ROWS - self.removed, self.added - self.removed)
+    }
+}
+
+/// The address of a row, not read here: for threats that are no features, it
+/// can be outside the table.
+#[inline(always)]
+fn row_at(table: *const Row, index: usize) -> *const i8 {
+    table.wrapping_add(index).cast()
+}
+
+/// Starts loading a row and returns it. The rows are spread over tables
+/// that do not fit into the caches, so the hardware prefetcher cannot know where
+/// a row starts, but it follows once the first lines are requested. An update
+/// walks all of its rows side by side, so these lines are what it waits for.
+/// With AVX2 two of them are faster than four (Stockfish 3c56285f).
+#[inline(always)]
+fn fetched_row(net: &Network, row: *const i8) -> *const i8 {
+    #[cfg(target_arch = "x86_64")]
+    for line in 0..net.isa.fetched_lines() {
+        // SAFETY: Prefetching works with any address.
+        unsafe {
+            use core::arch::x86_64::*;
+            _mm_prefetch::<_MM_HINT_T0>(row.wrapping_add(64 * line));
         }
     }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = net;
+    row
 }
 
 /// Mirrors the board so that the king is on the files e to h, and flips it
@@ -172,28 +202,45 @@ pub fn psq_row(
     &net.psq[block * PSQ_BLOCK_SIZE + index]
 }
 
+/// The row of a piece, loading.
+#[inline(always)]
+pub fn fetched_psq_row(
+    net: &Network,
+    block: usize,
+    perspective: Color,
+    ksq: Square,
+    pc: Piece,
+    s: Square,
+) -> *const i8 {
+    fetched_row(net, psq_row(net, block, perspective, ksq, pc, s).0.as_ptr())
+}
+
+/// Lists the rows of the pieces that a move changed, the other way round if
+/// the move is taken back.
 pub fn changed_pieces<'a>(
     net: &'a Network,
     block: usize,
     perspective: Color,
     ksq: Square,
     d: &DirtyPiece,
-    rows: &mut Changes<'a>,
+    lists: &mut RowLists<'a>,
+    take_back: bool,
 ) {
-    let row = |pc, s| {
-        let row = psq_row(net, block, perspective, ksq, pc, s);
-        prefetch(row);
-        row
+    lists.reserve(4);
+    let mut push = |pc, s, add: bool| {
+        let row = fetched_psq_row(net, block, perspective, ksq, pc, s);
+        // SAFETY: There is room for the four rows, which are rows of `net`.
+        unsafe { lists.push(row, add != take_back, true) }
     };
-    rows.remove(row(d.pc, d.from));
+    push(d.pc, d.from, false);
     if d.to != SQ_NONE {
-        rows.add(row(d.pc, d.to));
+        push(d.pc, d.to, true);
     }
     if d.remove_sq != SQ_NONE {
-        rows.remove(row(d.remove_pc, d.remove_sq));
+        push(d.remove_pc, d.remove_sq, false);
     }
     if d.add_sq != SQ_NONE {
-        rows.add(row(d.add_pc, d.add_sq));
+        push(d.add_pc, d.add_sq, true);
     }
 }
 
@@ -287,23 +334,26 @@ fn threat_index(attacker: Piece, target: Piece, from: Square, to: Square) -> usi
         + THREATS.attacks[type_of(attacker)][from][to] as usize
 }
 
+/// Lists the rows of all threats, as rows to add.
 pub fn active_threats<'a>(
     net: &'a Network,
     perspective: Color,
     pos: &Position,
-    active: &mut Rows<'a>,
+    lists: &mut RowLists<'a>,
 ) {
     let orient = orientation(perspective, pos.king(perspective));
     let swap = 8 * perspective;
     let minor_slider_targets = pos.typ2(PAWN, KNIGHT) | pos.typ2(BISHOP, ROOK);
+    let table = net.threats.as_ptr();
     let mut add = |attacker: Piece, from: Square, mut attacks: Bitboard| {
+        lists.reserve(attacks.count_ones() as usize);
         while attacks != 0 {
             let to = pop_lsb(&mut attacks);
             let target = pos.piece_on(to);
             let i = threat_index(attacker ^ swap, target ^ swap, from ^ orient, to ^ orient);
-            if i < THREAT_DIMENSIONS {
-                active.push(&net.threats[i]);
-            }
+            // SAFETY: There is room for a row for each attack. Only indices
+            // below `THREAT_DIMENSIONS`, rows of `net.threats`, are listed.
+            unsafe { lists.push(row_at(table, i), true, i < THREAT_DIMENSIONS) }
         }
     };
     for c in [WHITE, BLACK] {
@@ -327,88 +377,34 @@ pub fn active_threats<'a>(
     }
 }
 
-/// Starts loading a row as soon as it is known, as Stockfish commit 081a29c1
-/// (Joey) does: the rows are spread over tables that do not fit into the caches,
-/// so the hardware prefetcher cannot know where a row starts, but it follows
-/// once the first lines are requested. The update loop asks for the later tiles.
-#[inline(always)]
-pub fn prefetch(row: &Row) {
-    #[cfg(target_arch = "x86_64")]
-    // SAFETY: Prefetching has no effect other than on speed. The four lines are
-    // within the row of 1024 bytes.
-    unsafe {
-        use core::arch::x86_64::*;
-        let start = row.0.as_ptr();
-        for line in 0..4 {
-            _mm_prefetch::<_MM_HINT_T0>(start.wrapping_add(64 * line).cast());
-        }
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    let _ = row;
-}
-
-/// A side whose features are collected.
+/// A side whose rows are listed.
 pub struct Side<'r, 'a> {
     pub perspective: Color,
     pub ksq: Square,
-    pub rows: &'r mut Changes<'a>,
+    pub lists: &'r mut RowLists<'a>,
 }
 
-/// The rows of a `Changes` with copies of its lengths, which can stay in
-/// registers while rows are collected: the rows are written through a
-/// reference, which could otherwise change the lengths in memory. `finish`
-/// stores the lengths back. It has room for the number of rows given to `new`.
-struct Collector<'r, 'a> {
-    rows: &'r mut [MaybeUninit<&'a Row>; MAX_CHANGES],
-    removed: usize,
-    added: usize,
-    lengths: (&'r mut usize, &'r mut usize),
-}
-
-impl<'r, 'a> Collector<'r, 'a> {
-    /// For at most `rows` rows.
-    #[inline(always)]
-    fn new(changes: &'r mut Changes<'a>, rows: usize) -> Self {
-        let Changes { rows: list, removed, added } = changes;
-        assert!(*removed + rows <= *added, "more than MAX_CHANGES rows");
-        Collector { rows: list, removed: *removed, added: *added, lengths: (removed, added) }
-    }
-    /// The same as `Changes::add` and `Changes::remove`. Each call uses one of
-    /// the free places that `new` checked, so the check of `Changes::add` is
-    /// not needed: `removed < added` holds until all of them are used.
-    #[inline(always)]
-    fn push(&mut self, add: bool, row: &'a Row) {
-        debug_assert!(self.removed < self.added, "more than MAX_CHANGES rows");
-        if add {
-            self.added -= 1;
-            self.rows[self.added].write(row);
-        } else {
-            self.rows[self.removed].write(row);
-            self.removed += 1;
-        }
-    }
-    #[inline(always)]
-    fn finish(self) {
-        (*self.lengths.0, *self.lengths.1) = (self.removed, self.added);
-    }
-}
-
-/// The rows of the threats that a move added and removed. The same numbers as
-/// `threat_index`, from the packed fields as Stockfish's `append_changed_indices`:
-/// both pieces swap their colour with one exclusive or of the byte that holds them.
+/// Lists the rows of the threats that a move added and removed, the other way
+/// round if the move is taken back. The same numbers as `threat_index`, from the
+/// packed fields as Stockfish's `list_changed_rows`: both pieces swap their
+/// colour with one exclusive or of the byte that holds them.
 #[inline(always)]
 pub fn changed_threats<'a, const N: usize>(
     net: &'a Network,
     list: &[DirtyThreat],
     sides: &mut [Side<'_, 'a>; N],
+    take_back: bool,
 ) {
     // Below 64 and 256, which removes the bounds checks of the tables
     let orient: [usize; N] =
         core::array::from_fn(|i| orientation(sides[i].perspective, sides[i].ksq) & 63);
     let swap: [usize; N] = core::array::from_fn(|i| 0x88 * (sides[i].perspective & 1));
     // At most one row for each side and threat
-    let mut rows = sides.each_mut().map(|s| Collector::new(s.rows, list.len()));
+    for side in sides.iter() {
+        side.lists.reserve(list.len());
+    }
     let pairs = THREATS.pairs.as_flattened();
+    let table = net.threats.as_ptr();
     for &t in list {
         let raw = t.0 as usize;
         // `DirtyThreat` has the squares in bits 0 and 8 and the pieces in bits
@@ -421,15 +417,11 @@ pub fn changed_threats<'a, const N: usize>(
             let (from, to) = (from ^ orient[i], to ^ orient[i]);
             let index =
                 pairs[pieces ^ swap[i]][(from < to) as usize] as usize + attacks[from][to] as usize;
-            if index < THREAT_DIMENSIONS {
-                let row = &net.threats[index];
-                prefetch(row);
-                rows[i].push(t.add(), row);
-            }
+            let row = fetched_row(net, row_at(table, index));
+            // SAFETY: There is room for a row for each threat. Only indices below
+            // `THREAT_DIMENSIONS`, rows of `net.threats`, are listed.
+            unsafe { sides[i].lists.push(row, t.add() != take_back, index < THREAT_DIMENSIONS) }
         }
-    }
-    for r in rows {
-        r.finish();
     }
 }
 
@@ -444,14 +436,16 @@ fn pair_index(a: usize, b: usize) -> usize {
     THREAT_DIMENSIONS + hi * (hi - 1) / 2 + lo
 }
 
-/// The pairs of at least one pawn in `updated`.
+/// Lists the rows of the pairs of at least one pawn in `updated`, for each view
+/// in its list, as rows to add or to subtract. `FETCH` starts loading them.
 #[inline(always)]
-fn pawn_pairs<'a, const N: usize>(
+fn pawn_pairs<'a, const FETCH: bool, const N: usize>(
     net: &'a Network,
     mut updated: Bitboard,
     pawns: [Bitboard; 2],
     views: [(Color, usize); N],
-    mut push: impl FnMut(usize, &'a Row),
+    lists: [&mut RowLists<'a>; N],
+    add: bool,
 ) {
     let unchanged = (pawns[WHITE] | pawns[BLACK]) & !updated;
     let color = |s: Square| (pawns[BLACK] & bb(s) != 0) as usize;
@@ -462,34 +456,45 @@ fn pawn_pairs<'a, const N: usize>(
         let a = pop_lsb(&mut updated);
         let a_color = color(a);
         let mut partners = pawn_pair_bb(a) & (unchanged | updated);
+        for list in &lists {
+            list.reserve(partners.count_ones() as usize);
+        }
         while partners != 0 {
             let b = pop_lsb(&mut partners);
             let b_color = color(b);
             for (i, &view) in views.iter().enumerate() {
                 let index = pair_index(id(a, a_color, view), id(b, b_color, view));
-                push(i, &net.threats[index]);
+                let row = net.threats[index].0.as_ptr();
+                let row = if FETCH { fetched_row(net, row) } else { row };
+                // SAFETY: There is room for a row for each partner, and the row
+                // is one of `net`.
+                unsafe { lists[i].push(row, add, true) }
             }
         }
     }
 }
 
+/// Lists the rows of all pawn pairs, as rows to add.
 pub fn active_pairs<'a>(
     net: &'a Network,
     perspective: Color,
     pos: &Position,
-    active: &mut Rows<'a>,
+    lists: &mut RowLists<'a>,
 ) {
     let view = (perspective, orientation(perspective, pos.king(perspective)));
     let pawns = [pos.of(WHITE, PAWN), pos.of(BLACK, PAWN)];
-    pawn_pairs(net, pos.typ(PAWN), pawns, [view], |_, row| active.push(row));
+    pawn_pairs::<false, 1>(net, pos.typ(PAWN), pawns, [view], [lists], true);
 }
 
+/// Lists the rows of the pawn pairs that a move changed, the other way round
+/// if the move is taken back.
 #[inline(always)]
 pub fn changed_pairs<'a, const N: usize>(
     net: &'a Network,
     before: [Bitboard; 2],
     after: [Bitboard; 2],
     sides: &mut [Side<'_, 'a>; N],
+    take_back: bool,
 ) {
     if before == after {
         return;
@@ -499,14 +504,10 @@ pub fn changed_pairs<'a, const N: usize>(
     });
     let new = (after[0] & !before[0]) | (after[1] & !before[1]);
     let old = (before[0] & !after[0]) | (before[1] & !after[1]);
-    pawn_pairs(net, new, after, views, |i, row| {
-        prefetch(row);
-        sides[i].rows.add(row);
-    });
-    pawn_pairs(net, old, before, views, |i, row| {
-        prefetch(row);
-        sides[i].rows.remove(row);
-    });
+    let lists = sides.each_mut().map(|s| &mut *s.lists);
+    pawn_pairs::<true, N>(net, new, after, views, lists, !take_back);
+    let lists = sides.each_mut().map(|s| &mut *s.lists);
+    pawn_pairs::<true, N>(net, old, before, views, lists, take_back);
 }
 
 // Pawns stand only on the ranks 2 to 7

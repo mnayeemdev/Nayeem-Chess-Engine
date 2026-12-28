@@ -6,7 +6,7 @@
 //! The first layer of the network is a sum of rows of weights. It is kept for
 //! every position on the way from the root and updated with the difference.
 
-use super::features::{self, Changes, Rows, Side};
+use super::features::{self, RowLists, RowRoom, Side};
 use super::{Accumulation, Network, Transformed, simd};
 use crate::bitboard::*;
 use crate::position::Position;
@@ -65,6 +65,8 @@ pub struct AccumulatorStack {
     /// The input of the layers after the first one, written completely by
     /// `transform`. Kept here, so that it is not cleared for every evaluation.
     transformed: Transformed,
+    /// The memory of the lists of rows of two updates, see `RowRoom`
+    rooms: [RowRoom; 2],
 }
 
 impl AccumulatorStack {
@@ -77,7 +79,12 @@ impl AccumulatorStack {
                 dirties: Dirties::default(),
             })
             .collect();
-        AccumulatorStack { states, size: 1, transformed: Transformed::zero() }
+        AccumulatorStack {
+            states,
+            size: 1,
+            transformed: Transformed::zero(),
+            rooms: [RowRoom::new(), RowRoom::new()],
+        }
     }
 
     /// Starts with a new root position.
@@ -212,19 +219,18 @@ impl AccumulatorStack {
         let (before, after) = self.states.split_at_mut(target + 1 - FORWARD as usize);
         let (before, after) = (&mut before[target - FORWARD as usize], &mut after[0]);
         let d = &after.dirties;
-        let mut rows = Changes::new();
-        features::changed_pieces(net, block, c, ksq, &d.piece, &mut rows);
-        let mut side = [Side { perspective: c, ksq, rows: &mut rows }];
-        features::changed_threats(net, d.threats.as_slice(), &mut side);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side);
-        let (removed, added) = (rows.removed(), rows.added());
+        let mut lists = RowLists::new(&mut self.rooms[0]);
+        features::changed_pieces(net, block, c, ksq, &d.piece, &mut lists, !FORWARD);
+        let mut side = [Side { perspective: c, ksq, lists: &mut lists }];
+        features::changed_threats(net, d.threats.as_slice(), &mut side, !FORWARD);
+        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side, !FORWARD);
         if FORWARD {
             debug_assert!(before.computed[c] && !after.computed[c]);
-            simd::update(net.isa, &before.acc[c], &mut after.acc[c], removed, added);
+            simd::update(net.isa, &before.acc[c], &mut after.acc[c], &mut lists);
             after.computed[c] = true;
         } else {
             debug_assert!(after.computed[c] && !before.computed[c]);
-            simd::update(net.isa, &after.acc[c], &mut before.acc[c], added, removed);
+            simd::update(net.isa, &after.acc[c], &mut before.acc[c], &mut lists);
             before.computed[c] = true;
         }
     }
@@ -233,20 +239,20 @@ impl AccumulatorStack {
         let (before, after) = self.states.split_at_mut(target);
         let (before, after) = (&before[target - 1], &mut after[0]);
         let d = &after.dirties;
-        let (mut rows_w, mut rows_b) = (Changes::new(), Changes::new());
+        let [room_w, room_b] = &mut self.rooms;
+        let (mut white, mut black) = (RowLists::new(room_w), RowLists::new(room_b));
         let mut sides = [
-            Side { perspective: WHITE, ksq: ksq[WHITE], rows: &mut rows_w },
-            Side { perspective: BLACK, ksq: ksq[BLACK], rows: &mut rows_b },
+            Side { perspective: WHITE, ksq: ksq[WHITE], lists: &mut white },
+            Side { perspective: BLACK, ksq: ksq[BLACK], lists: &mut black },
         ];
         for (c, s) in sides.iter_mut().enumerate() {
-            features::changed_pieces(net, block[c], c, ksq[c], &d.piece, s.rows);
+            features::changed_pieces(net, block[c], c, ksq[c], &d.piece, s.lists, false);
         }
-        features::changed_threats(net, d.threats.as_slice(), &mut sides);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut sides);
-        for (c, rows) in [(WHITE, &rows_w), (BLACK, &rows_b)] {
+        features::changed_threats(net, d.threats.as_slice(), &mut sides, false);
+        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut sides, false);
+        for (c, lists) in [(WHITE, &mut white), (BLACK, &mut black)] {
             debug_assert!(before.computed[c] && !after.computed[c]);
-            let (from, to) = (&before.acc[c], &mut after.acc[c]);
-            simd::update(net.isa, from, to, rows.removed(), rows.added());
+            simd::update(net.isa, &before.acc[c], &mut after.acc[c], lists);
             after.computed[c] = true;
         }
     }
@@ -256,13 +262,14 @@ impl AccumulatorStack {
         let ksq = pos.king(c);
         let block = features::psq_block(pos, c);
         let entry = &mut caches.entries[AccumulatorCaches::index(block, ksq, c)];
-        entry.bring_to(net, c, ksq, block, pos.board(), pos.pieces());
+        let room = &mut self.rooms[0];
+        entry.bring_to(net, c, ksq, block, pos.board(), pos.pieces(), room);
 
-        let mut active = Rows::new();
-        features::active_threats(net, c, pos, &mut active);
-        features::active_pairs(net, c, pos, &mut active);
+        let mut lists = RowLists::new(room);
+        features::active_threats(net, c, pos, &mut lists);
+        features::active_pairs(net, c, pos, &mut lists);
         let st = &mut self.states[self.size - 1];
-        simd::update(net.isa, &entry.acc, &mut st.acc[c], &[], active.as_slice());
+        simd::update(net.isa, &entry.acc, &mut st.acc[c], &mut lists);
         st.computed[c] = true;
     }
 
@@ -310,23 +317,28 @@ impl AccumulatorStack {
 
         let old_index = AccumulatorCaches::index(old_block, old_ksq, c);
         let new_index = AccumulatorCaches::index(block, ksq, c);
+        let room = &mut self.rooms[0];
         let old = &mut caches.entries[old_index];
-        old.bring_to(net, c, old_ksq, old_block, &old_pieces, old_occupied);
+        old.bring_to(net, c, old_ksq, old_block, &old_pieces, old_occupied, room);
         let new = &mut caches.entries[new_index];
-        new.bring_to(net, c, ksq, block, &pieces, occupied);
+        new.bring_to(net, c, ksq, block, &pieces, occupied, room);
 
+        // Changing the threats and pawn pairs of the accumulation before gives
+        // all the threats and pawn pairs that are needed
         let (before, after) = self.states.split_at_mut(target);
         let (before, after) = (&before[target - 1], &mut after[0]);
         let d = &after.dirties;
-        let mut rows = Changes::new();
-        let mut side = [Side { perspective: c, ksq, rows: &mut rows }];
-        features::changed_threats(net, d.threats.as_slice(), &mut side);
-        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side);
-
-        let (old, new) = (&caches.entries[old_index], &caches.entries[new_index]);
+        let mut lists = RowLists::new(room);
+        let mut side = [Side { perspective: c, ksq, lists: &mut lists }];
+        features::changed_threats(net, d.threats.as_slice(), &mut side, false);
+        features::changed_pairs(net, d.pawns_before, d.pawns_after, &mut side, false);
         let acc = &mut after.acc[c];
-        simd::combine(&new.acc, &before.acc[c], &old.acc, acc);
-        simd::update_in_place(net.isa, acc, rows.removed(), rows.added());
+        simd::update(net.isa, &before.acc[c], acc, &mut lists);
+
+        // But it has the pieces of the old king square or block, which are
+        // replaced with the help of the cached accumulations of both
+        let (old, new) = (&caches.entries[old_index], &caches.entries[new_index]);
+        simd::exchange(acc, &old.acc, &new.acc);
         after.computed[c] = true;
         true
     }
@@ -342,29 +354,26 @@ impl CacheEntry {
         block: usize,
         pieces: &[u8; 64],
         occupied: Bitboard,
+        room: &mut RowRoom,
     ) {
         let changed = changed_squares(&self.pieces, pieces);
         if changed == 0 {
             return;
         }
-        // Each list holds at most one row per square
-        let (mut removed, mut added): (Rows<'_, 64>, Rows<'_, 64>) = (Rows::new(), Rows::new());
-        let row = |pc: u8, s| {
-            let row = features::psq_row(net, block, c, ksq, pc as Piece, s);
-            features::prefetch(row);
-            row
-        };
-        let mut b = changed & self.occupied;
-        while b != 0 {
-            let s = pop_lsb(&mut b);
-            removed.push(row(self.pieces[s], s));
+        let mut lists = RowLists::new(room);
+        let (removed, added) = (changed & self.occupied, changed & occupied);
+        // One row for each square
+        lists.reserve((removed.count_ones() + added.count_ones()) as usize);
+        for (mut b, board, add) in [(removed, &self.pieces, false), (added, pieces, true)] {
+            while b != 0 {
+                let s = pop_lsb(&mut b);
+                let row = features::fetched_psq_row(net, block, c, ksq, board[s] as Piece, s);
+                // SAFETY: There is room for a row for each square, and the row
+                // is one of `net`.
+                unsafe { lists.push(row, add, true) }
+            }
         }
-        b = changed & occupied;
-        while b != 0 {
-            let s = pop_lsb(&mut b);
-            added.push(row(pieces[s], s));
-        }
-        simd::update_in_place(net.isa, &mut self.acc, removed.as_slice(), added.as_slice());
+        simd::update_in_place(net.isa, &mut self.acc, &mut lists);
         self.pieces = *pieces;
         self.occupied = occupied;
     }
