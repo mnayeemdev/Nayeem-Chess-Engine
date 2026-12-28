@@ -54,7 +54,8 @@ preview in Fritz). 11.0.1 (speed and name), 11.0.2 (Stockfish `a41917b9`) and 11
 | Network | `nn-36f9fbc7c134.nnue` |
 | Bench | 2753196, identical to upstream |
 
-The packages of 11.1.0 were built from this source. Those of 11.0.2 are older: Stockfish
+The packages of 11.1.0 were built from Stockfish `081a29c1` with the same network and bench
+(C++ source: tag `v11.1.0`). Those of 11.0.2 are older: Stockfish
 `a41917b9`, network `nn-c4ea7c94357a.nnue`, bench 2812857 (C++ source: tag
 `nayeem-cpp-baseline-20261224`).
 
@@ -189,7 +190,7 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   Fritz with agreed draws. 11.0.0, 11.0.1, 11.0.2 and 11.1.0 were not run in Fritz, and a
   second program was not tested (#29). All other tests used the UCI protocol directly.
 - 11.1.0 does not include the Stockfish commits after `081a29c1`; `master` follows `bdd7e18e`
-  (#89). One of them, `7974e961`, keeps a search with `go movetime` from running over when the
+  (#89). One of them, `7974e961`, makes a search with `go movetime` run over less often when the
   root position is in the tablebases.
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
