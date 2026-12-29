@@ -20,7 +20,8 @@ There are no dates, because no schedule has been agreed.
 | 11.0.2 | Released as v11.0.2 on 24 December 2026 by decision of the owner: Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue` in both engines (#52, #54, #55, #63). The same tests are deferred as for 11.0 |
 | 11.0.3-dev | Development version of `master` between 11.0.2 and 11.1.0 (#68): newer Stockfish commits (#64), a reliable Windows CI (#66) and measured speed work (#19). Never released under this number; it became 11.1.0 |
 | 11.1.0 | Released as v11.1.0 on 27 December 2026 by decision of the owner (#91): Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue` in both engines (#67, #70, #76, #77, #84, #85), with the fixes of the three bugs of 11.0.2 (#64), the vertical tab in UCI input (#71) and the speed changes of the sixth and seventh rounds of #19. The goal of #19, 1 % faster than Stockfish, is not reached. The same tests are deferred as for 11.0 |
-| Later | New Stockfish commits in both engines (#89), measured improvements of speed (#19). Strength experiments against Stockfish (#78) stay on experiment branches until a match has shown a gain |
+| 11.2.0-dev | Development version of `master` after 11.1.0 (#99): Stockfish `bdd7e18e` and `2d917461` in both engines with the same network and bench (#89, #93 to #96), and measured speed work (#19, #97). Not released, no packages |
+| Later | Newer Stockfish commits in both engines, measured improvements of speed (#19). Strength experiments against Stockfish (#78) stay on experiment branches until a match has shown a gain |
 
 ## Workstreams
 

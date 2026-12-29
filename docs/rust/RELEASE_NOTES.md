@@ -4,7 +4,14 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
-## Next version (not released)
+## 11.2.0-dev, not released
+
+What builds of `master` contain after
+[11.1.0](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0). No packages are
+made from it; a release needs the decision of the owner.
+
+**Name.** Builds of `master` report "Nayeem 11.2.0-dev Chess Engine" (#99). The C++ reference
+keeps its Stockfish-style name.
 
 **Stockfish `bdd7e18e`** (#89, #93, #94). Seven commits of Stockfish of 26 and 27 December 2026,
 all marked "No functional change" upstream; network and bench (2753196) are the same as in 11.1.0.
@@ -30,6 +37,12 @@ marked "No functional change" upstream; network and bench are unchanged.
   without making it; an accumulator still on the stack is reused when its position comes again.
 - `2d917461` concerns only the C++ engine's NUMA configuration, which the Rust engine does not
   have.
+
+**Fewer page faults in the searches** (#19, #97). On Windows the Rust engine writes the
+transposition table once when it allocates it, as the C++ engine does, whose `resize` clears the
+new table; on the other systems the allocation already writes it. On every system the thread pool
+keeps one root position instead of allocating a new one for every `go`. The pages are then touched
+before a search starts and not during it. The search and the node counts are unchanged.
 
 ## 11.1.0, 27 December 2026
 
