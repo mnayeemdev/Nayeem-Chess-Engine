@@ -204,10 +204,11 @@ pub struct ThreadPool {
     slots: Vec<Arc<Slot>>,
     handles: Vec<JoinHandle<()>>,
     pub signals: Arc<Signals>,
-    /// The root position of the searches, allocated once: a new allocation of
-    /// its 150 KB for every search made the system map the memory again each
-    /// time. Written only by `start_search` after `wait`, when no thread of the
-    /// pool runs, and read by the threads of that search when they start.
+    /// The root position of the searches, allocated once per pool: a new
+    /// allocation of its 150 KB for every search made Windows map the memory
+    /// again each time (37 page faults per search). Written only by
+    /// `start_search` after `wait`, when no thread of the pool runs, and read
+    /// by the threads of that search when they start.
     root_pos: Arc<Mutex<Box<Position>>>,
 }
 

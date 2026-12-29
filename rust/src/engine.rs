@@ -113,11 +113,15 @@ pub struct Engine {
 }
 
 /// Writes the zeros like C++, so that the system maps the memory now and not
-/// during the first search.
+/// during the first search. Only Windows needs it: there the memory of
+/// `memory.rs` is mapped at its first use, elsewhere `allocate` writes the
+/// zeros itself.
 fn new_hash(mb: i64, threads: usize) -> Arc<TranspositionTable> {
     match TranspositionTable::new(mb as usize) {
         Some(mut tt) => {
-            tt.clear(threads);
+            if cfg!(windows) {
+                tt.clear(threads);
+            }
             Arc::new(tt)
         }
         None => {
