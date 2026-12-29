@@ -23,6 +23,7 @@ earlier preview v11.0.0-rc.1 was made at Stockfish `10aa82cd` and searches like 
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.1.0 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). Stockfish `081a29c1` with the network `nn-36f9fbc7c134.nnue`, bench 2753196. [Download][releases] · [Results and limits](docs/rust/README.md) · [Changes](docs/rust/RELEASE_NOTES.md) |
+| Nayeem 11.2.0-dev Chess Engine | Development, not released | What builds of `master` report: Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`, bench 2753196. No packages; [changes since 11.1.0](docs/rust/RELEASE_NOTES.md). |
 | Nayeem 11.0.2 Chess Engine | Previous release | Stockfish `a41917b9` with the network `nn-c4ea7c94357a.nnue`, bench 2812857. [Download](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.0.2) |
 | C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `2d917461` (#89). The C++ source of 11.1.0 is `src/` of the tag `v11.1.0` (Stockfish `081a29c1`). The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
