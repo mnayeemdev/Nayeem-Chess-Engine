@@ -2772,8 +2772,8 @@ processors (0.6 to 3 on average during the sets), and other programs' engines an
 memory fell as low as 1.1 GB. Claude Code's memory guard stopped the driver several times; the two
 sets it cut off were set aside and measured again. From 28 December the driver also checked, before
 each chunk and besides the gate on the virtual machine, that enough memory was free and the whole
-processor load was low (at first 6 GB and 25 %, later 4.5 GB and 30 %), so that a refusal did not
-hold the lock. About half of the sets met the per-pair load rule until the morning of 29 December,
+processor load was low (finally 4.5 GB and 30 %; the first limits were stricter), so that a refusal
+did not hold the lock. About half of the sets met the per-pair load rule until the morning of 29 December,
 and from 08:24 to 11:30 that day the pre-check refused every chunk. The baseline against Stockfish
 and the eight-thread confirmation of the candidates ran from 11:30 to 14:10, when the computer was
 quieter.
@@ -2849,7 +2849,8 @@ The Rust port of `3c56285f` against the Rust engine before it, one thread:
 
 With eight threads (29 December 08:09 to 08:13): bench 1.0189 (1.0120 to 1.0257; 7 of 8 pairs
 count), ho40 1.0233 (1.0170 to 1.0296; 8). No set is slower; the sets that did not count had point
-estimates above 1 over all pairs. The port was merged as upstream made it, by the rule of the plan:
+estimates above 1 over all pairs. The port was merged as upstream made it, by the one-thread part
+of the plan's rule:
 #94 into the branch of #93 after session 1, and #93 into `master` at 01:57 on 29 December. The
 eight-thread sets ran only after that, and the repeats that the plan asks for were not run for bench
 and end40 of session 2. In figures of one session, the number of pairs that count is given only
@@ -2867,8 +2868,8 @@ The same change upstream and in the port, one thread, pooled over the pairs that
 On ho40 the change gained Stockfish about 2.4 % more than it gained the Rust engine (1.0599 /
 1.0348); on bench and glate43 the difference lies within the intervals. Each Stockfish set counted
 in one session only. The stage's eight-thread sets could not run: the pre-check and the gate on the
-virtual machine refused them on 28 December and from 14:16 to 15:02 on 29 December, the end of the
-timed runs. By the nodes per second of processor time instead of wall-clock time, the ho40
+virtual machine refused them on 28 December and from 14:16 to 15:02 on 29 December, when the
+attempts stopped. By the nodes per second of processor time instead of wall-clock time, the ho40
 difference is smaller: 1.035 (1.025 to 1.046) against 1.027 (1.019 to 1.036). Why the port gains
 less was not examined in this round.
 
@@ -2928,7 +2929,7 @@ candidate without effect passes only 1 to 1.5 % of the time assumed a confirmati
 layouts, but this round confirmed each candidate in one build. Under the same assumptions such a
 candidate passes both stages about 12 to 18 % of the time, and the intervals do not include the
 variance of the layout. What stands independently of the speed figures is the mechanism: the faults
-are counted, and they are no longer paid inside the timed searches.
+are counted, and most of them are no longer paid inside the timed searches.
 
 The eight-thread part of the confirmation could run only on 29 December from 12:15 to 12:27, after
 the merge; merging before it departed from the plan. Every set counts and none is slower, so the
@@ -2976,7 +2977,7 @@ and 12:40 to 14:10. Pooled over the sets that count:
 
 After the sync the ratios are lower than the control of the same sessions, by 0.9 % on bench and
 0.4 % on the endgames. Both differences lie within their intervals (bench 0.991, 0.981 to 1.002;
-endgames 0.996, 0.988 to 1.004), and the engines compared are different builds, whose layout alone
+endgames 0.996, 0.987 to 1.004), and the engines compared are different builds, whose layout alone
 can move bench by 0.5 to 1 %. The comparisons of upstream and port above predict 0.9762 × 1.0362 /
 1.0398 × 1.0248 / 1.0290 = 0.969 on bench, with an uncertainty of about ±0.02; 0.968 was measured.
 The other sets had no control this round. Against round 12 they are lower too: ho40 1.0018 →
@@ -3000,8 +3001,8 @@ between the two sessions of the baseline. This run does not measure the candidat
 - **Rejected:** H13 and the row-listing candidate `exp/r13a-rows`. The accumulator, the rest of the
   network and the walk to the last usable accumulator are at parity. The extra endgame gap is
   consistent with a base effect of a constant excess per node outside the network (inferred, about
-  0.8 to 1.2 points) and possibly Stockfish's PGO (inferred, up to 0.8 points); about 1 point is not
-  explained by any component found.
+  0.8 to 1.2 of the 2 points). About 1 point is not explained by any component found; Stockfish's
+  PGO (inferred, up to 0.8 points) may account for part of it.
 - **Before and after, against Stockfish, one thread:** with the code of 11.1.0 against `081a29c1`
   in this round's sessions, bench 0.976 and endgames 0.957 (round 12: bench 0.980, ho40 1.002,
   endgames 0.960, glate43 0.969). After the sync, against `2d917461`: 0.968, 0.985, 0.952 and 0.958.
@@ -3125,11 +3126,10 @@ between the two sessions of the baseline. This run does not measure the candidat
   - the excess per node outside the network, about +32 to +45 ns per node on bench12, end40 and
     glate43. No function holds it. On endgames, where Stockfish's node is cheaper, it is a larger
     share: 0.8 to 1.2 of the 2 extra endgame points (inferred);
-  - about 1 point of the extra endgame gap, which no component found explains;
+  - about 1 point of the extra endgame gap, which no component found explains. Stockfish's PGO may
+    account for up to 0.8 of it (inferred from one disturbed measurement);
   - `compute_threats`, the only part that grows on endgames (+0.2 to 0.4 points); the candidate of
     the ninth round was rejected;
-  - Stockfish's PGO, which could explain up to 0.8 of the extra endgame points (inferred from one
-    disturbed measurement);
   - bench12 with eight threads, where no pair met the load rule in either session of the baseline;
   - the confirmation of #97's candidates in several code layouts: in one build their gains are
     within what the layout alone can give.
