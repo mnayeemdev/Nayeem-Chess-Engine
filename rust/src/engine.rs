@@ -6,7 +6,7 @@
 //! The engine: position, options, memory and threads, without a protocol.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use crate::book::Book;
 use crate::evaluate;
@@ -112,9 +112,18 @@ pub struct Engine {
     endless: bool,
 }
 
-fn new_hash(mb: i64) -> Arc<TranspositionTable> {
+/// Writes the zeros like C++, so that the system maps the memory now and not
+/// during the first search. Only Windows needs it: there the memory of
+/// `memory.rs` is mapped at its first use, elsewhere `allocate` writes the
+/// zeros itself.
+fn new_hash(mb: i64, threads: usize) -> Arc<TranspositionTable> {
     match TranspositionTable::new(mb as usize) {
-        Some(tt) => Arc::new(tt),
+        Some(mut tt) => {
+            if cfg!(windows) {
+                tt.clear(threads);
+            }
+            Arc::new(tt)
+        }
         None => {
             eprintln!("Failed to allocate {mb}MB for transposition table.");
             std::process::exit(1);
@@ -159,7 +168,7 @@ impl Engine {
         let program = std::env::current_exe().unwrap_or_default();
         Engine {
             threads: ThreadPool::new(1, &net),
-            tt: new_hash(options.number("Hash")),
+            tt: new_hash(options.number("Hash"), 1),
             options,
             listener,
             quiet: false,
@@ -258,10 +267,9 @@ impl Engine {
         let tb =
             self.tables.rank_root_moves(options.tb, &mut self.pos, &mut root_moves, false, &never);
         idle(&mut self.tt).new_search();
-        self.threads.start_search(SearchSetup {
+        let setup = SearchSetup {
             options,
             limits,
-            root_pos: Mutex::new((*self.pos).clone()),
             root_moves,
             tb,
             tables: self.tables.clone(),
@@ -269,7 +277,8 @@ impl Engine {
             net: self.net.clone(),
             shared: self.shared.clone(),
             listener: self.listener.clone(),
-        });
+        };
+        self.threads.start_search(setup, &self.pos);
     }
 
     /// Forgets everything about the last game.
@@ -403,8 +412,8 @@ impl Engine {
 
     fn set_hash(&mut self) {
         // Free the memory first
-        self.tt = new_hash(1);
-        self.tt = new_hash(self.options.number("Hash"));
+        self.tt = new_hash(1, 1);
+        self.tt = new_hash(self.options.number("Hash"), self.threads.len());
     }
 
     fn open_tables(&mut self) {
@@ -514,6 +523,7 @@ fn idle<T>(shared: &mut Arc<T>) -> &mut T {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     #[test]
     fn name_carries_the_version() {

@@ -84,8 +84,6 @@ pub struct SearchOptions {
 pub struct SearchSetup {
     pub options: SearchOptions,
     pub limits: Limits,
-    /// Each thread makes its own copy
-    pub root_pos: Mutex<Position>,
     pub root_moves: Vec<RootMove>,
     pub tb: syzygy::Config,
     pub tables: Arc<syzygy::Tables>,
@@ -98,6 +96,8 @@ pub struct SearchSetup {
 /// Everything that the threads share during one search.
 pub struct SearchContext {
     setup: SearchSetup,
+    /// The root position, of which each thread makes its own copy
+    root_pos: Arc<Mutex<Box<Position>>>,
     pub signals: Arc<Signals>,
     slots: Vec<Arc<Slot>>,
     /// Refers to this context itself, for the jobs of the other threads
@@ -204,12 +204,22 @@ pub struct ThreadPool {
     slots: Vec<Arc<Slot>>,
     handles: Vec<JoinHandle<()>>,
     pub signals: Arc<Signals>,
+    /// The root position of the searches, allocated once per pool: a new
+    /// allocation of its 150 KB for every search made Windows map the memory
+    /// again each time (37 page faults per search). Written only by
+    /// `start_search` after `wait`, when no thread of the pool runs, and read
+    /// by the threads of that search when they start.
+    root_pos: Arc<Mutex<Box<Position>>>,
 }
 
 impl ThreadPool {
     pub fn new(count: usize, net: &Arc<Network>) -> ThreadPool {
-        let mut pool =
-            ThreadPool { slots: Vec::new(), handles: Vec::new(), signals: Arc::default() };
+        let mut pool = ThreadPool {
+            slots: Vec::new(),
+            handles: Vec::new(),
+            signals: Arc::default(),
+            root_pos: Arc::new(Mutex::new(Box::new(Position::new()))),
+        };
         for index in 0..count {
             let slot = Arc::new(Slot::default());
             // The thread allocates its memory itself, which puts it close to it
@@ -260,8 +270,11 @@ impl ThreadPool {
     }
 
     /// Starts a search. It ends with a call of `Listener::on_best_move`.
-    pub fn start_search(&self, setup: SearchSetup) {
+    pub fn start_search(&self, setup: SearchSetup, root_pos: &Position) {
         self.wait();
+        let mut root = lock(&self.root_pos);
+        (**root).clone_from(root_pos);
+        drop(root);
         for slot in &self.slots {
             slot.counters.nodes.store(0, Relaxed);
             slot.counters.tb_hits.store(0, Relaxed);
@@ -272,6 +285,7 @@ impl ThreadPool {
         self.signals.set_ponder(setup.limits.ponder);
         let cx = Arc::new_cyclic(|this| SearchContext {
             setup,
+            root_pos: self.root_pos.clone(),
             signals: self.signals.clone(),
             slots: self.slots.clone(),
             this: this.clone(),
