@@ -3015,6 +3015,182 @@ between the two sessions of the baseline. This run does not measure the candidat
   bench12 and 3.2 % on ho40 with four; and 4.9 % (siblings) and 5.0 % (whole cores) on ho40 with
   eight. From the information run with #97: 3.7, 2.2, 5.3 and 4.7 % with one thread.
 
+## Fourteenth round: the port of `3c56285f`, #97 in three layouts, and a new baseline
+
+29 and 30 December 2026, with the code of `master` `87cd77e9` (since #100 the development version
+11.2.0-dev) against official Stockfish `2d917461`, which was still the newest Stockfish commit. The
+plan with its reading rules was written and hashed before the first timed run
+(`dist/perf-round14-20261229/notes/PLAN14.txt`); one addendum, also hashed before its run, added the
+candidate of agent B. Two agents read code, counted and profiled: A the port of `3c56285f`, B the
+endgames, the cost per node outside the network and the threads. The paired runs that decide were
+made only by the lead, one chunk at a time under the shared lock, in an order drawn with a fixed
+seed.
+
+The engines were built as before. Stockfish: `make profile-build ARCH=x86-64-avxvnni COMP=mingw`
+with GCC 16.2.0 (MSYS2), so with profile-guided optimization. Rust: the stable toolchain with
+`RUSTFLAGS="-C target-cpu=x86-64-v3 -C target-feature=+avxvnni"` and the release profile of
+`rust/Cargo.toml`, without PGO. Both use the AVX-VNNI code of the network.
+
+Until 21:00 on 29 December the pre-check refused every chunk: the owner's WSL virtual machine used
+1.3 to 2.8 logical processors on average, with peaks up to 8.9, and free memory fell as low as 1.7
+GB. From 21:03 to 00:31 the chunks ran, with a few refusals. During the sets with one thread the
+virtual machine used 0.4 to 1.15 logical processors (median of each set), during those with four and
+eight threads 1.1 to 4.6, with peaks up to 5.8. The list of chunks was first written with Windows
+line ends, which the driver read as an unmet condition, so from 19:35 to 19:44 it ran nothing; the
+line ends were corrected without changing the order.
+
+### Why the port of `3c56285f` gains less
+
+In round 13 one loaded session had measured that `3c56285f` made Stockfish 6.0 % faster on ho40 and
+its port made the Rust engine 3.5 % faster. This round measured both again with the same engines in
+two sessions (29 December 22:45 to 23:06 and 30 December 00:02 to 00:31): Stockfish `bdd7e18e`
+against `288d1d9f`, and the Rust engine at `993ced9f` against `52515b1b`. D is the ratio of the two
+gains, Rust's over Stockfish's, with its interval from those of the two gains. Pooled over the sets
+that count:
+
+| Threads, set | Stockfish `3c56285f` | Rust port | D |
+| --- | --- | --- | --- |
+| 1, bench | 1.0426 (1.0387 to 1.0465) | 1.0343 (1.0300 to 1.0387) | 0.992 (0.987 to 0.998) |
+| 1, ho40 | 1.0520 (1.0472 to 1.0569) | 1.0433 (1.0370 to 1.0496) | 0.992 (0.984 to 0.999) |
+| 1, glate43 | 1.0336 (1.0297 to 1.0376) | 1.0240 (1.0221 to 1.0259) | 0.991 (0.986 to 0.995) |
+| 1, 40 endgames | 1.0206 (1.0181 to 1.0231) | 1.0176 (1.0154 to 1.0198) | 0.997 (0.994 to 1.000) |
+| 8, ho40 | 1.0450 (1.0423 to 1.0476) | 1.0237 (1.0222 to 1.0251) | 0.980 (0.977 to 0.982) |
+| 8, bench12 | did not count in four attempts | 1.0219 (1.0191 to 1.0247) | |
+
+Every one-thread set has 20 pairs, every eight-thread set 16. Rust's glate43 counted in its repeat
+of session 2. With bench12 and eight threads, Stockfish's runs used fewer than the 6.7 processors
+the rule requires in at least half of the pairs of both sessions and both repeats.
+
+By the plan's reading the port gains less on bench, ho40 and glate43 with one thread and on ho40
+with eight; on the endgames the interval reaches 1. With one thread the difference is much smaller
+than in round 13: 0.8 instead of 2.4 % on ho40. By processor time it is the same there (1.031
+against 1.023). With eight threads it is 2 %. The code layout moves the port's gain: built with
+`-align-all-functions=6`, the port gained 4.6 % on ho40 and 3.8 % on bench in one session (22:01 to
+22:04), against 4.1 and 3.7 % in the default layout in the same evening.
+
+Agent A compared the work, the machine code and the time at the same places:
+- **Equal work** (measured). In eight instrumented builds, Rust and Stockfish each before the
+  commit, after it and at `2d917461` (and one with a timer in the kernel), every count is identical
+  between the engines: calls of each update path, rows per call, kernel calls. On ho40 there are
+  1,439 kernel calls per 1,000 nodes, with 11.9 rows each.
+- **Equivalent machine code after the port** (measured). Per pair of rows both kernels have 8
+  `vmovdqa`, 8 `vpunpck`, 8 `vpmaddubsw`, 8 `vpaddw` and 4 prefetches, 43 instructions in all
+  against 42 in Stockfish, in tiles of 8 registers without spills. Only the position of the
+  prefetches differs, and Rust has a separate path for an empty list.
+- **Stockfish had more to gain** (machine code measured, cost inferred). Before the commit,
+  Stockfish loaded the 16-bit index of every threat row in each of its 8 tiles and turned it into an
+  address again, and it had four copies of the function that combines rows: 27.5 KB of accumulator
+  code against 18.2 KB in Rust, which already listed addresses once and had one kernel. The commit
+  cut Stockfish's accumulator code by 49 %, the port cut Rust's by 6 %.
+- **Shares of the run** (measured on ho40, 7 runs per engine in two sessions, timers at the same
+  places). All accumulator work took 41.3 % of Stockfish's run before the commit and 38.5 % after
+  it, against 39.4 and 38.3 % of Rust's. If only that work had changed, the commit would gain
+  Stockfish 4.8 % and the port Rust 1.8 % (inferred, within each engine). At `2d917461` the
+  accumulator work is at parity within about ±0.7 points of the run.
+
+So nothing in the port is less efficient than upstream, and agent A built no candidate. The shares
+predict a larger difference than the paired runs found with one thread (D about 0.972 on ho40
+against 0.992 measured): the Rust engine gained about 2.5 points more than its accumulator time
+explains, Stockfish about 0.4. Where that part of Rust's gain comes from, and why the difference is
+2 % with eight threads, is not known. The agent's timed runs had heavy load, so only shares were
+used.
+
+### Endgames, the rest of the node and threads
+
+Agent B counted and profiled the current pins, `master` `87cd77e9` against Stockfish `2d917461`. All
+its runs had heavy load, so it used shares of the run and paired differences, never totals.
+- **Equal work** (measured). All 43 counters are identical in both engines on bench, bench12, end40,
+  ho40 and glate43, also those of the paths added by `ad93a86e`. Per 1,000 nodes on bench, end40 and
+  ho40: check information computed 423, 467 and 417 times; key after the hash move derived 6.4, 12.1
+  and 4.7 times; an accumulator still on the stack reused 1.85, 1.66 and 2.45 times.
+- **The excess per node** (inferred: shares of 12 pairs of profiles times the timed gap of round 13
+  with #97). Outside the network: +29.8 ± 3.6 ns per node on end40, +14.7 ± 3.1 on ho40; inside it
+  +5.2 ± 3.6 and +0.8 ± 3.1. So 85 to 95 % of the gap lies outside the network, spread over the move
+  picker (+7.1 and +2.8 ns), history and correction (+4.9 and +5.8), move generation (+4.8 and
+  +1.9), `compute_threats` (+3.6 and +3.1), `do_move`, `gives_check` (+2.8 and +3.6) and smaller
+  parts; the transposition table is cheaper in Rust (−4.4 and −3.4). Part of the history excess is
+  booking: Stockfish inlines two functions that Rust keeps apart. The endgame excess of the picker
+  sits at the entry of `MovePicker::next`, the frame whose change was rejected before.
+- **A cost on Stockfish's side** (measured). Since `3c56285f`, the hot network functions of
+  Stockfish have stack frames of 4.6 to 5.9 KB and call `___chkstk_ms` on Windows: 0.65 % of
+  Stockfish's samples on end40 and 0.22 % on ho40. The Rust engine has no such probes (removed in
+  the second round). This favours the Rust engine and does not explain the smaller gain of the port.
+- **Threads.** The cost per `go` is not larger in Rust: Rust minus Stockfish −0.30 ± 0.76 ms per
+  position with one thread, −0.22 ± 0.32 with four, −0.39 ± 0.38 with eight (measured, 2,000 nodes
+  per position). With eight threads all helpers are equally busy in both engines. From one to eight
+  threads, Rust's time per node outside the system grows 2.1 ± 1.3 to 2.6 ± 1.8 % more than
+  Stockfish's (inferred, assuming the network's time per node stays the same), spread over move
+  generation, the picker, `do_move`, the history and the legality test; a review of the code found
+  no write, lock or reference count per node that only Rust has. This fits the lower ratio with
+  eight threads but does not locate it.
+
+**Candidate X1** (`exp/r14b-gc`, `c26fa9fc`): `gives_check` tests the usual case first, as Stockfish
+does since `ad93a86e`: a normal move of a piece that blocks no line to the enemy king can only give
+a direct check; everything else goes to the special case in the old order. It gives the same result
+for every move (new unit test) and passes all checks. Screened against `master`, one thread (29
+December 21:44 to 21:49): bench 0.9940, ho40 1.0023 (9 pairs), glate43 0.9946, endgames 1.0014;
+pooled 0.9980 (0.9950 to 1.0009; 39 pairs). Rejected: the plan requires 1.003.
+
+### #97 in three code layouts
+
+#97 had been confirmed in one build only. This round compared `master` `87cd77e9` with #97 against
+`master` `a2735f0f` before it, both built in the default layout and with the two alignment settings
+of round 10 (`-align-all-functions=6`, and with it `-align-all-nofallthru-blocks=5`), on 29 December
+from 22:05 to 22:44:
+
+| Layout | One thread, four sets pooled | bench12, eight threads | ho40, eight threads |
+| --- | --- | --- | --- |
+| default | 1.0062 (1.0041 to 1.0084; 39) | 1.0058 (0.9972 to 1.0145) | 1.0039 (0.9999 to 1.0078) |
+| f6 | 1.0098 (1.0076 to 1.0120; 37) | 1.0068 (0.9998 to 1.0139) | 1.0033 (1.0008 to 1.0059) |
+| f6b5 | 1.0029 (0.9999 to 1.0059; 39) | 1.0029 (0.9953 to 1.0107) | 1.0011 (0.9970 to 1.0053) |
+
+The mean of the three layouts with one thread is 1.0063, and every layout is at least 1.000, so by
+the plan #97 is a gain confirmed across layouts, of 0.3 to 1.0 % with one thread. With eight threads
+no set is slower; most intervals include 1.
+
+### Against Stockfish
+
+The baseline of this round, `master` `87cd77e9` (`m14`) against Stockfish `2d917461` (`sf14-vnni`),
+two sessions: 29 December 21:03 to 21:59 and 23:07 to 23:58. Pooled over the sets that count:
+
+| Threads | bench (bench12 with 4 and 8) | ho40 | 40 endgames | glate43 |
+| --- | --- | --- | --- | --- |
+| 1 | 0.9730 (0.9695 to 0.9766; 20) | 0.9854 (0.9831 to 0.9876; 20) | 0.9556 (0.9522 to 0.9590; 20) | 0.9613 (0.9584 to 0.9642; 20) |
+| 4 | 0.9724 (0.9638 to 0.9810; 8, session 1) | 0.9793 (0.9759 to 0.9827; 16) | | |
+| 8, siblings | did not count (four attempts) | 0.9678 (0.9655 to 0.9701; 16) | | |
+| 8, whole cores | did not count (four attempts) | 0.9629 (0.9610 to 0.9647; 15) | | |
+
+- Per session, one thread: bench 0.9775 and 0.9686, ho40 0.9869 and 0.9838, endgames 0.9607 and
+  0.9505, glate43 0.9636 and 0.9589. Four threads: bench12 0.9724 and did not count (4 of 8 pairs,
+  also in its repeat, where some runs used more than the upper limit of 3.65 processors), ho40
+  0.9771 and 0.9815. Eight threads, ho40: 0.9705 and 0.9651 on siblings, 0.9624 and 0.9634 (7) on
+  whole cores. With bench12 and eight threads, no session and no repeat counted (0 to 2 of 8 pairs):
+  the runs used fewer than 6.7 processors.
+- The control, 11.1.0 (`rs9`) against Stockfish `081a29c1` (`sf9-vnni`) with one thread, in both
+  sessions: bench 0.9845 and 0.9811, endgames 0.9576 and 0.9594; pooled 0.9828 (0.9801 to 0.9855)
+  and 0.9585 (0.9550 to 0.9620). Round 12 measured 0.9803 and 0.9603, round 13 0.9762 and 0.9566.
+- Against round 13's baseline before #97 (other sessions): one thread 0.9677 → 0.9730, 0.9849 →
+  0.9854, 0.9524 → 0.9556, 0.9585 → 0.9613; four threads 0.9630 → 0.9724 and 0.9791 → 0.9793; eight
+  threads on ho40 0.9628 → 0.9678 and 0.9616 → 0.9629. That fits #97's gain in the layout table, but
+  round 13's control was also lower than this round's, by 0.7 % on bench and 0.2 % on the endgames.
+
+### Result
+
+- **Kept:** no speed change in this round. #97 is now confirmed in three code layouts. The version
+  of `master` is 11.2.0-dev (#99, #100); the search is unchanged.
+- **Rejected:** candidate X1 (`gives_check` in Stockfish's order), 0.9980.
+- **Explained in part:** the port of `3c56285f` gains less because Stockfish's code before the
+  commit did more work per row than the Rust code; the port's machine code and work equal
+  Stockfish's. With one thread the timed difference is 0.8 % on ho40, smaller than round 13's single
+  session and than the shares predict; with eight threads it is 2 %, not explained.
+- **Before and after, against Stockfish `2d917461`:** nothing was merged for speed, so before and
+  after are the baseline above: one thread 0.973, 0.985, 0.956 and 0.961 (bench, ho40, endgames,
+  glate43); four threads 0.972 and 0.979; eight threads on ho40 0.968 (siblings) and 0.963 (whole
+  cores).
+- **The goal of #19, 1 % faster than Stockfish, is not reached.** It needs 3.8 % on bench, 2.5 % on
+  ho40, 5.7 % on the endgames and 5.1 % on glate43 with one thread; 3.9 % on bench12 and 3.1 % on
+  ho40 with four; 4.4 % (siblings) and 4.9 % (whole cores) on ho40 with eight.
+
 ## What remains
 
 - **Processors without AVX2** were never tested on a real one (#17). Processors without SSSE3
@@ -3024,16 +3200,17 @@ between the two sessions of the baseline. This run does not measure the candidat
   differed. Most likely this comes from where the code lies in memory. Hardware counters could
   confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
   exception on 23 December 2026.
-- **Against official Stockfish with GCC PGO** at Stockfish `2d917461` after the thirteenth round,
-  with the code of `master` before #97: 3.2 % slower on the bench positions, 1.5 % on the held-out
-  positions, 4.8 % on endgames and 4.2 % on positions of real games with one thread; 3.7 % on
-  bench12 and 2.1 % on ho40 with four threads; 3.7 to 3.8 % on ho40 with eight. Against the control
-  of the same sessions the ratios are 0.9 % (bench) and 0.4 % (endgames) lower, within the
-  intervals. On ho40, Stockfish's `3c56285f` gained Stockfish 6.0 % and its port gained the Rust
-  engine 3.5 % (by processor time 3.5 and 2.7 %; Stockfish measured in one session). With #97, in
-  one session for information: 2.6 %, 1.2 %,
-  4.1 % and 3.5 % with one thread. Before that, at Stockfish `081a29c1` after the tenth round,
-  with more pairs than the ninth: at parity on the held-out positions (0.995 and 0.997) and
+- **Against official Stockfish with GCC PGO** at Stockfish `2d917461` after the fourteenth round,
+  with the code of `master` with #97 (11.2.0-dev): 2.7 % slower on the bench positions, 1.5 % on
+  the held-out positions, 4.4 % on endgames and 3.9 % on positions of real games with one thread;
+  2.8 % on bench12 and 2.1 % on ho40 with four threads; 3.2 % (siblings) and 3.7 % (whole cores) on
+  ho40 with eight. In the thirteenth round, before #97 and in other sessions: 3.2 %, 1.5 %, 4.8 %
+  and 4.2 % with one thread, 3.7 % and 2.1 % with four, 3.7 to 3.8 % with eight. Stockfish's
+  `3c56285f` gained Stockfish 5.2 % on ho40 with one thread and its port gained the Rust engine
+  4.3 % (fourteenth round, two sessions; 4.5 against 2.4 % with eight threads); one session of the
+  thirteenth round had given 6.0 against 3.5 %. Before that, at Stockfish `081a29c1` after the
+  tenth round, with more pairs than the ninth: at parity on the held-out positions (0.995 and
+  0.997) and
   1.7 % slower on the bench positions with one thread, 1.3 % on middle games, 4.0 % on endgames,
   1.7 to 2.6 % on the bench positions and 0 to 1.2 % on the held-out positions with four and
   eight threads (the ninth round: 1.9 %, 1.1 %, 3.9 %, 2.8 to 2.9 % and 0.4 to 0.9 %). The eleventh
@@ -3047,10 +3224,10 @@ between the two sessions of the baseline. This run does not measure the candidat
   after the sixth round, after 2.9 to 4.8 % at `a41917b9` (fifth round) and 0.6 to 3.4 % at `358d1948` (third round, and
   again with the final code of 11.0.1: 0.6 to 1.7 % on the held-out positions and 2.6 to 3.4 %
   on the bench positions). Stockfish's own change `2f24354c` made its GCC code about 2 % faster.
-  The goal of #19, 1 % faster than Stockfish, needs (thirteenth round, before #97) 4.4 % more on
-  the bench positions, 2.5 % on the held-out positions, 6.0 % on endgames and 5.4 % on positions of
-  real games with one thread, 4.9 % on bench12 with four threads and 3.2 to 5.0 % on ho40 with four
-  and eight. The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to 1.8 % on the held-out
+  The goal of #19, 1 % faster than Stockfish, needs (fourteenth round) 3.8 % more on the bench
+  positions, 2.5 % on the held-out positions, 5.7 % on endgames and 5.1 % on positions of real
+  games with one thread, 3.9 % on bench12 with four threads and 3.1 to 4.9 % on ho40 with four and
+  eight. The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to 1.8 % on the held-out
   positions with one thread and 1 to 3 % with several, 2.7 to 4.8 % on the bench positions, 2.3 %
   on middle games, 5.2 % on endgames, 4.3 % on positions of real games and 4.7 % inside games.
   Against the
@@ -3119,7 +3296,8 @@ between the two sessions of the baseline. This run does not measure the candidat
     longer allocated anew for each search; the copy remains.
 - **Left by the thirteenth round.** The refresh of the accumulator after king moves, the rest of
   the network and the walk to the last usable accumulator are at parity (H13 rejected), and most
-  page faults of the timed searches are removed (#97). Left:
+  page faults of the timed searches are removed (#97). Left (the first and the last item were taken
+  up by the fourteenth round, see the next item):
   - why the port of Stockfish's `3c56285f` gains the Rust engine less than the change gains
     Stockfish: 3.5 against 6.0 % on ho40 with one thread, measured by wall-clock nodes per second
     (1.027 against 1.035 by processor time); the eight-thread effect upstream was not measured;
@@ -3133,6 +3311,25 @@ between the two sessions of the baseline. This run does not measure the candidat
   - bench12 with eight threads, where no pair met the load rule in either session of the baseline;
   - the confirmation of #97's candidates in several code layouts: in one build their gains are
     within what the layout alone can give.
+- **Left by the fourteenth round.** #97 is confirmed in three code layouts, and the port of
+  `3c56285f` does the same work with equivalent machine code as upstream; it gains less because
+  Stockfish's code before the commit did more work per row. Left:
+  - the lower ratio with eight threads: on ho40 0.968 with eight against 0.985 with one, and the
+    port of `3c56285f` gains the Rust engine 2 % less than upstream gains Stockfish with eight
+    threads. From one to eight threads Rust's time per node outside the system grows about 2 %
+    more than Stockfish's (inferred), spread over move generation, the picker, `do_move` and the
+    history; no part is located;
+  - the part of the port's gain with one thread that the accumulator time does not explain (about
+    2.5 points for Rust, 0.4 for Stockfish);
+  - the excess per node outside the network, +29.8 ns on endgames and +14.7 ns on ho40 (inferred),
+    spread over the picker, the history, move generation, `compute_threats`, `gives_check` and
+    `do_move`; `gives_check` in Stockfish's order was rejected (0.998);
+  - two small items in the refresh (the changed squares found with about 30 vector instructions
+    against two in Stockfish, and one count and assertion per attacker), estimated at 0.2 % or less
+    on endgames, below the threshold of a screening;
+  - bench12 with eight threads, where no session of the thirteenth and fourteenth rounds counted:
+    the runs use fewer than the 6.7 processors the rule requires, so the rule may not suit twelve
+    short searches.
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
   in new profiles against Stockfish `a41917b9`, and its two candidates were not kept. The sixth
   round kept the inlining of three helpers of the search and rejected three other candidates.
@@ -3157,7 +3354,10 @@ between the two sessions of the baseline. This run does not measure the candidat
   no such set was quiet. In the thirteenth round the virtual machine used up to 6 logical
   processors (0.6 to 3 on average during the sets), and free memory fell as low as 1.1 GB. A
   pre-check of free memory and total load refused every chunk for hours, among them from 08:24 to
-  11:30 on 29 December.
+  11:30 on 29 December. In the fourteenth round it refused every chunk from 19:46 to 21:00 on 29
+  December; afterwards the chunks ran while the virtual machine used 0.4 to 1.15 logical
+  processors in the sets with one thread and 1.1 to 4.6 in those with several (medians of the
+  sets).
 
 Limits of this review:
 - one computer, a laptop whose clock depends on temperature;
@@ -3193,7 +3393,7 @@ harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (
 `dist/perf-round6-20261224/` (sixth round), `dist/perf-round7-20261225/` (seventh round),
 `dist/perf-round8-20261225/` (eighth round), `dist/perf-round9-20261225/` (ninth round),
 `dist/perf-round10-20261226/` (tenth round), `dist/perf-round11-20261226/` (eleventh round),
-`dist/perf-round12-20261227/` (twelfth round) and `dist/perf-round13-20261228/` (thirteenth round)
-on the computer that measured. Official Stockfish
+`dist/perf-round12-20261227/` (twelfth round), `dist/perf-round13-20261228/` (thirteenth round) and
+`dist/perf-round14-20261229/` (fourteenth round) on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
 to run.
