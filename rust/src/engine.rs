@@ -6,7 +6,7 @@
 //! The engine: position, options, memory and threads, without a protocol.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use crate::book::Book;
 use crate::evaluate;
@@ -263,10 +263,9 @@ impl Engine {
         let tb =
             self.tables.rank_root_moves(options.tb, &mut self.pos, &mut root_moves, false, &never);
         idle(&mut self.tt).new_search();
-        self.threads.start_search(SearchSetup {
+        let setup = SearchSetup {
             options,
             limits,
-            root_pos: Mutex::new((*self.pos).clone()),
             root_moves,
             tb,
             tables: self.tables.clone(),
@@ -274,7 +273,8 @@ impl Engine {
             net: self.net.clone(),
             shared: self.shared.clone(),
             listener: self.listener.clone(),
-        });
+        };
+        self.threads.start_search(setup, &self.pos);
     }
 
     /// Forgets everything about the last game.
@@ -519,6 +519,7 @@ fn idle<T>(shared: &mut Arc<T>) -> &mut T {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
 
     #[test]
     fn name_carries_the_version() {
