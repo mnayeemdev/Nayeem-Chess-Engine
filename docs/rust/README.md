@@ -291,6 +291,19 @@ The published packages of 11.1.0 are measured after the release, against Stockfi
 same instructions; their figures will be added to the [release
 page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
 
+**After 11.1.0** (`master`, not released). The thirteenth round (28 and 29 December 2026) brought
+Stockfish `bdd7e18e` and `2d917461` into both engines and removed page faults from the Rust engine's
+searches (#97). Measured the same way against official Stockfish `2d917461`, before #97, the Rust
+engine reached 96.8 % on the bench positions, 98.5 % on the positions outside the bench, 95.2 % on
+the endgames and 95.9 % on the positions of real games with one thread. With four threads it
+reached 96.3 % on the bench positions and 97.9 % on the others. With eight threads it
+reached 96.3 % (engines sharing each core) and 96.2 % (whole cores) on the positions outside the
+bench. That is further behind than 11.1.0 against its Stockfish: one of the new commits,
+`3c56285f`, made Stockfish 6.0 % faster on the positions outside the bench and its port made the
+Rust engine 3.5 % faster. With #97, in one session for information, one thread: 97.4 %, 98.8 %,
+95.9 % and 96.5 %. See the [thirteenth
+round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish).
+
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
