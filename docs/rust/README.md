@@ -291,6 +291,29 @@ The published packages of 11.1.0 are measured after the release, against Stockfi
 same instructions; their figures will be added to the [release
 page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
 
+**After 11.1.0** (`master`, not released). The thirteenth round (28 and 29 December 2026) brought
+Stockfish `bdd7e18e` and `2d917461` into both engines and removed most page faults from the Rust
+engine's searches (#97). Measured the same way against official Stockfish `2d917461`, with the code
+of `master` before #97, two sessions pooled, 95 % intervals, 20 pairs of rounds with one thread and
+16 with several unless given:
+
+| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
+| --- | --- | --- | --- | --- |
+| 1 | 96.8 % (95.9 to 97.6 %), 18 pairs | 98.5 % (98.1 to 98.9 %) | 95.2 % (94.6 to 95.9 %) | 95.8 % (95.3 to 96.4 %) |
+| 4 | 96.3 % (95.8 to 96.9 %) | 97.9 % (97.5 to 98.3 %) | not measured | not measured |
+| 8, the engines sharing each core | did not count | 96.3 % (95.9 to 96.6 %), 15 pairs | not measured | not measured |
+| 8, each engine on four whole cores | did not count | 96.2 % (95.9 to 96.4 %), 15 pairs | not measured | not measured |
+
+The ratios are lower than those of 11.1.0 against its Stockfish in round 12. Only the bench
+positions and the endgames with one thread had a control in the same sessions, the engines of
+11.1.0: against it the differences lie within the intervals. The other sets had no control in this
+round. On the positions
+outside the bench, one of the new commits, `3c56285f`, made Stockfish faster than its port made the
+Rust engine: 6.0 % against 3.5 % by wall-clock time, and 3.5 % against 2.7 % by processor time,
+with Stockfish measured in one session. With #97, in one session for information, one thread:
+97.4 %, 98.8 %, 95.9 % and 96.5 %. See the [thirteenth
+round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish).
+
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
