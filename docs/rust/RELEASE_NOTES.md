@@ -39,10 +39,10 @@ marked "No functional change" upstream; network and bench are unchanged.
   have.
 
 **Fewer page faults in the searches** (#19, #97). On Windows the Rust engine writes the
-transposition table once when it is allocated, as the C++ engine does when it clears it, and the
-thread pool keeps one root position instead of allocating a new one for every `go`. The pages are
-then touched before a search starts and not during it. The search and the node counts are
-unchanged.
+transposition table once when it allocates it, as the C++ engine does, whose `resize` clears the
+new table; on the other systems the allocation already writes it. On every system the thread pool
+keeps one root position instead of allocating a new one for every `go`. The pages are then touched
+before a search starts and not during it. The search and the node counts are unchanged.
 
 ## 11.1.0, 27 December 2026
 

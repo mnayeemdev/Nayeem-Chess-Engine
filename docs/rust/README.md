@@ -291,11 +291,11 @@ The published packages of 11.1.0 are measured after the release, against Stockfi
 same instructions; their figures will be added to the [release
 page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
 
-**After 11.1.0** (`master`, 11.2.0-dev, not released). The thirteenth round (28 and 29 December 2026) brought
-Stockfish `bdd7e18e` and `2d917461` into both engines and removed most page faults from the Rust
-engine's searches (#97). Measured the same way against official Stockfish `2d917461`, with the code
-of `master` before #97, two sessions pooled, 95 % intervals, 20 pairs of rounds with one thread and
-16 with several unless given:
+**After 11.1.0** (`master`, 11.2.0-dev, not released). The thirteenth round (28 and 29 December
+2026) brought Stockfish `bdd7e18e` and `2d917461` into both engines and removed most page faults
+from the Rust engine's searches (#97). Measured the same way against official Stockfish
+`2d917461`, with the code of `master` before #97, two sessions pooled, 95 % intervals, 20 pairs of
+rounds with one thread and 16 with several unless given:
 
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
 | --- | --- | --- | --- | --- |
