@@ -309,8 +309,10 @@ The control of the same sessions, the engines of 11.1.0, gave 98.3 % on the benc
 the Rust engine 0.3 to 1.0 % faster in three code layouts (pooled point estimates; in one layout the
 interval reaches no change), and no set was slower with eight threads. On the positions outside the
 bench, Stockfish's `3c56285f` made Stockfish 5.2 % faster and its port made the Rust engine 4.3 %
-faster with one thread, 4.5 and 2.4 % with eight: before that commit Stockfish's code did more work
-per row of the network than the Rust code, so Stockfish had more to gain. See the
+faster with one thread, 4.5 and 2.4 % with eight. Before that commit Stockfish's code did more work
+per row of the network than the Rust code, which probably explains part of the difference with one
+thread (inferred); the difference with eight threads is not explained.
+See the
 [fourteenth round](PERFORMANCE_REVIEW.md#fourteenth-round-the-port-of-3c56285f-97-in-three-layouts-and-a-new-baseline)
 and the
 [thirteenth round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish).
