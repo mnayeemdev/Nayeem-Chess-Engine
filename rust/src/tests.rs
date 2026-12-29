@@ -75,6 +75,7 @@ fn incremental_evaluation_equals_full_refresh() {
             let mut stack = AccumulatorStack::new();
             stack.reset();
             let mut moves: Vec<Move> = Vec::new();
+            let mut undone = None;
             for _ in 0..200 {
                 let list = MoveList::legal(&pos);
                 let back = !moves.is_empty() && rng.below(4) == 0;
@@ -82,8 +83,13 @@ fn incremental_evaluation_equals_full_refresh() {
                     let Some(m) = moves.pop() else { break };
                     pos.undo_move(m);
                     stack.pop();
+                    undone = Some(m);
                 } else {
-                    let m = list.as_slice()[rng.below(list.len())];
+                    // Often the move just taken back, whose accumulator may still be there
+                    let m = match undone.take() {
+                        Some(m) if rng.below(2) == 0 => m,
+                        _ => list.as_slice()[rng.below(list.len())],
+                    };
                     let gives_check = pos.gives_check(m);
                     let dirties = stack.push(&pos);
                     pos.do_move_tracked(m, gives_check, dirties, |_, _, _| ());
@@ -98,6 +104,56 @@ fn incremental_evaluation_equals_full_refresh() {
             }
         }
         assert!(compared > 300, "{compared}");
+    }
+}
+
+/// An accumulator that is still on the stack is used again when the same position is reached
+/// at the same height of the stack, and only then.
+#[test]
+fn accumulators_on_the_stack_are_reused() {
+    let net = network(Isa::detect());
+    let mut caches = AccumulatorCaches::new(&net);
+    for (fen, chess960) in FENS {
+        let mut pos = Position::from_fen(fen, chess960).unwrap();
+        let mut stack = AccumulatorStack::new();
+        assert_eq!(stack.latest_computed(), [false, false]);
+        if pos.checkers() == 0 {
+            net.evaluate(&pos, &mut stack, &mut caches);
+            assert_eq!(stack.latest_computed(), [true, true]);
+            stack.reset();
+            assert_eq!(stack.latest_computed(), [false, false]);
+        }
+        let make = |pos: &mut Position, stack: &mut AccumulatorStack, m: Move| {
+            let gives_check = pos.gives_check(m);
+            let dirties = stack.push(pos);
+            pos.do_move_tracked(m, gives_check, dirties, |_, _, _| ());
+        };
+        let list = MoveList::legal(&pos);
+        let mut previous: Option<Move> = None;
+        for &m in list.as_slice() {
+            make(&mut pos, &mut stack, m);
+            let in_check = pos.checkers() != 0;
+            let value = (!in_check).then(|| net.evaluate(&pos, &mut stack, &mut caches));
+            pos.undo_move(m);
+            stack.pop();
+            let Some(value) = value else { continue };
+            // The previous move was evaluated at this ply, but m since then
+            if let Some(p) = previous {
+                make(&mut pos, &mut stack, p);
+                assert_eq!(stack.latest_computed(), [false, false], "{}", move_name(p, chess960));
+                pos.undo_move(p);
+                stack.pop();
+            }
+            // That one was not evaluated, so m is still there
+            make(&mut pos, &mut stack, m);
+            assert_eq!(stack.latest_computed(), [true, true], "{}", move_name(m, chess960));
+            assert_eq!(net.evaluate(&pos, &mut stack, &mut caches), value);
+            let (all, stack_index) = net.evaluate_all(&pos);
+            assert_eq!(value, all[stack_index], "{}", pos.fen());
+            pos.undo_move(m);
+            stack.pop();
+            previous = Some(m);
+        }
     }
 }
 
@@ -208,6 +264,80 @@ fn moves_and_keys() {
                 break;
             }
             pos.do_move(list.as_slice()[rng.below(list.len())]);
+        }
+    }
+}
+
+/// The key that the search derives without making the move is the key after the move, also
+/// near the counts of the 50 move rule at which the key changes.
+#[test]
+fn key_after_a_move() {
+    let mut rng = Rng(5);
+    let ep = ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1 ", false);
+    // Rooks in their corners with and without castling rights: captures of a rook that still
+    // has its right, and rook and king moves after the rights are gone
+    let corners = ("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1 ", false);
+    let no_rights = ("r3k2r/8/8/8/8/8/8/R3K2R w - - 0 1 ", false);
+    for (fen, chess960) in FENS.into_iter().chain([ep, corners, no_rights]) {
+        for rule50 in [0, 12, 13, 14, 20, 21, 22, 29, 30] {
+            let mut fields: Vec<&str> = fen.split_whitespace().collect();
+            let count = rule50.to_string();
+            fields[4] = &count;
+            let mut pos = Position::from_fen(&(fields.join(" ") + " "), chess960).unwrap();
+            for _ in 0..if cfg!(debug_assertions) { 8 } else { 40 } {
+                let list = MoveList::legal(&pos);
+                for &m in list.as_slice() {
+                    let before = (pos.fen(), pos.key());
+                    let key = pos.key_after(m);
+                    assert_eq!((pos.fen(), pos.key()), before);
+                    pos.do_move(m);
+                    assert_eq!(key, pos.key(), "{} in {}", move_name(m, chess960), before.0);
+                    pos.undo_move(m);
+                }
+                if list.is_empty() {
+                    break;
+                }
+                pos.do_move(list.as_slice()[rng.below(list.len())]);
+            }
+        }
+    }
+}
+
+/// Blockers, pinners and check squares, computed when they are needed, are those of the
+/// position, also after moves were made and taken back in between.
+#[test]
+fn check_info_on_demand() {
+    let mut rng = Rng(11);
+    for (fen, chess960) in FENS {
+        let mut pos = Position::from_fen(fen, chess960).unwrap();
+        let mut moves: Vec<Move> = Vec::new();
+        for _ in 0..if cfg!(debug_assertions) { 60 } else { 400 } {
+            let list = MoveList::legal(&pos);
+            let fresh = Position::from_fen(&(pos.fen() + " "), chess960).unwrap();
+            fresh.ensure_check_info();
+            for c in [WHITE, BLACK] {
+                assert_eq!(pos.blockers_for_king(c), fresh.blockers_for_king(c), "{}", pos.fen());
+                assert_eq!(pos.pinners(c), fresh.pinners(c), "{}", pos.fen());
+            }
+            for pt in PAWN..=KING {
+                assert_eq!(pos.check_squares(pt), fresh.check_squares(pt), "{}", pos.fen());
+            }
+            if pos.checkers() == 0 && rng.below(8) == 0 {
+                // A null move and back
+                pos.do_null_move();
+                let _ = MoveList::legal(&pos);
+                pos.undo_null_move();
+            } else if list.is_empty()
+                || moves.len() > 60
+                || (!moves.is_empty() && rng.below(3) == 0)
+            {
+                let Some(m) = moves.pop() else { break };
+                pos.undo_move(m);
+            } else {
+                let m = list.as_slice()[rng.below(list.len())];
+                pos.do_move(m);
+                moves.push(m);
+            }
         }
     }
 }
