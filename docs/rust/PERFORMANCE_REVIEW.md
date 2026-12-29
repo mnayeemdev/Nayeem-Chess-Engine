@@ -2921,8 +2921,8 @@ its repeat counted. Pooled over the pairs that count:
 
 By the plan, a candidate is accepted if the pooled mean is at least 1.003 and no set is
 significantly slower. Both pass: ttclear clearly, rootcopy by a hair. Of the single sets only
-ttclear's endgames have an interval above 1, barely; otherwise only the intervals over all pairs
-lie above 1. The method review estimated rootcopy at 0.1 to 0.2 %, less than measured.
+ttclear's endgames have an interval above 1, barely; otherwise only the intervals over all pairs lie
+above 1. The method review estimated rootcopy at 0.1 to 0.2 %, less than measured.
 
 These gains are within what the code layout alone can give. The method review's estimate that a
 candidate without effect passes only 1 to 1.5 % of the time assumed a confirmation in three code
@@ -3062,18 +3062,18 @@ of the two gains. Pooled over the sets that count:
 
 Every one-thread set has 20 pairs, every eight-thread set 16. Rust's glate43 counted in its repeat
 of session 2. The plan allowed one repeat of a set that did not count only in its first phase; the
-lead extended that rule to this phase at 00:24 on 30 December, after the first results were known.
-Without the repeat, glate43 gives D 0.991 (0.986 to 0.996), the same reading. With bench12 and eight
-threads, Stockfish's runs used fewer than the 6.7 processors the rule requires in at least half of
-the pairs of both sessions and both repeats.
+lead extended that rule to this phase at 00:24 on 30 December, after the results of both sessions
+were known. Without the repeat, glate43 gives D 0.991 (0.986 to 0.996), the same reading. With
+bench12 and eight threads, Stockfish's runs used fewer than the 6.7 processors the rule requires in
+at least half of the pairs of both sessions and both repeats.
 
 By the plan's reading the port gains less on bench, ho40 and glate43 with one thread and on ho40
 with eight; on the endgames the interval reaches 1. With one thread the difference is much smaller
 than in round 13: 0.8 instead of 2.4 % on ho40. By processor time the difference there is also 0.8 %
 (1.031 against 1.023). With eight threads it is 2 %. Built with `-align-all-functions=6`, the port
-gained 4.6 % on ho40 and 3.8 % on bench in one session (22:01 to 22:04), within the range of the
-default layout's two sessions (4.1 and 4.6 % on ho40, 3.7 and 3.2 % on bench): no effect of the
-layout is shown.
+gained 4.6 % on ho40 and 3.8 % on bench in one session (22:01 to 22:04), about as much as the better
+of the default layout's two sessions (4.1 and 4.6 % on ho40, 3.7 and 3.2 % on bench), with
+overlapping intervals: no effect of the layout is shown.
 
 Agent A compared the work, the machine code and the time at the same places:
 - **Equal work** (measured). In eight instrumented builds, Rust and Stockfish each before the
@@ -3235,17 +3235,18 @@ two sessions: 29 December 21:03 to 21:59 and 23:07 to 23:58. Pooled over the set
   held-out positions and 2.6 to 3.4 % on the bench positions). Stockfish's own change `2f24354c`
   made its GCC code about 2 % faster. The goal of #19, 1 % faster than Stockfish, needs (fourteenth
   round) 3.8 % more on the bench positions, 2.5 % on the held-out positions, 5.7 % on endgames and
-  5.1 % on positions of real games with one thread, 3.9 % on bench12 with four threads and 3.1 to
-  4.9 % on ho40 with four and eight. The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to
-  1.8 % on the held-out positions with one thread and 1 to 3 % with several, 2.7 to 4.8 % on the
-  bench positions, 2.3 % on middle games, 5.2 % on endgames, 4.3 % on positions of real games and
-  4.7 % inside games. Against the same C++ built with Clang, the gap was about 6 % with one thread
-  and 9 % with eight before the second round; it was not measured again. It is spread over search,
-  making moves, the history tables and small helpers. To narrow it further, the hot functions would
-  have to be compared instruction by instruction, or measured with hardware counters (branch misses,
-  cache misses). These counters need administrator rights on Windows or a Linux system with `perf`;
-  neither was available in the fifth to seventh rounds. The seventh round found the network at
-  parity and the rest of the gap, about 2.6 % of the samples before its changes, outside it.
+  5.1 % on positions of real games with one thread, 3.9 % on bench12 with four threads (one session)
+  and 3.1 to 4.9 % on ho40 with four and eight. The tenth to twelfth rounds, at `081a29c1`, gave
+  about 0.8 to 1.8 % on the held-out positions with one thread and 1 to 3 % with several, 2.7 to
+  4.8 % on the bench positions, 2.3 % on middle games, 5.2 % on endgames, 4.3 % on positions of real
+  games and 4.7 % inside games. Against the same C++ built with Clang, the gap was about 6 % with
+  one thread and 9 % with eight before the second round; it was not measured again. It is spread
+  over search, making moves, the history tables and small helpers. To narrow it further, the hot
+  functions would have to be compared instruction by instruction, or measured with hardware counters
+  (branch misses, cache misses). These counters need administrator rights on Windows or a Linux
+  system with `perf`; neither was available in the fifth to seventh rounds. The seventh round found
+  the network at parity and the rest of the gap, about 2.6 % of the samples before its changes,
+  outside it.
 - **Inside games** the Rust engine reached 94 % of Stockfish's speed in the seventh round,
   against 96.4 % on positions from the same games outside the match. The eighth round replayed
   the games with the code of the seventh round: 95.6 to 96.6 % with the engines taking turns on a
