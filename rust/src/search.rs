@@ -1412,9 +1412,7 @@ impl<'a> Search<'a> {
                         && !is_decisive(tt.value)
                     {
                         // Check that the position after the move agrees
-                        self.pos.do_move(tt.mv);
-                        let (_, next, _) = self.tt.probe(self.pos.key());
-                        self.pos.undo_move(tt.mv);
+                        let (_, next, _) = self.tt.probe(self.pos.key_after(tt.mv));
                         if !is_valid(next.value) || fails_high == (-next.value >= beta) {
                             return tt.value;
                         }

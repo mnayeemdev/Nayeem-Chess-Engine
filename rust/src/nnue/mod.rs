@@ -36,7 +36,6 @@ const TRANSFORMER_HASH: u32 = 0xA3060B95;
 const STACK_HASH: u32 = 0x63337116;
 const NETWORK_HASH: u32 = TRANSFORMER_HASH ^ STACK_HASH ^ STACK_TABLE_HASH;
 const RAW_STACKS: usize = 192;
-const THREAT_ROWS: usize = features::THREAT_DIMENSIONS + features::PAIR_DIMENSIONS;
 
 /// The weights of one feature. For the variants of the code that add rows in
 /// pairs (SSSE3, AVX2, AVX-VNNI), they are stored with an offset of 128, `w ^ -128`, see
@@ -44,6 +43,19 @@ const THREAT_ROWS: usize = features::THREAT_DIMENSIONS + features::PAIR_DIMENSIO
 #[repr(C, align(64))]
 #[derive(Clone)]
 pub struct Row(pub [i8; L1]);
+
+/// Four rows of threats or pawn pairs that belong together, see
+/// `features::threat_features_of_rows`. Aligned to their size, so that
+/// `RowLists::turn` can change a row to another one of its block on the
+/// address.
+#[repr(C, align(4096))]
+#[derive(Clone)]
+pub struct RowBlock(pub [Row; 4]);
+
+const _: () = assert!(
+    size_of::<RowBlock>() == 4 * size_of::<Row>()
+        && align_of::<RowBlock>() == size_of::<RowBlock>()
+);
 
 /// The first layer for one side, before the activation.
 #[repr(C, align(64))]
@@ -86,9 +98,11 @@ pub struct LayerStack {
 pub struct Network {
     isa: Isa,
     biases: Accumulation,
-    /// Threats, followed by pawn pairs. An array of known length, so that
-    /// indices below `THREAT_DIMENSIONS` need no bounds check.
-    threats: Box<[Row; THREAT_ROWS]>,
+    /// The rows of threats, followed by those of pawn pairs, in the order of
+    /// `features::threat_features_of_rows` and `pair_features_of_rows`. An
+    /// array of known length: the rows are formed without checks, see
+    /// `features::row_at`.
+    threats: Box<[RowBlock; features::THREAT_ROWS / 4]>,
     psq: Vec<Row>,
     stacks: Vec<LayerStack>,
     /// The stack for each class of positions
@@ -119,9 +133,7 @@ impl<'a> Reader<'a> {
         let mut rows = Vec::with_capacity(n);
         for chunk in b.as_chunks::<L1>().0 {
             let mut row = Row([0; L1]);
-            for (w, &x) in row.0.iter_mut().zip(chunk) {
-                *w = (x ^ offset) as i8;
-            }
+            copy_row(&mut row, chunk, offset);
             rows.push(row);
         }
         Some(rows)
@@ -142,6 +154,35 @@ impl<'a> Reader<'a> {
         }
         Some(weights)
     }
+}
+
+/// The weights of a row of the file, changed by an exclusive or with `offset`.
+fn copy_row(row: &mut Row, weights: &[u8], offset: u8) {
+    for (w, &x) in row.0.iter_mut().zip(weights) {
+        *w = (x ^ offset) as i8;
+    }
+}
+
+/// The rows of threats and pawn pairs in memory, from those of the file, which
+/// are numbered by feature: every row gets the weights of its feature, changed
+/// by `offset`. Some features have several rows, others none, as in
+/// Stockfish's `FeatureTransformer::read_rows`.
+fn threat_rows(
+    threats: &[u8],
+    pairs: &[u8],
+    offset: u8,
+) -> Option<Box<[RowBlock; features::THREAT_ROWS / 4]>> {
+    let sources = (features::threat_features_of_rows().into_iter().map(|f| (threats, f)))
+        .chain(features::pair_features_of_rows().into_iter().map(|f| (pairs, f)));
+    let mut blocks = vec![RowBlock([const { Row([0; L1]) }; 4]); features::THREAT_ROWS / 4];
+    let rows = blocks.iter_mut().flat_map(|block| block.0.iter_mut());
+    let mut count = 0;
+    for (row, (file, feature)) in rows.zip(sources) {
+        copy_row(row, file.get(feature as usize * L1..)?.get(..L1)?, offset);
+        count += 1;
+    }
+    (count == features::THREAT_ROWS).then_some(())?;
+    blocks.into_boxed_slice().try_into().ok()
 }
 
 impl Network {
@@ -204,7 +245,9 @@ impl Network {
         }
         // The code that adds rows in pairs with maddubs wants unsigned weights
         let offset = if isa.paired() { 0x80 } else { 0 };
-        let threats = r.rows(THREAT_ROWS, offset)?.into_boxed_slice().try_into().ok()?;
+        let threats = r.bytes(features::THREAT_DIMENSIONS * L1)?;
+        let pairs = r.bytes(features::PAIR_DIMENSIONS * L1)?;
+        let threats = threat_rows(threats, pairs, offset)?;
         let psq = r.rows(features::PSQ_DIMENSIONS, offset)?;
 
         let mut stacks = Vec::with_capacity(stored);
@@ -238,7 +281,8 @@ impl Network {
     /// Memory for the weights in bytes.
     pub fn size(&self) -> usize {
         size_of::<Accumulation>()
-            + (self.threats.len() + self.psq.len()) * size_of::<Row>()
+            + size_of_val(&*self.threats)
+            + self.psq.len() * size_of::<Row>()
             + self.stacks.len() * size_of::<LayerStack>()
     }
 

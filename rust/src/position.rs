@@ -48,9 +48,12 @@ struct StateInfo {
     c: Carried,
     key: Key,
     checkers: Bitboard,
-    blockers: [Bitboard; 2],
-    pinners: [Bitboard; 2],
-    check_squares: [Bitboard; 8],
+    /// Blockers, pinners and check squares are computed by `ensure_check_info`, at the first
+    /// call of `generate` or `legal`, or of the plain `do_move`. Entry `KNIGHT` of the check
+    /// squares is never empty then.
+    blockers: [Cell<Bitboard>; 2],
+    pinners: [Cell<Bitboard>; 2],
+    check_squares: [Cell<Bitboard>; 8],
     /// Computed at the first use. Entry 0, the union, is never empty then.
     threats: Cell<[Bitboard; 8]>,
     captured: Piece,
@@ -263,9 +266,9 @@ impl Position {
                     },
                     key: 0,
                     checkers: 0,
-                    blockers: [0; 2],
-                    pinners: [0; 2],
-                    check_squares: [0; 8],
+                    blockers: [const { Cell::new(0) }; 2],
+                    pinners: [const { Cell::new(0) }; 2],
+                    check_squares: [const { Cell::new(0) }; 8],
                     threats: Cell::new([0; 8]),
                     captured: 0,
                     repetition: 0,
@@ -371,17 +374,35 @@ impl Position {
     pub fn checkers(&self) -> Bitboard {
         self.st().checkers
     }
+    /// Blockers, pinners and check squares are computed on demand like the threats, since most
+    /// nodes return before they look at a move. `generate` and `legal` see to it, so they are
+    /// there for every move that has been generated or tested. A knight on the king's square
+    /// always attacks something: an empty set of squares means that they have not been computed
+    /// yet.
+    #[inline(always)]
+    pub fn ensure_check_info(&self) {
+        if !self.has_check_info() {
+            self.compute_check_info();
+        }
+    }
+    #[inline(always)]
+    fn has_check_info(&self) -> bool {
+        self.st().check_squares[KNIGHT].get() != 0
+    }
     #[inline(always)]
     pub fn blockers_for_king(&self, c: Color) -> Bitboard {
-        self.st().blockers[c & 1]
+        debug_assert!(self.has_check_info());
+        self.st().blockers[c & 1].get()
     }
     #[inline(always)]
     pub fn pinners(&self, c: Color) -> Bitboard {
-        self.st().pinners[c & 1]
+        debug_assert!(self.has_check_info());
+        self.st().pinners[c & 1].get()
     }
     #[inline(always)]
     pub fn check_squares(&self, pt: PieceType) -> Bitboard {
-        self.st().check_squares[pt & 7]
+        debug_assert!(self.has_check_info());
+        self.st().check_squares[pt & 7].get()
     }
     #[inline(always)]
     pub fn captured_piece(&self) -> Piece {
@@ -454,6 +475,31 @@ impl Position {
             ^ zobrist::psq(pc, to)
             ^ zobrist::psq(pc, from);
         if captured != NO_PIECE || type_of(pc) == PAWN { k } else { self.adjust_key50::<true>(k) }
+    }
+
+    /// The exact key of the position after a legal move, as `key` returns it there. Moves that
+    /// also change castling rights, set an en passant square or are not normal ones are rare, so
+    /// they are simply made and taken back. For the others `do_move` changes the key only by the
+    /// side, the moved and the captured piece and the removed en passant square, as
+    /// `prefetch_key` does without the last.
+    pub fn key_after(&mut self, m: Move) -> Key {
+        let (from, to) = (m.from_sq(), m.to_sq());
+        let double_push = type_of(self.piece_on(from)) == PAWN && to ^ from == 16;
+        let rights = self.castling_rights_mask[from & 63] | self.castling_rights_mask[to & 63];
+
+        if m.kind() != NORMAL
+            || double_push
+            || self.st().c.castling_rights & rights as CastlingRights != 0
+        {
+            self.do_move(m);
+            let k = self.key();
+            self.undo_move(m);
+            return k;
+        }
+
+        let ep = self.ep_square();
+        let ep = if ep != SQ_NONE { zobrist::enpassant(file_of(ep)) } else { 0 };
+        self.prefetch_key(m) ^ ep
     }
 
     fn compute_material_key(&self) -> Key {
@@ -715,20 +761,27 @@ impl Position {
         st.key = key;
         st.checkers = checkers;
         st.placement = placement;
-        self.set_extra_bitboards();
+        self.clear_extra_bitboards();
     }
 
-    // Inlined into the three callers, among them `do_move`, as GCC does for Stockfish; LLVM
-    // kept it apart (sixth round of the performance review)
-    #[inline]
-    fn set_extra_bitboards(&mut self) {
+    /// Marks the check info and the threats of a new state as not computed yet.
+    #[inline(always)]
+    fn clear_extra_bitboards(&mut self) {
+        let st = self.st_mut();
+        *st.check_squares[KNIGHT].get_mut() = 0;
+        st.threats.get_mut()[ALL_PIECES] = 0;
+    }
+
+    /// Computes blockers, pinners and where the side to move can give check. Called on demand
+    /// by `ensure_check_info`.
+    #[inline(never)]
+    fn compute_check_info(&self) {
         self.update_slider_blockers(WHITE);
         self.update_slider_blockers(BLACK);
         let them = self.side_to_move ^ 1;
         let ksq = self.king(them);
         let (bishop, rook) = both_attacks_bb(ksq, self.pieces());
-        let st = self.st_mut();
-        st.check_squares = [
+        let squares = [
             0,
             pawn_attacks(them, ksq),
             pseudo_attacks(KNIGHT, ksq),
@@ -738,10 +791,12 @@ impl Position {
             0,
             0,
         ];
-        st.threats.get_mut()[ALL_PIECES] = 0;
+        for (cell, b) in self.st().check_squares.iter().zip(squares) {
+            cell.set(b);
+        }
     }
 
-    fn update_slider_blockers(&mut self, c: Color) {
+    fn update_slider_blockers(&self, c: Color) {
         let ksq = self.king(c);
         let mut snipers = ((pseudo_attacks(ROOK, ksq) & self.typ2(QUEEN, ROOK))
             | (pseudo_attacks(BISHOP, ksq) & self.typ2(QUEEN, BISHOP)))
@@ -758,9 +813,9 @@ impl Position {
                 }
             }
         }
-        let st = self.st_mut();
-        st.blockers[c & 1] = blockers;
-        st.pinners[(c ^ 1) & 1] = pinners;
+        let st = self.st();
+        st.blockers[c & 1].set(blockers);
+        st.pinners[(c ^ 1) & 1].set(pinners);
     }
 
     // Attacks
@@ -815,6 +870,8 @@ impl Position {
 
     /// Whether any move, for example one from the hash table, is legal here.
     pub fn legal(&self, m: Move) -> bool {
+        self.ensure_check_info();
+
         if m.kind() != NORMAL {
             return MoveList::legal(self).contains(m);
         }
@@ -1084,8 +1141,11 @@ impl Position {
 
     // Making and undoing moves
 
-    /// Makes a legal move.
+    /// Makes a legal move. The search makes its moves with `do_move_tracked`; this one also
+    /// sees to the check info that `gives_check` and an en passant square need, so that the
+    /// move can come from anywhere.
     pub fn do_move(&mut self, m: Move) {
+        self.ensure_check_info();
         let mut d = Dirties::default();
         self.do_move_impl::<false>(m, self.gives_check(m), &mut d, |_, _, _| ());
     }
@@ -1126,7 +1186,6 @@ impl Position {
         );
         debug_assert!(type_of(captured) != KING);
 
-        let prev_blockers = self.blockers_for_king(them);
         let mut c = self.st().c;
         let mut k = self.st().key ^ zobrist::SIDE;
         c.rule50 += 1;
@@ -1213,7 +1272,8 @@ impl Position {
                 let pawns = pawn_attacks(us, ep) & self.of(them, PAWN);
                 if pawns != 0 {
                     let ksq = self.king(them);
-                    let not_blockers = !prev_blockers;
+                    // Of the state before the move, see `ensure_check_info`
+                    let not_blockers = !self.blockers_for_king(them);
                     let no_discovery =
                         bb(from) & not_blockers != 0 || file_of(from) == file_of(ksq);
                     if no_discovery && pawns & (not_blockers | line_bb(ep, ksq)) != 0 {
@@ -1260,6 +1320,7 @@ impl Position {
         let st = self.st_mut();
         st.c = c;
         st.key = k;
+        d.key = k;
         self.side_to_move = them;
 
         if kind != CASTLING {
@@ -1285,7 +1346,7 @@ impl Position {
         st.captured = captured;
         st.checkers = checkers;
         st.placement = placement;
-        self.set_extra_bitboards();
+        self.clear_extra_bitboards();
 
         let mut repetition = 0;
         let mut i = 4;
@@ -1350,7 +1411,7 @@ impl Position {
         st.captured = NO_PIECE;
         st.repetition = 0;
         self.side_to_move ^= 1;
-        self.set_extra_bitboards();
+        self.clear_extra_bitboards();
         self.debug_check();
     }
 
@@ -1618,6 +1679,18 @@ impl Position {
         assert_eq!(new.c.minor_piece_key, st.c.minor_piece_key);
         assert_eq!(new.c.non_pawn_key, st.c.non_pawn_key);
         assert_eq!(new.c.non_pawn_material, st.c.non_pawn_material);
+        // The check info is still that of this position if it has been computed, for example
+        // after a move has been taken back
+        if self.has_check_info() {
+            counted.compute_check_info();
+            for c in [WHITE, BLACK] {
+                assert_eq!(counted.blockers_for_king(c), self.blockers_for_king(c));
+                assert_eq!(counted.pinners(c), self.pinners(c));
+            }
+            for pt in PAWN..=KING {
+                assert_eq!(counted.check_squares(pt), self.check_squares(pt));
+            }
+        }
         if st.c.ep_square != SQ_NONE {
             assert_eq!(relative_rank(us, st.c.ep_square), RANK_6);
             assert!(pawn_attacks(them, st.c.ep_square) & self.of(us, PAWN) != 0);

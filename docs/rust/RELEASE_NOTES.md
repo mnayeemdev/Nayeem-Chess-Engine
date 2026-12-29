@@ -20,6 +20,17 @@ all marked "No functional change" upstream; network and bench (2753196) are the 
 - `2ff5946d`, `2ae8ef04` and `58f7c3bd` concern only the C++ build, the C++ code structure and a
   script.
 
+**Stockfish `2d917461`** (#89, #95, #96). Three commits of Stockfish of 28 December 2026, all
+marked "No functional change" upstream; network and bench are unchanged.
+
+- `d0c57b66`: the weights of a threat or pawn pair for both sides and their mirror images lie next
+  to each other in memory, so an update lists the changed rows once.
+- `ad93a86e`: blockers, pinners and checking squares are computed when moves are first generated
+  or tested; before a cutoff from the transposition table the key after the hash move is derived
+  without making it; an accumulator still on the stack is reused when its position comes again.
+- `2d917461` concerns only the C++ engine's NUMA configuration, which the Rust engine does not
+  have.
+
 ## 11.1.0, 27 December 2026
 
 Both engines follow official Stockfish `081a29c1` of 25 December 2026, with its new network
