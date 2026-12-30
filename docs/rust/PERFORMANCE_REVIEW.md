@@ -3228,9 +3228,8 @@ Agent C's review changed the method before any timed run:
 - **A control of identical programs** (`m15` against a byte-identical copy, one thread, four sets)
   in each session: a session whose control interval excludes 1 decides nothing.
 - **Held-out positions.** uho40 (openings) and mid40 (middle games of a match), unused in rounds 14
-  and 15, and fresh40, 40 new
-  positions of the UHO book drawn with a fixed seed and excluding every position of the other sets.
-  No agent ran or profiled them.
+  and 15, and fresh40, 40 new positions of the UHO book drawn with a fixed seed and excluding every
+  position of the other sets. No agent ran or profiled them.
 - **Sets that do not count** get one repeat per session, decided from the counts of passing pairs
   alone; if the repeat fails too, the set is undecided and shown with its ratio over all pairs.
 - Pools give each set the same weight; both sessions are shown for each set; session 2 swaps the
@@ -3394,14 +3393,14 @@ Load, mean per set from the monitor (virtual machine included in the other load)
 | 8 | 1.5 to 3.5, peaks up to 5.7 | 5.1 to 8.7 | 75 to 86 % |
 
 These figures are for the baseline sets that counted; during the controls the virtual machine used
-0.5 to 2.5 logical processors. Ten attempts of sets did not count in this phase, all because of
-the load. The round-14 baseline, measured on the same code in other sessions, is shown beside, not
+0.5 to 2.5 logical processors. Ten attempts of sets did not count in this phase, all because of the
+load. The round-14 baseline, measured on the same code in other sessions, is shown beside, not
 pooled. One thread, bench, ho40, end40 and glate43: 0.973, 0.985, 0.956 and 0.961. Four threads:
-bench12 0.972 (one session; 0.973 with the new load rule) and ho40 0.979, now 0.964 and 0.975.
-Eight threads on ho40: 0.968 and 0.963; on bench12, with the new rule, 0.956 and 0.948. Every set
-agrees within about 0.4 points, except bench12 with four threads (0.9 points). The held-out sets
-are slightly closer to Stockfish than the development sets. Two of them are opening positions like
-ho40 (0.9828), so this does not show that the development sets were tuned.
+bench12 0.972 (one session; 0.973 with the new load rule) and ho40 0.979, now 0.964 and 0.975. Eight
+threads on ho40: 0.968 and 0.963; on bench12, with the new rule, 0.956 and 0.948. Every set agrees
+within about 0.5 points, except bench12 with four threads (0.9 points). The held-out sets are
+slightly closer to Stockfish than the development sets. Two of them are opening positions like ho40
+(0.9828), so this does not show that the development sets were tuned.
 
 ### Conclusion of the fifteenth round
 
@@ -3603,7 +3602,8 @@ Emulator in user mode, would show where they go without administrator rights.
   4.6 in those with several (medians of the monitor record of each chunk). In the fifteenth round it
   refused every chunk from 10:30 to 12:41 on 30 December, while the gate's checks measured the
   virtual machine alone at 0.8 to 3.5 logical processors over 16 s (median 1.3); afterwards it used
-  0.7 to 3.5 on average during the sets that counted, and ten attempts of sets did not count.
+  0.7 to 3.5 on average during the baseline sets that counted, and ten attempts of the baseline and
+  controls (four of the candidate) did not count.
 
 Limits of this review:
 - one computer, a laptop whose clock depends on temperature;
@@ -3639,7 +3639,7 @@ harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (
 `dist/perf-round6-20261224/` (sixth round), `dist/perf-round7-20261225/` (seventh round),
 `dist/perf-round8-20261225/` (eighth round), `dist/perf-round9-20261225/` (ninth round),
 `dist/perf-round10-20261226/` (tenth round), `dist/perf-round11-20261226/` (eleventh round),
-`dist/perf-round12-20261227/` (twelfth round), `dist/perf-round13-20261228/` (thirteenth round) and
+`dist/perf-round12-20261227/` (twelfth round), `dist/perf-round13-20261228/` (thirteenth round),
 `dist/perf-round14-20261229/` (fourteenth round) and `dist/perf-round15-20261230/` (fifteenth round)
 on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
