@@ -39,7 +39,7 @@ python3 tests/speed.py <baseline> <changed engine> --rounds 20 --threads 4 --has
 The groups change places every round. Check the method first with two copies of the same
 executable: the interval must contain 1.
 
-If runs are dropped because other programs took processor time from them, set the limit for each
+If a harness drops runs because other programs took processor time from them, set the limit for each
 engine from its own usual processor time, not one limit for both. With several threads on short
 searches Stockfish keeps fewer processors busy than the Rust engine (on 12 bench positions with
 8 threads and 1,000,000 nodes, 6.4 against 7.1 of 8). A common limit then keeps mostly

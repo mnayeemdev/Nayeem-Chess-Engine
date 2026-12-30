@@ -3227,7 +3227,8 @@ Agent C's review changed the method before any timed run:
   over both sessions. This is a re-analysis, not a result of round 14's plan.
 - **A control of identical programs** (`m15` against a byte-identical copy, one thread, four sets)
   in each session: a session whose control interval excludes 1 decides nothing.
-- **Held-out positions.** uho40 and mid40, unused in rounds 14 and 15, and fresh40, 40 new
+- **Held-out positions.** uho40 (openings) and mid40 (middle games of a match), unused in rounds 14
+  and 15, and fresh40, 40 new
   positions of the UHO book drawn with a fixed seed and excluding every position of the other sets.
   No agent ran or profiled them.
 - **Sets that do not count** get one repeat per session, decided from the counts of passing pairs
@@ -3235,13 +3236,14 @@ Agent C's review changed the method before any timed run:
 - Pools give each set the same weight; both sessions are shown for each set; session 2 swaps the
   roles of the engines; the chunks run strictly in the drawn order.
 
-Two further changes came from the conditions. From 10:30 to 12:41 the pre-check refused every
-chunk: at the end the computer as a whole was 9 to 11 % busy, but the owner's WSL virtual machine
-alone averaged 0.8 to 1.4 logical processors, around the gate's limit of 1.0. Addendum 4, written
-before any timed run, raised the gate's limits for the virtual machine from a mean of 100 % and
-peaks of 250 % to 150 % and 300 %; all other checks stayed. And, as in round 14, the list of chunks
-was first written with Windows line ends, which the driver read as an unmet condition; the line
-ends were removed without changing the order.
+Two further changes came from the conditions. From 10:30 to 12:41 the pre-check refused every chunk:
+at the end the computer as a whole was 9 to 11 % busy, but the owner's WSL virtual machine alone
+averaged 0.8 to 1.4 logical processors, around the gate's limit of 1.0. Addendum 4, written before
+any timed run (file and hash at 12:42:20, the first chunk at 12:42:54; its text gives 12:44 by
+mistake), raised the gate's limits for the virtual machine from a mean of 100 % and peaks of 250 %
+to 150 % and 300 %; all other checks stayed. And, as in round 14, the list of chunks was first
+written with Windows line ends, which the driver read as an unmet condition; the line ends were
+removed without changing the order.
 
 ### Hardware counters and the environment
 
@@ -3287,7 +3289,8 @@ can be traced to a source construct:
 
 Changes of this kind were rejected four times in earlier rounds, with at most 0.2 to 0.3 %. Agent
 A concludes that the sampled share of such a wait is an upper bound on what a local change can
-recover, not an estimate of it, because the processor overlaps much of it. No candidate.
+recover, not an estimate of it, because the processor overlaps much of it (inferred). No
+candidate.
 
 ### Agent B: why the ratio falls with eight threads
 
@@ -3335,21 +3338,23 @@ Both engines touch their per-thread data first on their own thread. No hot cache
 between threads apart from the transposition table and the shared histories, which are the same
 in both. After the first search, an eight-thread search caused 7 page faults in Rust and 27 in
 Stockfish. No candidate: the drop with eight threads has no cause of its own beyond the cost per
-node with one thread.
+node with one thread (inferred).
 
 All timings of the agents were made under load and are diagnostics, not results of this round.
+
 ### The candidate: LLVM's hot/cold splitting
 
 Agents A and B handed over no change of the source. Agent A suggested a test at the level of the
-build: LLVM's static hot/cold splitting (`-C llvm-args=-hot-cold-split=true`), which moves code
-that is rarely run out of the hot functions. The build of `master` with it searched the same
-(bench 2753196) and split off parts of `MovePicker::next` and `update_all_histories`. It was
-registered with addendum 3 before its run, without a numerical estimate, and screened once
-against `m15` with one thread. bench and ho40 counted, at 0.9987 (0.9941 to 1.0034) and 0.9971
-(0.9875 to 1.0069). glate43 and end40 did not count, even in their repeat, because the owner's
-programs took processor time from the engines. Over all pairs, glate43 gave 0.9967 and 0.9974 and
-end40 1.0002 and 0.9969. So the candidate is undecided by the rules and not accepted. No set shows
-the gain of 0.3 % that the screening asks for.
+build: LLVM's static hot/cold splitting (`-C llvm-args=-hot-cold-split=true`), which moves code that
+is rarely run out of the hot functions. The build of `master` with it searched the same (bench
+2753196) and split off parts of `MovePicker::next` and `update_all_histories`. It was registered
+with addendum 3 before its run, without a numerical estimate, and screened once against `m15` with
+one thread. bench and ho40 counted, at 0.9987 (0.9941 to 1.0034) and 0.9971 (0.9875 to 1.0069).
+glate43 and end40 did not count, even in their repeat, because the owner's programs took processor
+time from the engines. Over all pairs, glate43 gave 0.9967 and 0.9974 and end40 1.0002 and 0.9969.
+Its ratios were printed in the same step as its counts; the repeat followed from the counts alone.
+So the candidate is undecided by the rules and not accepted. No set shows the gain of 0.3 % that the
+screening asks for.
 
 ### Baseline of the fifteenth round
 
@@ -3376,10 +3381,11 @@ AVX-VNNI, two sessions pooled, 95 % intervals. The controls of identical program
 Pooled with equal weights, the four development sets with one thread give 0.9683 (0.9662 to
 0.9703) and the three held-out sets 0.9829 (0.9810 to 0.9848). With four threads, ho40 did not count
 in session 1, also not in its repeat (over all pairs 0.9857 and 0.9723). With four threads on
-bench12 the two sessions differ by more than the interval, so the range of the sessions, 0.957 to
-0.971, is the better measure of its uncertainty.
+bench12, on uho40 and in the pool of the held-out sets the two sessions differ by more than the
+interval; for them the range of the sessions is the better measure of the uncertainty: 0.957 to
+0.971, 0.983 to 0.992 and 0.980 to 0.986.
 
-Load, median per set from the monitor (virtual machine included in the other load):
+Load, mean per set from the monitor (virtual machine included in the other load):
 
 | Threads | Owner's virtual machine | Other load | Clock |
 | --- | --- | --- | --- |
@@ -3390,26 +3396,30 @@ Load, median per set from the monitor (virtual machine included in the other loa
 These figures are for the baseline sets that counted; during the controls the virtual machine used
 0.5 to 2.5 logical processors. Ten attempts of sets did not count in this phase, all because of
 the load. The round-14 baseline, measured on the same code in other sessions, is shown beside, not
-pooled. One thread, bench, ho40, end40 and glate43: 0.973, 0.985, 0.956 and 0.961. Eight threads
-on ho40: 0.968 and 0.963. Every set agrees within about 0.3 points. The held-out sets are slightly
-closer to Stockfish than the development sets. They are opening positions like ho40, so this does
-not show that the development sets were tuned.
+pooled. One thread, bench, ho40, end40 and glate43: 0.973, 0.985, 0.956 and 0.961. Four threads:
+bench12 0.972 (one session; 0.973 with the new load rule) and ho40 0.979, now 0.964 and 0.975.
+Eight threads on ho40: 0.968 and 0.963; on bench12, with the new rule, 0.956 and 0.948. Every set
+agrees within about 0.4 points, except bench12 with four threads (0.9 points). The held-out sets
+are slightly closer to Stockfish than the development sets. Two of them are opening positions like
+ho40 (0.9828), so this does not show that the development sets were tuned.
 
 ### Conclusion of the fifteenth round
 
 Nothing was merged, so the baseline above is also the state after the round. The Rust engine is
-slower than Stockfish on every set: by 1.3 to 2.2 % on the opening positions held out, 2.6 % on
-the bench positions and about 4.3 % on endgames with one thread, and by 3.5 to 4.9 % with eight.
-The goal of #19 needs 2.3 to 5.6 % more speed with one thread and 4.7 to 6.2 % with eight.
+slower than Stockfish on every set: by 1.3 to 2.1 % on the three held-out sets, 2.6 % on the
+bench positions and about 4.3 % on endgames with one thread, by 2.5 and 3.6 % with four (ho40, one
+session, and bench12), and by 3.5 to 4.9 % with eight. The goal of #19 needs 2.3 to 5.6 % more
+speed with one thread, 3.6 and 4.7 % with four and 4.7 to 6.2 % with eight.
 
-The fall from one to eight threads now has an explanation (agent B, measured under load): it
-comes from the two hyperthreads of a core, not from caches, memory or the threading code. It is
-the same excess as with one thread, more micro-operations per node, made visible when a sibling
-competes for the core. The remaining lever is to reduce the instructions per node in the move
-picker, the history updates, move generation, `do_move` and `compute_threats`. Source changes of
-that kind gained at most 0.3 % in earlier rounds. Counting instructions and micro-operations per
-function, for example with Intel's Software Development Emulator in user mode, would show where
-they go without administrator rights.
+The fall from one to eight threads now has a likely explanation (agent B, diagnostics under load;
+the cause is inferred). It appears as soon as two threads share a core and not with more busy cores,
+so the third-level cache and the memory are not the cause, and the threading code costs at most
+about 1 %. It is probably the same excess as with one thread, more micro-operations per node, made
+visible when a sibling competes for the core (inferred). The remaining lever is to reduce the
+instructions per node in the move picker, the history updates, move generation, `do_move` and
+`compute_threats`. Source changes of that kind gained at most 0.3 % in earlier rounds. Counting
+instructions and micro-operations per function, for example with Intel's Software Development
+Emulator in user mode, would show where they go without administrator rights.
 
 ## What remains
 
@@ -3422,23 +3432,23 @@ they go without administrator rights.
   exception on 23 December 2026.
 - **Against official Stockfish with GCC PGO** at Stockfish `2d917461` after the fifteenth round,
   with the code of 11.2.0 (`master` 11.3.0-dev): 2.6 % slower on the bench positions, 1.7 % on ho40,
-  4.3 % on endgames and 4.0 % on positions of real games with one thread, and 1.3 to 2.2 % on the
+  4.3 % on endgames and 4.0 % on positions of real games with one thread, and 1.3 to 2.1 % on the
   three sets held out in that round; 3.6 % on bench12 and 2.5 % on ho40 (one session) with four
   threads; with eight, 4.8 and 3.5 % with the engines sharing each core and 4.9 and 3.9 % on whole
-  cores (bench12 and ho40). The fall with more threads comes from the hyperthreads of a core (agent
-  B of the fifteenth round). The fourteenth round, with the same code: 2.7 % slower on the bench
-  positions, 1.5 % on the held-out positions, 4.4 % on endgames and 3.9 % on positions of real games
-  with one thread; 2.8 % on bench12 (one session) and 2.1 % on ho40 with four threads; 3.2 %
-  (siblings) and 3.7 % (whole cores) on ho40 with eight. In the thirteenth round, before #97 and in
-  other sessions: 3.2 %, 1.5 %, 4.8 % and 4.2 % with one thread, 3.7 % and 2.1 % with four, 3.7 to
-  3.8 % with eight. Stockfish's `3c56285f` gained Stockfish 5.2 % on ho40 with one thread and its
-  port gained the Rust engine 4.3 % (fourteenth round, two sessions; 4.5 against 2.4 % with eight
-  threads); the thirteenth round had given 6.0 % (one session) against 3.5 %. Before that, at
-  Stockfish `081a29c1` after the tenth round, with more pairs than the ninth: at parity on the
-  held-out positions (0.995 and 0.997) and 1.7 % slower on the bench positions with one thread,
-  1.3 % on middle games, 4.0 % on endgames, 1.7 to 2.6 % on the bench positions and 0 to 1.2 % on
-  the held-out positions with four and eight threads (the ninth round: 1.9 %, 1.1 %, 3.9 %, 2.8 to
-  2.9 % and 0.4 to 0.9 %). The eleventh round measured four and eight threads again while the
+  cores (bench12 and ho40). The fall with more threads appears when two threads share a core (agent
+  B of the fifteenth round; the cause is inferred). The fourteenth round, with the same code: 2.7 %
+  slower on the bench positions, 1.5 % on the held-out positions, 4.4 % on endgames and 3.9 % on
+  positions of real games with one thread; 2.8 % on bench12 (one session) and 2.1 % on ho40 with
+  four threads; 3.2 % (siblings) and 3.7 % (whole cores) on ho40 with eight. In the thirteenth
+  round, before #97 and in other sessions: 3.2 %, 1.5 %, 4.8 % and 4.2 % with one thread, 3.7 % and
+  2.1 % with four, 3.7 to 3.8 % with eight. Stockfish's `3c56285f` gained Stockfish 5.2 % on ho40
+  with one thread and its port gained the Rust engine 4.3 % (fourteenth round, two sessions; 4.5
+  against 2.4 % with eight threads); the thirteenth round had given 6.0 % (one session) against
+  3.5 %. Before that, at Stockfish `081a29c1` after the tenth round, with more pairs than the ninth:
+  at parity on the held-out positions (0.995 and 0.997) and 1.7 % slower on the bench positions with
+  one thread, 1.3 % on middle games, 4.0 % on endgames, 1.7 to 2.6 % on the bench positions and 0 to
+  1.2 % on the held-out positions with four and eight threads (the ninth round: 1.9 %, 1.1 %, 3.9 %,
+  2.8 to 2.9 % and 0.4 to 0.9 %). The eleventh round measured four and eight threads again while the
   owner's virtual machine was not idle: 2.7 and 2.4 % slower on bench12 and 1.5 and 1.2 % on ho40
   with four and eight threads, and 3.5 % on bench12 with each engine on four whole cores. Before
   that, **1 to 3 % slower** at Stockfish `eddeb1ef` after the seventh round (1.3 to 3.2 % with one
@@ -3451,18 +3461,19 @@ they go without administrator rights.
   than Stockfish, needs (fourteenth round) 3.8 % more on the bench positions, 2.5 % on the held-out
   positions, 5.7 % on endgames and 5.1 % on positions of real games with one thread, 3.9 % on
   bench12 with four threads (one session) and 3.1 to 4.9 % on ho40 with four and eight; after the
-  fifteenth round, 3.7 %, 2.8 %, 5.6 % and 5.1 % with one thread, 2.3 to 3.2 % on the held-out sets,
-  and 4.7 to 6.2 % with eight threads. The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to
-  1.8 % on the held-out positions with one thread and 1 to 3 % with several, 2.7 to 4.8 % on the
-  bench positions, 2.3 % on middle games, 5.2 % on endgames, 4.3 % on positions of real games and
-  4.7 % inside games. Against the same C++ built with Clang, the gap was about 6 % with one thread
-  and 9 % with eight before the second round; it was not measured again. It is spread over search,
-  making moves, the history tables and small helpers. To narrow it further, the hot functions would
-  have to be compared instruction by instruction, or measured with hardware counters (branch misses,
-  cache misses). These counters need administrator rights on Windows or a Linux system with `perf`;
-  neither was available in the fifth to seventh rounds, nor in the fifteenth, where user-mode
-  `rdpmc` faults and Windows has no counters configured. The seventh round found the network at
-  parity and the rest of the gap, about 2.6 % of the samples before its changes, outside it.
+  fifteenth round, 3.7 %, 2.8 %, 5.6 % and 5.2 % with one thread, 2.3 to 3.2 % on the held-out sets,
+  4.7 and 3.6 % with four threads (bench12, and ho40 in one session) and 4.7 to 6.2 % with eight.
+  The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to 1.8 % on the held-out positions with
+  one thread and 1 to 3 % with several, 2.7 to 4.8 % on the bench positions, 2.3 % on middle games,
+  5.2 % on endgames, 4.3 % on positions of real games and 4.7 % inside games. Against the same C++
+  built with Clang, the gap was about 6 % with one thread and 9 % with eight before the second
+  round; it was not measured again. It is spread over search, making moves, the history tables and
+  small helpers. To narrow it further, the hot functions would have to be compared instruction by
+  instruction, or measured with hardware counters (branch misses, cache misses). These counters need
+  administrator rights on Windows or a Linux system with `perf`; neither was available in the fifth
+  to seventh rounds, nor in the fifteenth, where user-mode `rdpmc` faults and Windows has no
+  counters configured. The seventh round found the network at parity and the rest of the gap, about
+  2.6 % of the samples before its changes, outside it.
 - **Inside games** the Rust engine reached 94 % of Stockfish's speed in the seventh round,
   against 96.4 % on positions from the same games outside the match. The eighth round replayed
   the games with the code of the seventh round: 95.6 to 96.6 % with the engines taking turns on a
@@ -3537,6 +3548,12 @@ they go without administrator rights.
   - bench12 with eight threads, where no pair met the load rule in either session of the baseline;
   - the confirmation of #97's candidates in several code layouts: in one build their gains are
     within what the layout alone can give.
+- **Left by the fifteenth round.** No change was accepted. Left: the excess per node in the move
+  picker, the history updates, move generation, `do_move` and `compute_threats`, which counts of
+  instructions and micro-operations per function could locate without administrator rights (for
+  example Intel's Software Development Emulator); LLVM's hot/cold splitting, undecided after one
+  screening in which two sets did not count; and the nine Stockfish commits of 29 December, to be
+  ported together with the matching Stockfish.
 - **Left by the fourteenth round.** #97 is confirmed in three code layouts, and the port of
   `3c56285f` does the same work with equivalent machine code as upstream; it probably gains less in
   part because Stockfish's code before the commit did more work per row (inferred). Left:
@@ -3544,7 +3561,8 @@ they go without administrator rights.
     port of `3c56285f` gains the Rust engine 2 % less than upstream gains Stockfish with eight
     threads. From one to eight threads Rust's time per node outside the system grows about 2 % more
     than Stockfish's (inferred), spread over move generation, the picker, `do_move` and the history;
-    no part is located;
+    no part is located (the fifteenth round places the fall in the hyperthreads of a core,
+    inferred);
   - the part of the port's gain with one thread that the accumulator time does not explain (about
     2.5 points for Rust, 0.4 for Stockfish);
   - the excess per node outside the network, +29.8 ns on endgames and +14.7 ns on ho40 (inferred),
@@ -3555,7 +3573,7 @@ they go without administrator rights.
     on endgames, below the threshold of a screening;
   - bench12 with eight threads, where no session of the thirteenth and fourteenth rounds counted:
     the runs use fewer than the 6.7 processors the rule requires, so the rule may not suit twelve
-    short searches.
+    short searches (the fifteenth round corrected the rule, and these sets count now).
 - **No candidate of the third or fifth round is left.** The fifth round found no single cause
   in new profiles against Stockfish `a41917b9`, and its two candidates were not kept. The sixth
   round kept the inlining of three helpers of the search and rejected three other candidates.
@@ -3566,24 +3584,26 @@ they go without administrator rights.
 - **Placement of code.** The same program built with other alignment flags was up to 1.2 %
   slower (tenth round). A gain below about 1 % in one build can come from the placement alone,
   so candidates need builds in several layouts.
-- **Busy computer.** With both engines running at the same time, gains of 0.5 % can be shown
-  even while other programs run: the intervals of 20 pairs of rounds with one thread are ±0.2 to
-  0.4 % wide. This method does not show effects that depend on an otherwise idle processor,
-  such as the higher clock with one active core. Run one after the other, `tests/speed.py` gave
-  intervals of ±0.55 to 2 % in 40 rounds, ±0.65 to 1.25 % in 100. This holds for a moderate
-  load: in the ninth round a virtual machine that used 4 to 8 logical processors made the
-  sessions unusable even with this method (intervals of ±1 to 3 % in 10 pairs). In the tenth
-  round an analysis of the owner with 29 threads made a chunk worthless; a check of the load
-  before each chunk and the load rule per pair kept such runs out. In the eleventh round a gate
-  that waited for an idle virtual machine let 11 % of its checks pass after 17:50, and during
-  every set with four or eight threads the virtual machine used 0.9 to 2.6 logical processors, so
-  no such set was quiet. In the thirteenth round the virtual machine used up to 6 logical
-  processors (0.6 to 3 on average during the sets), and free memory fell as low as 1.1 GB. A
-  pre-check of free memory and total load refused every chunk for hours, among them from 08:24 to
-  11:30 on 29 December. In the fourteenth round it refused every chunk from 19:45 to 21:01 on 29
-  December and from 23:31 to 23:52; otherwise the chunks ran while the virtual machine used 0.4 to
-  1.15 logical processors in the chunks with one thread and 1.1 to 4.6 in those with several
-  (medians of the monitor record of each chunk).
+- **Busy computer.** With both engines running at the same time, gains of 0.5 % can be shown even
+  while other programs run: the intervals of 20 pairs of rounds with one thread are ±0.2 to 0.4 %
+  wide. This method does not show effects that depend on an otherwise idle processor, such as the
+  higher clock with one active core. Run one after the other, `tests/speed.py` gave intervals of
+  ±0.55 to 2 % in 40 rounds, ±0.65 to 1.25 % in 100. This holds for a moderate load: in the ninth
+  round a virtual machine that used 4 to 8 logical processors made the sessions unusable even with
+  this method (intervals of ±1 to 3 % in 10 pairs). In the tenth round an analysis of the owner with
+  29 threads made a chunk worthless; a check of the load before each chunk and the load rule per
+  pair kept such runs out. In the eleventh round a gate that waited for an idle virtual machine let
+  11 % of its checks pass after 17:50, and during every set with four or eight threads the virtual
+  machine used 0.9 to 2.6 logical processors, so no such set was quiet. In the thirteenth round the
+  virtual machine used up to 6 logical processors (0.6 to 3 on average during the sets), and free
+  memory fell as low as 1.1 GB. A pre-check of free memory and total load refused every chunk for
+  hours, among them from 08:24 to 11:30 on 29 December. In the fourteenth round it refused every
+  chunk from 19:45 to 21:01 on 29 December and from 23:31 to 23:52; otherwise the chunks ran while
+  the virtual machine used 0.4 to 1.15 logical processors in the chunks with one thread and 1.1 to
+  4.6 in those with several (medians of the monitor record of each chunk). In the fifteenth round it
+  refused every chunk from 10:30 to 12:41 on 30 December, while the gate's checks measured the
+  virtual machine alone at 0.8 to 3.5 logical processors over 16 s (median 1.3); afterwards it used
+  0.7 to 3.5 on average during the sets that counted, and ten attempts of sets did not count.
 
 Limits of this review:
 - one computer, a laptop whose clock depends on temperature;
@@ -3620,6 +3640,7 @@ harness and the profiler are kept outside Git, in `dist/perf-review-20261222/` (
 `dist/perf-round8-20261225/` (eighth round), `dist/perf-round9-20261225/` (ninth round),
 `dist/perf-round10-20261226/` (tenth round), `dist/perf-round11-20261226/` (eleventh round),
 `dist/perf-round12-20261227/` (twelfth round), `dist/perf-round13-20261228/` (thirteenth round) and
-`dist/perf-round14-20261229/` (fourteenth round) on the computer that measured. Official Stockfish
+`dist/perf-round14-20261229/` (fourteenth round) and `dist/perf-round15-20261230/` (fifteenth round)
+on the computer that measured. Official Stockfish
 with Clang on Windows needs `RTLIB=compiler-rt`, because MSYS2's CLANG64 has no `libatomic`, and `libc++.dll` on the `PATH`
 to run.
