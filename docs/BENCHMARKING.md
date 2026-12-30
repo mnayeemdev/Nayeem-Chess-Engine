@@ -39,6 +39,13 @@ python3 tests/speed.py <baseline> <changed engine> --rounds 20 --threads 4 --has
 The groups change places every round. Check the method first with two copies of the same
 executable: the interval must contain 1.
 
+If a harness drops runs because other programs took processor time from them, set the limit for each
+engine from its own usual processor time, not one limit for both. With several threads on short
+searches Stockfish keeps fewer processors busy than the Rust engine (on 12 bench positions with
+8 threads and 1,000,000 nodes, 6.4 against 7.1 of 8). A common limit then keeps mostly
+Stockfish's fastest runs (fifteenth round of the
+[performance review](rust/PERFORMANCE_REVIEW.md#fifteenth-round-hyperthreads-the-load-rule-and-held-out-positions)).
+
 The code for other processors runs on this one too: `--simd` sets `NAYEEM_SIMD` for each
 engine, in the order of the engines. This compares, for example, the scalar and the SSSE3
 code of the network in the same executable:
