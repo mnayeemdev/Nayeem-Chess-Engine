@@ -323,6 +323,9 @@ See the
 and the
 [thirteenth round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish).
 
+**After 11.2.0** (`master`, 11.3.0-dev, not released). The code is that of 11.2.0; only the
+version differs (#104).
+
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
 processor, with the code selected by `NAYEEM_SIMD`, it is 3.4 times as fast as the scalar code
