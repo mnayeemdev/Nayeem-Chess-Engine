@@ -24,7 +24,8 @@ network and bench, and then to `eddeb1ef`, the tip of `master` later that day, a
 same network and bench. On 25 December 2026 it moved to `081a29c1`, the tip of `master` that
 day, with the network `nn-36f9fbc7c134.nnue` and bench 2753196, the Stockfish of 11.1.0. On
 29 December 2026 it moved to `bdd7e18e`, the tip of `master` on 27 December, and then to
-`2d917461`, the tip of `master` on 28 December, with the same network and bench. See
+`2d917461`, the tip of `master` on 28 December, with the same network and bench, the Stockfish of
+11.2.0. See
 [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See

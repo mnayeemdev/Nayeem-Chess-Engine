@@ -4,14 +4,14 @@ The notes of each published version are on its
 [release page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases). This file collects
 the changes of each version, and those for the next one before it is released.
 
-## 11.2.0-dev, not released
+## 11.2.0, 30 December 2026
 
-What builds of `master` contain after
-[11.1.0](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0). No packages are
-made from it; a release needs the decision of the owner.
-
-**Name.** Builds of `master` report "Nayeem 11.2.0-dev Chess Engine" (#99). The C++ reference
-keeps its Stockfish-style name.
+Both engines follow official Stockfish `2d917461` of 28 December 2026, with the network of 11.1.0,
+`nn-36f9fbc7c134.nnue`; `bench` is still 2753196. All Stockfish commits since 11.1.0 are marked "No
+functional change" upstream. The owner asked on 30 December 2026 to publish it as a stable minor
+release (#102), with the same tests deferred as for 11.0.0, listed under "Still deferred". The C++
+reference of 11.2.0 is `src/` of the same tag. Changes since
+[11.1.0](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0):
 
 **Stockfish `bdd7e18e`** (#89, #93, #94). Seven commits of Stockfish of 26 and 27 December 2026,
 all marked "No functional change" upstream; network and bench (2753196) are the same as in 11.1.0.
@@ -42,7 +42,81 @@ marked "No functional change" upstream; network and bench are unchanged.
 transposition table once when it allocates it, as the C++ engine does, whose `resize` clears the
 new table; on the other systems the allocation already writes it. On every system the thread pool
 keeps one root position instead of allocating a new one for every `go`. The pages are then touched
-before a search starts and not during it. The search and the node counts are unchanged.
+before a search starts and not during it. The search and the node counts are unchanged. Measured
+in the fourteenth round against the build before, with one thread in three code layouts: 0.3 to
+1.0 % faster (pooled point estimates; in one layout the interval reaches no change). With eight
+threads no set was slower.
+
+**Speed, thirteenth and fourteenth round** (#19). The thirteenth round compared the endgames and
+the two updates of Stockfish; of its speed candidates only the two page-fault changes of #97 were
+kept. The fourteenth round found that
+the port of `3c56285f` does the same work as upstream with equivalent machine code; it gains the
+Rust engine less (0.8 % less than the commit gains Stockfish on ho40 with one thread, 2 % with
+eight), probably in part because Stockfish's code before the commit did more work per row of the
+network. Its candidate, `gives_check` in Stockfish's order, was rejected. See the [thirteenth
+round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish) and the
+[fourteenth
+round](PERFORMANCE_REVIEW.md#fourteenth-round-the-port-of-3c56285f-97-in-three-layouts-and-a-new-baseline).
+
+**Speed of 11.2.0.** Against official Stockfish `2d917461` built with GCC 16.2 and profile-guided
+optimization, with the same network, on an Intel Core i9-14900HX with Windows 11, on 29 and 30
+December 2026. The Rust engine was built for AVX-VNNI from the code of `master` `87cd77e9`, which is
+the code of 11.2.0 except the version; the packages were not timed. Both engines ran at the same
+time, and their processors were swapped every round. The owner's WSL virtual machine was running; a
+pair of rounds counted only if both engines used the processor time expected for their threads, and
+a set only if 70 % of its pairs did. Share of Stockfish's nodes per second, pooled over two
+sessions, 20 pairs of rounds for each set with one thread and 16 with four and eight threads unless
+given, with 95 % intervals:
+
+| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
+| --- | --- | --- | --- | --- |
+| 1 | 97.3 % (96.9 to 97.7 %) | 98.5 % (98.3 to 98.8 %) | 95.6 % (95.2 to 95.9 %) | 96.1 % (95.8 to 96.4 %) |
+| 4 | 97.2 % (96.4 to 98.1 %), session 1 only, 8 pairs | 97.9 % (97.6 to 98.3 %) | not measured | not measured |
+| 8, the engines sharing each core | did not count | 96.8 % (96.6 to 97.0 %) | not measured | not measured |
+| 8, each engine on four whole cores | did not count | 96.3 % (96.1 to 96.5 %), 15 pairs | not measured | not measured |
+
+With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
+each, and the 40 other positions are searched with 500,000 nodes each. The bench positions with
+eight threads did not count in any of four attempts: the runs used fewer processors than the rule
+requires. In the same sessions 11.1.0 reached 98.3 % of Stockfish `081a29c1` on the bench positions
+and 95.9 % on the endgames.
+
+The goal of #19, 1 % faster than the matching Stockfish, is not reached: it needs 2.5 to 5.7 % more
+speed with one thread, depending on the positions, and 3.1 to 4.9 % with four and eight threads on
+the positions outside the bench. No games were played for strength, so nothing is claimed about
+playing strength; the goal of +19.5 Elo against Stockfish (#78) is not reached.
+
+**Tests.** On the release build of `6010ceb7` (rustc 1.100.1, `x86_64-pc-windows-gnu`, the
+default flags, which are those of the portable package): formatting, clippy with `-D warnings`
+and the 30 unit tests; `bench` 2753196 with the AVX-VNNI, AVX2, SSSE3 and scalar code; all 25
+tests of `tests/nayeem.py` (UCI and opening book); the tests of the Stockfish bug fixes ported since
+11.0.2; and the differential test against the C++ engine of the same `src/` (Stockfish
+`2d917461`), with the AVX-VNNI and with the SSSE3 code and with tablebases of 3 and 4 pieces,
+without any difference in any part: perft on 20 positions with 13,237,177,237 nodes, 21,550
+positions, 18 valid and 24 invalid FENs, `eval` of 5,799 positions, 400 searches, 481 with clocks,
+100 with reduced strength, 13 option changes with 78 searches, and 2,000 positions with tablebases.
+In 120 seconds of complete games with a clock, with every move checked by the C++ engine: 304 games
+and 47,934 plies, without a crash, an illegal move or a loss on time. The C++ engine of the same
+source passed its build, the bench signature, `tests/nayeem.py` and `tests/perft.sh`.
+
+**Known limits.** The nine Stockfish commits of 29 December 2026 after `2d917461` are not in 11.2.0.
+All are marked "No functional change" upstream. `8af363cd` (a smaller `StateInfo`, and no history
+update with a zero bonus) makes Stockfish faster, as `2d204f96` (executables without PIE on Linux)
+and `cd247f0a` (earlier prefetching on Apple Silicon) do for its builds there. `fac16825` closes the
+process token that the C++ engine leaves open on Windows each time large pages are not available,
+which leaks a handle when Hash or Threads change; the Rust engine closes it on every path. The other
+four change build files, a C++ function and a benchmark script.
+
+**Still deferred.** As for 11.0.0: the sequential match that could exclude a loss of more than
+3 Elo against the C++ engine (#23), the tests on an AMD processor and on a processor without
+AVX2 (#17), the stability test of eight hours (#28), and a test in a second chess program (#29).
+11.2.0 was not run in Fritz.
+
+**Name.** The engine reports "Nayeem 11.2.0 Chess Engine"; builds of `master` between 11.1.0 and
+11.2.0 reported "Nayeem 11.2.0-dev Chess Engine" (#99). The C++ reference keeps its Stockfish-style
+name.
+
+**Not changed.** The UCI options, the opening book and the files in the packages.
 
 ## 11.1.0, 27 December 2026
 

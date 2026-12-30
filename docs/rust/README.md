@@ -5,17 +5,17 @@ in `src/`, which is derived from Stockfish. The translation has the same origin 
 licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas belongs to the
 [Stockfish developers](../../AUTHORS).
 
-**Status: released as 11.1.0 on 27 December 2026, at Stockfish `081a29c1`, after 11.0.0
-(22 December 2026), its speed update 11.0.1 (23 December 2026) and 11.0.2 (24 December 2026).
-The owner decided to release them before all planned tests were done** (see
-[Before a stable release](#before-a-stable-release)). The engine is complete and searches
-exactly what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine, depending
-on positions and threads; with one thread 11.1.0 reaches 96.0 to 100.2 % of the speed of
-official Stockfish `081a29c1`, which is built with profile-guided optimization, depending on the
-positions (11.0.2: 95 to 97 % of Stockfish `a41917b9`; 11.0.1: 97 to 99 % of Stockfish
-`358d1948`). The goal of #19, 1 % more speed than Stockfish, is not reached. A first match
-against the C++ engine gave no clear difference, but too few games to exclude a small loss. The
-C++ engine remains the reference and the fallback.
+**Status: released as 11.2.0 on 30 December 2026, at Stockfish `2d917461`, after 11.0.0 (22 December
+2026), its speed update 11.0.1 (23 December 2026), 11.0.2 (24 December 2026) and 11.1.0 (27 December
+2026). The owner decided to release them before all planned tests were done** (see
+[Before a stable release](#before-a-stable-release)). The engine is complete and searches exactly
+what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine, depending on
+positions and threads; with one thread the code of 11.2.0 reaches 95.6 to 98.5 % of the speed of
+official Stockfish `2d917461`, which is built with profile-guided optimization, depending on the
+positions (11.1.0: 96.0 to 100.2 % of Stockfish `081a29c1`; 11.0.2: 95 to 97 % of Stockfish
+`a41917b9`; 11.0.1: 97 to 99 % of Stockfish `358d1948`). The goal of #19, 1 % more speed than
+Stockfish, is not reached. A first match against the C++ engine gave no clear difference, but too
+few games to exclude a small loss. The C++ engine remains the reference and the fallback.
 
 ## What is written in Rust
 
@@ -36,8 +36,9 @@ and is embedded unchanged.
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
 The reference is the C++ engine at Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`
-(#67, #70, #76, #77, #84, #85, #93 to #96). 11.1.0 was made from it at Stockfish `081a29c1`; its
-source is `src/` of the tag `v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9`
+(#67, #70, #76, #77, #84, #85, #93 to #96). 11.2.0 was made from it; its source is `src/` of the
+tag `v11.2.0`. 11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag
+`v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9`
 (#54), tag `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference,
 Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the
 earlier reference, Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
@@ -85,7 +86,10 @@ and with the SSSE3 code, with the same result (#63). For the release of 11.1.0 t
 27 December 2026 with the release build against the C++ engine of the same `src/` (Stockfish
 `081a29c1`), with the AVX-VNNI and with the SSSE3 code, with no difference: perft, 21,550
 positions, the FENs, `eval` of 5,799 positions, 400 searches, 481 with clocks, 100 with Skill
-Level, the option changes and 2,000 positions with tablebases of up to 4 pieces (#91).
+Level, the option changes and 2,000 positions with tablebases of up to 4 pieces (#91). For the
+release of 11.2.0 they were run on 30 December 2026 with the release build against the C++ engine of
+the same `src/` (Stockfish `2d917461`), with the AVX-VNNI and with the SSSE3 code, with no
+difference and the same numbers of positions and searches (#102).
 
 | Check | Result |
 | --- | --- |
@@ -287,15 +291,16 @@ positions of real games, and at parity on the positions outside the bench; with 
 4 % slower on the bench positions and 1 % on the others (engines sharing each core). Nothing is
 claimed about playing strength: no games were played for it.
 
-The published packages of 11.1.0 are measured after the release, against Stockfish built for the
-same instructions; their figures will be added to the [release
+The published packages of 11.1.0 were measured after the release, against Stockfish built for the
+same instructions; their figures are on the [release
 page](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0).
 
-**After 11.1.0** (`master`, 11.2.0-dev, not released). Since 11.1.0, Stockfish `bdd7e18e` and
-`2d917461` came into both engines, and most page faults were removed from the Rust engine's
-searches (#97). Measured the same way against official Stockfish `2d917461` in the fourteenth round
-(29 and 30 December 2026), with the code of `master` `87cd77e9`, two sessions pooled, 95 %
-intervals, 20 pairs of rounds with one thread and 16 with several unless given:
+**11.2.0** (released on 30 December 2026). Since 11.1.0, Stockfish `bdd7e18e` and `2d917461` came
+into both engines, and most page faults were removed from the Rust engine's searches (#97).
+Measured the same way against official Stockfish `2d917461` in the fourteenth round (29 and 30
+December 2026), with the code of `master` `87cd77e9`, which is the code of 11.2.0 except the
+version, two sessions pooled, 95 % intervals, 20 pairs of rounds with one thread and 16 with
+several unless given. The packages of 11.2.0 were not timed.
 
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 |
 | --- | --- | --- | --- | --- |
@@ -479,6 +484,15 @@ among them `7974e961`, which makes a search with `go movetime` run over less oft
 position is in the tablebases. The owner decided to release it as a stable minor version
 nevertheless.
 
+11.2.0, released on 30 December 2026 (#102), follows Stockfish `2d917461` with the network and the
+bench of 11.1.0; the Stockfish commits since `081a29c1` are all marked "No functional change"
+upstream, and `7974e961` is one of them. The differential test against the C++ engine of the same
+source found no difference, but no games were played with 11.2.0 other than the test with a clock in
+the [release notes](RELEASE_NOTES.md), and it was not run in Fritz. It leaves conditions 1 to 5 as
+they were for 11.0.0. For condition 6 it removes the reservation of 11.1.0 and has a new one: the
+nine Stockfish commits of 29 December 2026 after `2d917461` are not in it. The owner asked to
+release it as a stable minor version nevertheless.
+
 | Condition | State | Issue |
 | --- | --- | --- |
 | 1. Match | Not met, deferred by the owner. 1,000 games with one thread: −4.5 ± 10.5 Elo, preliminary; the sequential test was not played. No crash or illegal move in 1,200 games; losses on time only with eight threads without binding, for both engines. | #23, #24 |
@@ -486,4 +500,4 @@ nevertheless.
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. | #64, #67, #70, #89 |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. In 11.2.0. For 11.2.0 with one reservation: the nine Stockfish commits after `2d917461` (29 December 2026) are not in it. All are marked "No functional change" upstream; the one that corrects a bug, `fac16825`, closes a handle that the C++ engine leaks on Windows when large pages are not available, and the Rust engine already closes it. | #64, #67, #70, #89, #102 |

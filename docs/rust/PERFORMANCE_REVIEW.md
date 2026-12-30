@@ -3212,11 +3212,11 @@ two sessions: 29 December 21:03 to 21:59 and 23:07 to 23:58. Pooled over the set
   confirm that, see below. Criterion 3 of #49 is not met there; the owner accepted this as an
   exception on 23 December 2026.
 - **Against official Stockfish with GCC PGO** at Stockfish `2d917461` after the fourteenth round,
-  with the code of `master` with #97 (11.2.0-dev): 2.7 % slower on the bench positions, 1.5 % on the
-  held-out positions, 4.4 % on endgames and 3.9 % on positions of real games with one thread; 2.8 %
-  on bench12 (one session) and 2.1 % on ho40 with four threads; 3.2 % (siblings) and 3.7 % (whole
-  cores) on ho40 with eight. In the thirteenth round, before #97 and in other sessions: 3.2 %,
-  1.5 %, 4.8 % and 4.2 % with one thread, 3.7 % and 2.1 % with four, 3.7 to 3.8 % with eight.
+  with the code of `master` with #97 (the code of 11.2.0): 2.7 % slower on the bench positions,
+  1.5 % on the held-out positions, 4.4 % on endgames and 3.9 % on positions of real games with one
+  thread; 2.8 % on bench12 (one session) and 2.1 % on ho40 with four threads; 3.2 % (siblings) and
+  3.7 % (whole cores) on ho40 with eight. In the thirteenth round, before #97 and in other sessions:
+  3.2 %, 1.5 %, 4.8 % and 4.2 % with one thread, 3.7 % and 2.1 % with four, 3.7 to 3.8 % with eight.
   Stockfish's `3c56285f` gained Stockfish 5.2 % on ho40 with one thread and its port gained the Rust
   engine 4.3 % (fourteenth round, two sessions; 4.5 against 2.4 % with eight threads); the
   thirteenth round had given 6.0 % (one session) against 3.5 %. Before that, at Stockfish `081a29c1`
