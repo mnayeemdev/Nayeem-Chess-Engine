@@ -67,10 +67,10 @@ Known limits
     processors without AVX2, a stability test of 8 hours, and a test in a second chess
     program. The owner used the preview 11.0.0-rc.1 in Fritz; this version was not run in
     Fritz.
-  - Stockfish commits after the version that this one follows are not included (issue 89).
-    One of them keeps "go movetime" from running over when the position to search is in
-    the tablebases: with 50 ms per move and tables not yet in memory, 88 of 2809 moves of
-    Stockfish took more than 100 ms before that correction and 26 after.
+  - Stockfish commits after the version that this one follows are not included. The nine
+    of 29 December 2026 are marked "No functional change" by Stockfish, which measured some
+    of them as making Stockfish faster. The one engine bug they correct is in the C++
+    version only.
   - Not tested: tablebases with 6 or more pieces. Of those with 5 pieces, 24 were tested.
   - All: https://github.com/mnayeemdev/Nayeem-Chess-Engine/blob/@TAG@/docs/rust/README.md
 
