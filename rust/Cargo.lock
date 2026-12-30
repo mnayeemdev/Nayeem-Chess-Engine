@@ -4,4 +4,4 @@ version = 4
 
 [[package]]
 name = "nayeem"
-version = "11.2.0-dev"
+version = "11.2.0"
