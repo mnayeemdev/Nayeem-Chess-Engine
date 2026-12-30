@@ -12,9 +12,9 @@ licence, the [GPL version 3](../../Copying.txt), and the credit for the ideas be
 what the C++ engine searches. 11.0.0 was 3 to 10 % slower than the C++ engine, depending on
 positions and threads; with one thread the code of 11.2.0, built for AVX-VNNI, reaches 95.6 to
 98.5 % of the speed of official Stockfish `2d917461`, which is built with profile-guided
-optimization, depending on the positions; the packages of 11.2.0 were not timed (11.1.0: 96.0 to
-100.2 % of Stockfish `081a29c1`; 11.0.2: 95 to 97 % of Stockfish `a41917b9`; 11.0.1: 97 to 99 % of
-Stockfish `358d1948`). The goal of #19, 1 % more speed than Stockfish, is not reached. A first match
+optimization, depending on the positions (11.1.0: 96.0 to 100.2 % of Stockfish `081a29c1`; 11.0.2:
+95 to 97 % of Stockfish `a41917b9`; 11.0.1: 97 to 99 % of Stockfish `358d1948`); the packages of
+11.2.0 were not timed. The goal of #19, 1 % more speed than Stockfish, is not reached. A first match
 against the C++ engine gave no clear difference, but too few games to exclude a small loss. The C++
 engine remains the reference and the fallback.
 

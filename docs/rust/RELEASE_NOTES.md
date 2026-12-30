@@ -101,8 +101,8 @@ or a loss on time. The C++ engine of the same source passed its build, the bench
 `tests/nayeem.py` and `tests/perft.sh`.
 
 **Known limits.** The nine Stockfish commits of 29 December 2026 after `2d917461` are not in 11.2.0.
-All are marked "No functional change" upstream. Upstream measured `8af363cd` (a smaller
-`StateInfo`, and no history update with a zero bonus) as making Stockfish faster, 0.7 ± 0.3 % on its
+All are marked "No functional change" upstream. Upstream measured `8af363cd` (a smaller `StateInfo`,
+and no history update with a zero bonus) as making Stockfish faster, 0.7 ± 0.3 % on 16 GitHub
 servers, and `2d204f96` (executables without PIE on Linux) and `cd247f0a` (earlier prefetching on
 Apple Silicon) as making its builds there faster. `fac16825` closes the process token that the C++
 engine leaves open on Windows when the process lacks the right to lock pages in memory, which leaks
