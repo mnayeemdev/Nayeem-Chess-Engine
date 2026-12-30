@@ -47,20 +47,20 @@ in the fourteenth round against the build before, with one thread in three code 
 1.0 % faster (pooled point estimates; in one layout the interval reaches no change). With eight
 threads no set was slower.
 
-**Speed, thirteenth and fourteenth round** (#19). The thirteenth round compared the endgames and
+**Speed, thirteenth and fourteenth rounds** (#19). The thirteenth round compared the endgames and
 the two updates of Stockfish; of its speed candidates only the two page-fault changes of #97 were
-kept. The fourteenth round found that
-the port of `3c56285f` does the same work as upstream with equivalent machine code; it gains the
-Rust engine less (0.8 % less than the commit gains Stockfish on ho40 with one thread, 2 % with
-eight), probably in part because Stockfish's code before the commit did more work per row of the
-network. Its candidate, `gives_check` in Stockfish's order, was rejected. See the [thirteenth
-round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish) and the
-[fourteenth
-round](PERFORMANCE_REVIEW.md#fourteenth-round-the-port-of-3c56285f-97-in-three-layouts-and-a-new-baseline).
+kept. The fourteenth round found that the port of `3c56285f` does the same work as upstream with
+equivalent machine code; it gains the Rust engine less (0.8 % less than the commit gains Stockfish
+on ho40 with one thread, 2 % with eight), probably in part because Stockfish's code before the
+commit did more work per row of the network. Its candidate, `gives_check` in Stockfish's order, was
+rejected. See the
+[thirteenth round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish)
+and the
+[fourteenth round](PERFORMANCE_REVIEW.md#fourteenth-round-the-port-of-3c56285f-97-in-three-layouts-and-a-new-baseline).
 
 **Speed of 11.2.0.** Against official Stockfish `2d917461` built with GCC 16.2 and profile-guided
-optimization, with the same network, on an Intel Core i9-14900HX with Windows 11, on 29 and 30
-December 2026. The Rust engine was built for AVX-VNNI from the code of `master` `87cd77e9`, which is
+optimization, with the same network, on an Intel Core i9-14900HX with Windows 11, on 29 December
+2026. The Rust engine was built for AVX-VNNI from the code of `master` `87cd77e9`, which is
 the code of 11.2.0 except the version; the packages were not timed. Both engines ran at the same
 time, and their processors were swapped every round. The owner's WSL virtual machine was running; a
 pair of rounds counted only if both engines used the processor time expected for their threads, and
@@ -86,26 +86,28 @@ speed with one thread, depending on the positions, and 3.1 to 4.9 % with four an
 the positions outside the bench. No games were played for strength, so nothing is claimed about
 playing strength; the goal of +19.5 Elo against Stockfish (#78) is not reached.
 
-**Tests.** On the release build of `6010ceb7` (rustc 1.100.1, `x86_64-pc-windows-gnu`, the
-default flags, which are those of the portable package): formatting, clippy with `-D warnings`
-and the 30 unit tests; `bench` 2753196 with the AVX-VNNI, AVX2, SSSE3 and scalar code; all 25
-tests of `tests/nayeem.py` (UCI and opening book); the tests of the Stockfish bug fixes ported since
-11.0.2; and the differential test against the C++ engine of the same `src/` (Stockfish
-`2d917461`), with the AVX-VNNI and with the SSSE3 code and with tablebases of 3 and 4 pieces,
-without any difference in any part: perft on 20 positions with 13,237,177,237 nodes, 21,550
-positions, 18 valid and 24 invalid FENs, `eval` of 5,799 positions, 400 searches, 481 with clocks,
-100 with reduced strength, 13 option changes with 78 searches, and 2,000 positions with tablebases.
-In 120 seconds of complete games with a clock, with every move checked by the C++ engine: 304 games
-and 47,934 plies, without a crash, an illegal move or a loss on time. The C++ engine of the same
-source passed its build, the bench signature, `tests/nayeem.py` and `tests/perft.sh`.
+**Tests.** On the release build of `6010ceb7` (rustc 1.100.1, `x86_64-pc-windows-gnu`, the default
+flags, which are those of the portable package): formatting, clippy with `-D warnings` and the 30
+unit tests; `bench` 2753196 with the AVX-VNNI, AVX2, SSSE3 and scalar code; all 25 tests of
+`tests/nayeem.py` (UCI and opening book); checks of the five Stockfish bug fixes ported since 11.0.2
+(`1a257238`, `c55c7477`, `93ac7fd5`, `7974e961`, `bdd7e18e`) with both engines; and the differential
+test against the C++ engine of the same `src/` (Stockfish `2d917461`), with the AVX-VNNI and with
+the SSSE3 code and with tablebases of 3 and 4 pieces, without any difference in any part: perft on
+20 positions with 13,237,177,237 nodes, 21,550 positions, 18 valid and 24 invalid FENs, `eval` of
+5,799 positions, 400 searches, 481 with clocks, 100 with reduced strength, 13 option changes with 78
+searches, and 2,000 positions with tablebases. In 120 seconds of complete games with a clock, with
+every move checked by the C++ engine: 304 games and 47,934 plies, without a crash, an illegal move
+or a loss on time. The C++ engine of the same source passed its build, the bench signature,
+`tests/nayeem.py` and `tests/perft.sh`.
 
 **Known limits.** The nine Stockfish commits of 29 December 2026 after `2d917461` are not in 11.2.0.
-All are marked "No functional change" upstream. `8af363cd` (a smaller `StateInfo`, and no history
-update with a zero bonus) makes Stockfish faster, as `2d204f96` (executables without PIE on Linux)
-and `cd247f0a` (earlier prefetching on Apple Silicon) do for its builds there. `fac16825` closes the
-process token that the C++ engine leaves open on Windows each time large pages are not available,
-which leaks a handle when Hash or Threads change; the Rust engine closes it on every path. The other
-four change build files, a C++ function and a benchmark script.
+All are marked "No functional change" upstream. Upstream measured `8af363cd` (a smaller
+`StateInfo`, and no history update with a zero bonus) as making Stockfish faster, 0.7 ± 0.3 % on its
+servers, and `2d204f96` (executables without PIE on Linux) and `cd247f0a` (earlier prefetching on
+Apple Silicon) as making its builds there faster. `fac16825` closes the process token that the C++
+engine leaves open on Windows when the process lacks the right to lock pages in memory, which leaks
+a handle each time Hash or Threads change; the Rust engine closes it on every path. The other five
+change a build file, a C++ function and, in three commits, a benchmark script.
 
 **Still deferred.** As for 11.0.0: the sequential match that could exclude a loss of more than
 3 Elo against the C++ engine (#23), the tests on an AMD processor and on a processor without

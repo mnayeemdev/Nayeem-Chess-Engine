@@ -68,8 +68,9 @@ Known limits
     program. The owner used the preview 11.0.0-rc.1 in Fritz; this version was not run in
     Fritz.
   - Stockfish commits after the version that this one follows are not included. The nine
-    of 29 December 2026 are marked "No functional change" by Stockfish; some of them make
-    Stockfish faster. The one bug they correct is in the C++ version only.
+    of 29 December 2026 are marked "No functional change" by Stockfish, which measured some
+    of them as making Stockfish faster. The one engine bug they correct is in the C++
+    version only.
   - Not tested: tablebases with 6 or more pieces. Of those with 5 pieces, 24 were tested.
   - All: https://github.com/mnayeemdev/Nayeem-Chess-Engine/blob/@TAG@/docs/rust/README.md
 
