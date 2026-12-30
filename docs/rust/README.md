@@ -324,7 +324,23 @@ and the
 [thirteenth round](PERFORMANCE_REVIEW.md#thirteenth-round-the-endgames-and-two-updates-of-stockfish).
 
 **After 11.2.0** (`master`, 11.3.0-dev, not released). The code is that of 11.2.0; only the
-version differs (#104).
+version differs (#104). The fifteenth round (30 December 2026) measured it again against official
+Stockfish `2d917461`, two sessions pooled, 95 % intervals, with three sets of opening positions held
+out from all work of that round, and nothing was merged:
+
+| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 held-out sets |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 97.4 % (97.2 to 97.6 %) | 98.3 % (97.9 to 98.7 %) | 95.7 % (95.1 to 96.2 %) | 96.0 % (95.5 to 96.6 %) | 98.3 % (98.1 to 98.5 %) |
+| 4 | 96.4 % (95.8 to 97.1 %) | 97.5 % (96.9 to 98.0 %), one session | not measured | not measured | not measured |
+| 8, the engines sharing each core | 95.2 % (94.6 to 95.8 %) | 96.5 % (96.2 to 96.7 %) | not measured | not measured | not measured |
+| 8, each engine on four whole cores | 95.1 % (94.7 to 95.5 %) | 96.1 % (96.0 to 96.3 %) | not measured | not measured | not measured |
+
+With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
+each; they count now because the rule for the processor time of each run was corrected (it had
+kept mostly Stockfish's faster runs). The fall from one to eight threads comes from the two
+hyperthreads of a core, which expose that the Rust engine needs more micro-operations per node; it
+does not come from caches, memory or the threading code. See the
+[fifteenth round](PERFORMANCE_REVIEW.md#fifteenth-round-hyperthreads-the-load-rule-and-held-out-positions).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
