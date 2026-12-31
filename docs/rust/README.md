@@ -38,11 +38,12 @@ and is embedded unchanged.
 
 The reference is the C++ engine at Stockfish `69c51ed5` with the network `nn-68c2eb0df1cd.nnue`
 (#67, #70, #76, #77, #84, #85, #93 to #96, #107 to #109). 11.2.0 was made from it at Stockfish
-`2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/` of the tag `v11.2.0`. 11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag
-`v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9`
-(#54), tag `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference,
-Stockfish `358d1948`, tag `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the
-earlier reference, Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
+`2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/` of the tag `v11.2.0`.
+11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag `v11.1.0`. 11.0.2
+was made from the reference at Stockfish `a41917b9` (#54), tag `nayeem-cpp-baseline-20261224`.
+11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
+`nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference,
+Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
 [CPP_BASELINE.md](CPP_BASELINE.md). Changes of Stockfish are collected in the
 [ledger](../UPSTREAM_SYNC.md).
 
@@ -113,8 +114,8 @@ pieces (#107).
 | Syzygy with 5 pieces, 24 tables with WDL and DTZ, 5 of them with pawns on both sides (KBPvKP, KNPvKP, KPPvKP, KQPvKP, KRPvKP), `Syzygy50MoveRule`, `SyzygyProbeLimit` | Equal, 10,000 positions with up to 5 pieces, about half of them from the 24 tables, 22 December 2026 (#15) |
 | Damaged tablebase files | Same exit codes for 60 sets of files, no crash or hang |
 | Incremental evaluation against a computation from the start | Equal, unit test |
-| `tests/nayeem.py`, UCI and opening book | All 25 tests pass |
-| Upstream `tests/instrumented.py` | All 104 tests pass |
+| `tests/nayeem.py`, UCI and opening book | All 26 tests pass |
+| Upstream `tests/instrumented.py` | All 110 tests pass (CI, Linux) |
 | Assertions and overflow checks | Unit tests and `bench` pass |
 | ThreadSanitizer | No report: `bench` with 4 threads, all instrumented tests, book tests |
 | Complete games with a clock, 1 to 4 threads, moves checked by the C++ engine | 107 games and 16,151 plies without crash, illegal move or loss on time |
@@ -518,7 +519,8 @@ source found no difference, but no games were played with 11.2.0 other than the 
 the [release notes](RELEASE_NOTES.md), and it was not run in Fritz. It leaves conditions 1 to 5 as
 they were for 11.0.0. For condition 6 it removes the reservation of 11.1.0 and has a new one: the
 nine Stockfish commits of 29 December 2026 after `2d917461` are not in it. The owner asked to
-release it as a stable minor version nevertheless.
+release it as a stable minor version nevertheless. Up to 31 December there are 20 such commits
+(#107), and one of them corrects a hang that is in both engines of 11.2.0 (condition 6).
 
 | Condition | State | Issue |
 | --- | --- | --- |
@@ -527,4 +529,4 @@ release it as a stable minor version nevertheless.
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the nine Stockfish commits after `2d917461` (29 December 2026) are not in it. All are marked "No functional change" upstream; the one that corrects a bug of the engine, `fac16825`, closes a handle that the C++ engine leaks on Windows when the process lacks the right to lock pages in memory, and the Rust engine already closes it. | #64, #67, #70, #89, #102 |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the Stockfish commits after `2d917461` are not in it, nine at its release and 20 up to `69c51ed5` (31 December 2026, #107). Two of them correct bugs of the engine. `fac16825` closes a handle that the C++ engine leaks on Windows when the process lacks the right to lock pages in memory; the Rust engine already closes it. `af27ffb2` corrects a hang: `ucinewgame` or `go` after a search that only `stop` can end waits for ever. The C++ engine of 11.2.0 hangs after `go infinite`, `go ponder`, `go`, `go mate N` and a clock of the opponent only, its Rust engine after the last three. Both engines of `master` are corrected (#108, #109). | #64, #67, #70, #89, #102 |

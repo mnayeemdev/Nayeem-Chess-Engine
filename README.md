@@ -203,6 +203,10 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   process lacks the right to lock pages in memory (the Rust engine closes it). 11.1.0 does not include the Stockfish
   commits after `081a29c1`; one of them, `7974e961`, makes a search with `go movetime` run over less
   often when the root position is in the tablebases, and is in 11.2.0.
+- Both engines of 11.2.0 hang when `ucinewgame` or `go` follows a search that only `stop` can end:
+  the C++ engine after `go infinite`, `go ponder`, `go`, `go mate N` or a clock of the opponent only,
+  the Rust engine after the last three. Send `stop` first. `master` corrects it with Stockfish
+  `af27ffb2` (#107).
 - AVX-512 code is compiled into the universal build but has not been run.
 - Books of Nayeem 9.0 to 10.1 (`BookPath`) cannot be read, only PolyGlot books.
 - The book misses positions where a pawn could capture en passant but the capture is illegal,

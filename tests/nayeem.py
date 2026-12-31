@@ -313,6 +313,26 @@ class TestUci(unittest.TestCase):
                 self.assertTrue(engine.silent_for("bestmove", 1.5), "answered while pondering")
                 engine.bestmove(end)
 
+    def test_endless_search_and_new_game_or_go(self):
+        # 'ucinewgame' and 'go' wait for the running search in the thread that reads
+        # the input, so a search without a limit of its own must be stopped first
+        # (Stockfish af27ffb2). 'mate' alone does not limit a search, and neither does
+        # the clock of the opponent. The C++ engine of 11.2.0 hangs in every case, its
+        # Rust engine after 'go', 'go mate 3' and 'go btime 1000'.
+        with Engine() as engine:
+            for go in ("go infinite", "go ponder wtime 1000 btime 1000", "go", "go mate 3", "go btime 1000"):
+                for then, answers in (("ucinewgame", 1), ("go depth 1", 2)):
+                    with self.subTest(go=go, then=then):
+                        engine.send("position startpos", go)
+                        engine.until("info depth")
+                        engine.send(then, "ucinewgame", "isready")
+                        output = engine.until("readyok", 10)
+                        self.assertEqual(sum(line.startswith("bestmove") for line in output), answers)
+            # A search with a limit still runs to it
+            engine.send("position startpos", "go depth 10", "ucinewgame")
+            output = engine.ready()
+            self.assertTrue(any(line.startswith("info depth 10 ") for line in output), output[-3:])
+
     def test_options_and_new_games(self):
         with Engine() as engine:
             engine.send(

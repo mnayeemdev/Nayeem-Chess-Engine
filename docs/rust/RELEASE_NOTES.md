@@ -23,7 +23,9 @@ their order, each with the bench of its upstream message:
   bonus of zero would not change are not written. No functional change.
 - `af27ffb2`: `ucinewgame` and `go` stop a search that only `stop` can end before they wait for
   it. The Rust engine hung after `go`, `go mate N` or a clock of the opponent only, followed by
-  `ucinewgame` or `go`; it already stopped an infinite or ponder search. No functional change.
+  `ucinewgame` or `go`; it already stopped an infinite or ponder search. It also checks the network
+  only after the previous search has ended, as Stockfish does now. `tests/nayeem.py` tests these
+  cases. No functional change.
 - `99d500ca`: no bonus for quiet checks in the move picker (bench 2343405).
 - `19005847`: the network `nn-68c2eb0df1cd.nnue` (bench 2250770).
 - `a65010da`: one multiplication less for the singular beta. No functional change.

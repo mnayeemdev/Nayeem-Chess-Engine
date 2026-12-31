@@ -220,9 +220,9 @@ impl Engine {
 
     /// Starts a search and returns at once.
     pub fn go(&mut self, mut limits: Limits) {
-        self.verify_network();
         self.finish_search();
         self.dirty = true;
+        self.verify_network();
         // 'mate' alone does not end a search, and neither does the opponent's clock
         let us = self.pos.side_to_move();
         self.endless = limits.infinite
