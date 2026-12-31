@@ -1844,7 +1844,7 @@ impl<'a> Search<'a> {
                 if tt.mv.is_none() {
                     r += 1244;
                 }
-                let d = new_depth - (r > 5114) as i32 - (r > 5309 && new_depth > 2) as i32;
+                let d = new_depth - (r > 5210) as i32 * (1 + (new_depth > 2) as i32);
                 value = -self.search::<NON_PV>(ss + 1, -(alpha + 1), -alpha, d, !cut_node);
             }
 
