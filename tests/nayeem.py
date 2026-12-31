@@ -313,6 +313,27 @@ class TestUci(unittest.TestCase):
                 self.assertTrue(engine.silent_for("bestmove", 1.5), "answered while pondering")
                 engine.bestmove(end)
 
+    def test_endless_search_and_new_game_or_go(self):
+        # 'ucinewgame' and 'go' wait for the running search in the thread that reads
+        # the input, so a search without a limit of its own must be stopped first
+        # (Stockfish af27ffb2). 'mate' alone does not limit a search, and neither does
+        # the clock of the opponent. The C++ engine of 11.2.0 hangs in every case, its
+        # Rust engine after 'go', 'go mate 3' and 'go btime 1000'.
+        with Engine() as engine:
+            for go in ("go infinite", "go ponder wtime 1000 btime 1000", "go", "go mate 3",
+                       "go btime 1000"):
+                for then, answers in (("ucinewgame", 1), ("go depth 1", 2)):
+                    with self.subTest(go=go, then=then):
+                        engine.send("position startpos", go)
+                        engine.until("info depth")
+                        engine.send(then, "ucinewgame", "isready")
+                        output = engine.until("readyok", 10)
+                        self.assertEqual(sum(line.startswith("bestmove") for line in output), answers)
+            # A search with a limit still runs to it
+            engine.send("position startpos", "go depth 10", "ucinewgame")
+            output = engine.ready()
+            self.assertTrue(any(line.startswith("info depth 10 ") for line in output), output[-3:])
+
     def test_options_and_new_games(self):
         with Engine() as engine:
             engine.send(
@@ -590,21 +611,29 @@ class TestBook(unittest.TestCase):
                 self.assertSearched(engine.until("bestmove"))
 
     def test_nodes_as_time(self):
-        # The increment of book moves is available to later searches
+        # The increment of book moves is available to later searches. With one thread,
+        # 'nodes as time' and the same position, the budget and the clock of the first
+        # 'go' of the game decide how far the search goes: without the credit for the
+        # book moves the search after them would search exactly as many nodes as the
+        # search without book moves. How many more it searches with the credit depends
+        # on when the search stops (for Stockfish 2d917461 2.4 times as many, for
+        # 69c51ed5 1.27 times), so that is tested by its direction only. The credit is
+        # the sum of the increments: 30 book moves with 100 and two with 100 and 2900,
+        # after the same first 'go', give the same search.
         self.write((START_KEY, "h2h4", 1))
-        clock = "go wtime 1000 btime 1000 winc 100 binc 100"
         nodes = []
-        for book_moves in (0, 30):
+        for increments in ((), (100,) * 30, (100, 2900)):
             engine, _ = self.engine()
             with engine:
                 engine.send("setoption name nodestime value 100", "ucinewgame")
-                for _ in range(book_moves):
-                    engine.send("position startpos", clock)
+                for inc in increments:
+                    engine.send("position startpos", f"go wtime 1000 btime 1000 winc {inc} binc {inc}")
                     self.assertBook(engine.until("bestmove"), "h2h4")
-                engine.send("position startpos moves h2h4 e7e5", clock)
+                engine.send("position startpos moves h2h4 e7e5", "go wtime 1000 btime 1000 winc 100 binc 100")
                 info = [line for line in engine.until("bestmove") if " nodes " in line][-1]
                 nodes.append(int(re.search(r" nodes (\d+)", info).group(1)))
-        self.assertGreater(nodes[1], 1.5 * nodes[0], nodes)
+        self.assertGreater(nodes[1], nodes[0], nodes)
+        self.assertEqual(nodes[2], nodes[1], nodes)
 
     def test_commands_while_pondering_on_a_book_move(self):
         self.write((START_KEY, "h2h4", 1))

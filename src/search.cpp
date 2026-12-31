@@ -1382,8 +1382,7 @@ moves_loop:  // When in check, search starts here
             && is_valid(ttData.value) && !is_decisive(ttData.value) && (ttData.bound & BOUND_LOWER)
             && ttData.depth >= depth - 3 && !is_shuffling(move, ss, pos) && !seekMate)
         {
-            Value singularBeta =
-              ttData.value - (947 * depth + 970 * (ss->ttPv && !PvNode) * depth) / 1024;
+            Value singularBeta  = ttData.value - (947 + 970 * (ss->ttPv && !PvNode)) * depth / 1024;
             Depth singularDepth = newDepth / 2;
 
             ss->excludedMove = move;
@@ -1543,7 +1542,7 @@ moves_loop:  // When in check, search starts here
 
             // If expected reduction is high, we reduce search depth here
             value = -search<NonPV>(pos, ss + 1, -(alpha + 1), -alpha,
-                                   newDepth - (r > 5114) - (r > 5309 && newDepth > 2), !cutNode);
+                                   newDepth - (r > 5210) * (1 + (newDepth > 2)), !cutNode);
         }
 
         // Step 20. For PV nodes only, do a full PV search on the first move
@@ -1686,13 +1685,25 @@ moves_loop:  // When in check, search starts here
         // multipliers larger than 900
         const int scaledBonus = std::min(148 * depth - 83, 1217) * bonusScale;
 
-        update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq,
-                                      scaledBonus * 286 / 16384);
+        // Without a bonus only the entry with the constant of its own changes. The others stay as
+        // they are, and what is not written stays in the caches of the other threads.
+        if (!scaledBonus)
+        {
+            if ((ss - 2)->currentMove.is_ok())
+                (*(ss - 2)->continuationHistory)[pos.piece_on(prevSq)][prevSq] << 73;
+        }
+        else
+        {
+            update_continuation_histories(ss - 1, pos.piece_on(prevSq), prevSq,
+                                          scaledBonus * 286 / 16384);
 
-        mainHistory[~us][(ss - 1)->currentMove.raw()] << scaledBonus * 212 / 32768;
+            mainHistory[~us][(ss - 1)->currentMove.raw()] << scaledBonus * 212 / 32768;
 
-        if (type_of(pos.piece_on(prevSq)) != PAWN && (ss - 1)->currentMove.type_of() != PROMOTION)
-            sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq] << scaledBonus * 329 / 8192;
+            if (type_of(pos.piece_on(prevSq)) != PAWN
+                && (ss - 1)->currentMove.type_of() != PROMOTION)
+                sharedHistory.pawn_entry(pos)[pos.piece_on(prevSq)][prevSq]
+                  << scaledBonus * 329 / 8192;
+        }
     }
 
     // Bonus for the prior capture that caused the fail low
@@ -2082,9 +2093,7 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
     static constexpr std::array<ConthistBonus, 5> conthist_bonuses = {
       {{1, 511}, {2, 345}, {3, 151}, {4, 257}, {6, 203}}};
 
-    // Multipliers for positive history consistency
-    constexpr int CMHCMultipliers[] = {95, 98, 113, 108, 123, 119};
-    int           positiveCount     = 0;
+    int positiveCount = 0;
 
     for (const auto [i, weight] : conthist_bonuses)
     {
@@ -2098,7 +2107,8 @@ void update_continuation_histories(Stack* ss, Piece pc, Square to, int bonus) {
             if (historyEntry > 0)
                 positiveCount++;
 
-            int multiplier = CMHCMultipliers[positiveCount];
+            // Scale up the update for consistently positive history
+            const int multiplier = 96 + 5 * positiveCount;
             historyEntry << bonus * weight * multiplier / 65536 + 73 * (i < 2);
         }
     }

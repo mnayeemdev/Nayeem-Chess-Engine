@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs};
 
-const NAME: &str = "nn-36f9fbc7c134.nnue";
+const NAME: &str = "nn-68c2eb0df1cd.nnue";
 const SIZE: u64 = 138_360_528;
 
 fn main() {

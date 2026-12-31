@@ -13,7 +13,8 @@ with the same network and bench. Pull request #84 moves it to `081a29c1` with th
 `nn-36f9fbc7c134.nnue` and bench 2753196, the C++ source of 11.1.0, which is `src/` of the tag
 `v11.1.0`. The updates of 29 December 2026 (#89, #93, #95) move it to `bdd7e18e` and then to
 `2d917461` with the same network and bench, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md); this is
-the C++ source of 11.2.0, `src/` of the tag `v11.2.0`.
+the C++ source of 11.2.0, `src/` of the tag `v11.2.0`. The update of 31 December 2026 (#107, #108)
+moves it to `69c51ed5` with the network `nn-68c2eb0df1cd.nnue` and bench 2753049.
 
 | | |
 | --- | --- |

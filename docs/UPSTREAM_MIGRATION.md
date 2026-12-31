@@ -8,11 +8,11 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `2d917461dfcfd24d128fab9c13b36e981d1b1cd7` |
-| Commit date | 2026-12-28 13:47:45 +0100 |
-| Subject | Share the single NUMA node fallback between Linux and Windows |
-| Bench | 2753196, from `ab8e6a6d`, the last commit before the pin that changed the bench |
-| Network | `nn-36f9fbc7c134.nnue` |
+| Commit | `69c51ed57190ebea7076a33e1caa447cf8fcb9bf` |
+| Commit date | 2026-12-31 09:06:15 +0100 |
+| Subject | Simplify history consistency multipliers |
+| Bench | 2753049, from the pin itself |
+| Network | `nn-68c2eb0df1cd.nnue` |
 
 This is a development version newer than Stockfish 19, not a release. The migration of
 21 December 2026 pinned `10aa82cd333ff871131e6f5f679ae766868ec93f` (2026-12-20, bench
@@ -25,8 +25,8 @@ same network and bench. On 25 December 2026 it moved to `081a29c1`, the tip of `
 day, with the network `nn-36f9fbc7c134.nnue` and bench 2753196, the Stockfish of 11.1.0. On
 29 December 2026 it moved to `bdd7e18e`, the tip of `master` on 27 December, and then to
 `2d917461`, the tip of `master` on 28 December, with the same network and bench, the Stockfish of
-11.2.0. See
-[UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+11.2.0. On 31 December 2026 it moved to `69c51ed5`, the tip of `master` that day, with the network
+`nn-68c2eb0df1cd.nnue` and bench 2753049. See [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
 [LEGACY_CUSTOMIZATION_AUDIT.md](LEGACY_CUSTOMIZATION_AUDIT.md).
@@ -57,7 +57,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat 2d917461dfcfd24d128fab9c13b36e981d1b1cd7 HEAD
+git diff --stat 69c51ed57190ebea7076a33e1caa447cf8fcb9bf HEAD
 ```
 
 | Files | Change |

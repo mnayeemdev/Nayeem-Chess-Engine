@@ -59,7 +59,8 @@ struct StateInfo {
     captured: Piece,
     /// Distance to the previous occurrence, negative if that was a repetition.
     repetition: i32,
-    placement: [u64; 4],
+    /// The move that led here, not set by a null move.
+    mv: Move,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,24 +164,6 @@ const fn generate_repetition_table() -> RepetitionTable {
 static REPETITION_TABLE: RepetitionTable = generate_repetition_table();
 const _: () = assert!(REPETITION_TABLE.count == 3668);
 
-fn pack_pieces(board: &[u8; 64]) -> [u64; 4] {
-    let mut p = [0; 4];
-    for (k, w) in p.iter_mut().enumerate() {
-        let load =
-            |i: usize| u64::from_le_bytes(board[i * 8..i * 8 + 8].try_into().expect("8 bytes"));
-        *w = load(k) | load(k + 4) << 4;
-    }
-    p
-}
-
-fn swap_nibble(p: &mut [u64; 4], s1: Square, s2: Square) {
-    let place = |s: Square| ((s & 31) >> 3, (s & 7) * 8 + ((s & 32) >> 3));
-    let ((w1, sh1), (w2, sh2)) = (place(s1), place(s2));
-    let swap = ((p[w1] >> sh1) ^ (p[w2] >> sh2)) & 15;
-    p[w1] ^= swap << sh1;
-    p[w2] ^= swap << sh2;
-}
-
 #[inline(always)]
 fn can_slider_threat(pc: Piece, slider: Piece) -> bool {
     type_of(pc) != QUEEN || type_of(slider) == QUEEN
@@ -272,7 +255,7 @@ impl Position {
                     threats: Cell::new([0; 8]),
                     captured: 0,
                     repetition: 0,
-                    placement: [0; 4],
+                    mv: Move::NONE,
                 }
             }; MAX_HIST],
         }
@@ -755,12 +738,11 @@ impl Position {
         c.material_key = self.compute_material_key();
 
         let checkers = self.attackers_to(self.king(us), self.pieces()) & self.color(us ^ 1);
-        let placement = pack_pieces(&self.board);
         let st = self.st_mut();
         st.c = c;
         st.key = key;
         st.checkers = checkers;
-        st.placement = placement;
+        st.mv = Move::NONE;
         self.clear_extra_bitboards();
     }
 
@@ -1341,18 +1323,17 @@ impl Position {
         } else {
             0
         };
-        let placement = pack_pieces(&self.board);
         let st = self.st_mut();
         st.captured = captured;
         st.checkers = checkers;
-        st.placement = placement;
+        st.mv = m;
         self.clear_extra_bitboards();
 
         let mut repetition = 0;
         let mut i = 4;
         while i <= c.rep_window {
             let old = self.st_before(i);
-            if old.key == k && old.placement == placement {
+            if old.key == k && self.same_placement(i, SQ_A1, SQ_A1) {
                 repetition = if old.repetition != 0 { -i } else { i };
                 break;
             }
@@ -1396,7 +1377,7 @@ impl Position {
     pub fn do_null_move(&mut self) {
         debug_assert!(self.checkers() == 0);
         let old = self.st();
-        let (mut c, mut key, placement) = (old.c, old.key, old.placement);
+        let (mut c, mut key) = (old.c, old.key);
         if c.ep_square != SQ_NONE {
             key ^= zobrist::enpassant(file_of(c.ep_square));
             c.ep_square = SQ_NONE;
@@ -1407,7 +1388,6 @@ impl Position {
         st.c = c;
         st.key = key ^ zobrist::SIDE;
         st.checkers = 0;
-        st.placement = placement;
         st.captured = NO_PIECE;
         st.repetition = 0;
         self.side_to_move ^= 1;
@@ -1531,10 +1511,8 @@ impl Position {
                         let m = REPETITION_TABLE.moves[j];
                         let (s1, s2) = (m.from_sq(), m.to_sq());
                         if (between_bb(s1, s2) ^ bb(s2)) & self.pieces() == 0 {
-                            let mut p = self.st().placement;
-                            swap_nibble(&mut p, s1, s2);
                             // Before the root one repetition is not enough
-                            if p == old.placement && (ply > i || old.repetition != 0) {
+                            if self.same_placement(i, s1, s2) && (ply > i || old.repetition != 0) {
                                 return true;
                             }
                         }
@@ -1547,6 +1525,27 @@ impl Position {
             i += 2;
         }
         false
+    }
+
+    /// Whether the pieces, once those on two squares have changed places, stand as they did
+    /// `plies` moves ago. Asked to be sure when the keys say so, which is rare. All moves since
+    /// then are reversible, so they are taken back on a copy of the board. After castling the
+    /// keys differ, as the castling rights do.
+    #[inline(never)]
+    fn same_placement(&self, plies: i32, s1: Square, s2: Square) -> bool {
+        debug_assert!(plies <= self.rep_window());
+        let (mut now, mut past) = (self.board, self.board);
+        now.swap(s1, s2);
+        for i in 0..plies {
+            let m = self.st_before(i).mv;
+            if m.kind() == CASTLING {
+                return false;
+            }
+            debug_assert!(m.kind() == NORMAL && past[m.from_sq()] == NO_PIECE as u8);
+            past[m.from_sq()] = past[m.to_sq()];
+            past[m.to_sq()] = NO_PIECE as u8;
+        }
+        now == past
     }
 
     /// Whether the distance to zeroing equals the distance to mate.
@@ -1673,7 +1672,6 @@ impl Position {
         let new = counted.st();
         assert_eq!(new.key, st.key);
         assert_eq!(new.checkers, st.checkers);
-        assert_eq!(new.placement, st.placement);
         assert_eq!(new.c.material_key, st.c.material_key);
         assert_eq!(new.c.pawn_key, st.c.pawn_key);
         assert_eq!(new.c.minor_piece_key, st.c.minor_piece_key);

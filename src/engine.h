@@ -123,6 +123,10 @@ class Engine {
     std::optional<std::string> open_book();
     LazyNumaReplicatedSystemWide<Eval::NNUE::Network> load_default_network();
 
+    // Wait for the search to finish, but first stop one that only 'stop' can end:
+    // the caller is the thread that reads the commands, 'stop' included
+    void finish_search();
+
     const std::filesystem::path binaryDirectory;
 
     NumaReplicationContext numaContext;
@@ -136,6 +140,8 @@ class Engine {
     Eval::NNUE::EvalFile                              networkFile;
     LazyNumaReplicatedSystemWide<Eval::NNUE::Network> network;
     bool dirty;  // have histories and tt been modified since the last clear?
+    // does the last search end without 'stop'?
+    bool searchIsBounded = true;
 
     Search::SearchManager::UpdateContext  updateContext;
     std::function<void(std::string_view)> onVerifyNetwork;

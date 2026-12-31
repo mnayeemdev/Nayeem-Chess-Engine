@@ -1124,8 +1124,6 @@ impl<'a> Search<'a> {
 
     /// Updates the tables for the current move after moves of previous plies.
     fn update_continuation_histories(&self, ss: usize, pc: Piece, to: Square, bonus: i32) {
-        // Higher if the histories agree that the move is good
-        const MULTIPLIERS: [i32; 6] = [95, 98, 113, 108, 123, 119];
         let mut positive = 0;
         for (distance, weight) in [(1, 511), (2, 345), (3, 151), (4, 257), (6, 203)] {
             if self.node(ss).in_check && distance > 2 {
@@ -1134,9 +1132,11 @@ impl<'a> Search<'a> {
             let node = self.node(ss - distance);
             if node.current_move.is_ok() {
                 let entry = &self.shared.continuation(node.continuation)[piece_to(pc, to)];
-                positive += (entry.get() > 0) as usize;
+                positive += (entry.get() > 0) as i32;
+                // Scale up the update for consistently positive history
+                let multiplier = 96 + 5 * positive;
                 let near = 73 * (distance < 2) as i32;
-                entry.add(bonus * weight * MULTIPLIERS[positive] / 65536 + near);
+                entry.add(bonus * weight * multiplier / 65536 + near);
             }
         }
     }
@@ -1718,7 +1718,7 @@ impl<'a> Search<'a> {
                 && !self.seek_mate
             {
                 let singular_beta =
-                    tt.value - (947 * depth + 970 * (tt_pv && !pv_node) as i32 * depth) / 1024;
+                    tt.value - (947 + 970 * (tt_pv && !pv_node) as i32) * depth / 1024;
                 self.node_mut(ss).excluded_move = m;
                 let singular_depth = new_depth / 2;
                 value = self.search::<NON_PV>(
@@ -1844,7 +1844,7 @@ impl<'a> Search<'a> {
                 if tt.mv.is_none() {
                     r += 1244;
                 }
-                let d = new_depth - (r > 5114) as i32 - (r > 5309 && new_depth > 2) as i32;
+                let d = new_depth - (r > 5210) as i32 * (1 + (new_depth > 2) as i32);
                 value = -self.search::<NON_PV>(ss + 1, -(alpha + 1), -alpha, d, !cut_node);
             }
 
@@ -1962,10 +1962,19 @@ impl<'a> Search<'a> {
             let last_move = previous.current_move;
             let bonus = (148 * depth - 83).min(1217) * scale.max(0);
             let pc = self.pos.piece_on(prev_sq);
-            self.update_continuation_histories(ss - 1, pc, prev_sq, bonus * 286 / 16384);
-            self.own.main[us ^ 1][last_move.0 as usize].add(bonus * 212 / 32768);
-            if type_of(pc) != PAWN && last_move.kind() != PROMOTION {
-                self.shared.pawn(self.pos)[piece_to(pc, prev_sq)].add(bonus * 329 / 8192);
+            // Without a bonus only the entry with the constant of its own changes. The others
+            // stay as they are, and what is not written stays in the caches of the other threads.
+            if bonus == 0 {
+                let node = self.node(ss - 2);
+                if node.current_move.is_ok() {
+                    self.shared.continuation(node.continuation)[piece_to(pc, prev_sq)].add(73);
+                }
+            } else {
+                self.update_continuation_histories(ss - 1, pc, prev_sq, bonus * 286 / 16384);
+                self.own.main[us ^ 1][last_move.0 as usize].add(bonus * 212 / 32768);
+                if type_of(pc) != PAWN && last_move.kind() != PROMOTION {
+                    self.shared.pawn(self.pos)[piece_to(pc, prev_sq)].add(bonus * 329 / 8192);
+                }
             }
         } else if prev_sq != SQ_NONE {
             // Bonus for the capture that led here
