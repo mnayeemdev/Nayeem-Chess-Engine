@@ -415,13 +415,16 @@ nothing about strength.
   `NumaPolicy` is accepted and checked, but has no effect. This matters only on computers with
   several processors or processor groups.
 - The network is not shared between several running engines.
-- `go` or `ucinewgame` during `go infinite` or `go ponder` stops that search first. The C++
-  engine waits for a `stop` that cannot arrive any more.
-- After a damaged `EvalFile`, changing back to the default network works. The C++ engine
-  then continues with a partly overwritten network.
+- Until Stockfish `69c51ed5` there were two more: after `go infinite` or `go ponder`, the C++
+  engine waited in `go` or `ucinewgame` for a `stop` that could not arrive any more, and after a
+  damaged `EvalFile` it continued with a partly overwritten network. Stockfish corrected both
+  (`af27ffb2`, `46043880`, #108).
 - On Linux, names of files must be valid UTF-8. On Windows, the code page of the system also
   works, as in C++.
 - `Available processors` shows the number of processors instead of a list.
+- On x86-64 Linux the Rust executable is position independent, the C++ engine no longer is
+  (Stockfish `2d204f96`, #108). Whether `-C relocation-model=static` would make the Rust engine
+  faster there was not measured (#19).
 - On Windows the lines of output end with LF, those of the C++ engine with CR LF. UCI allows
   both.
 - The environment variable `NAYEEM_SIMD` (`scalar`, `ssse3` or `avx2`) limits the vector
@@ -529,4 +532,4 @@ release it as a stable minor version nevertheless. Up to 31 December there are 2
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the Stockfish commits after `2d917461` are not in it, nine at its release and 20 up to `69c51ed5` (31 December 2026, #107). Two of them correct bugs of the engine. `fac16825` closes a handle that the C++ engine leaks on Windows when the process lacks the right to lock pages in memory; the Rust engine already closes it. `af27ffb2` corrects a hang: `ucinewgame` or `go` after a search that only `stop` can end waits for ever. The C++ engine of 11.2.0 hangs after `go infinite`, `go ponder`, `go`, `go mate N` and a clock of the opponent only, its Rust engine after the last three. Both engines of `master` are corrected (#108, #109). | #64, #67, #70, #89, #102 |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the Stockfish commits after `2d917461` are not in it, nine at its release and 20 up to `69c51ed5` (31 December 2026, #107). Five of them correct bugs of the C++ engine of 11.2.0: `18e20e16` (a network shared with a different build at the same path), `7a1e84b3` (a data race in the copies of the network for NUMA nodes), `46043880` (the state after a failed load of a network), `fac16825` (a handle left open on Windows when the process lacks the right to lock pages in memory) and `af27ffb2`. The Rust engine has none of the first four. `af27ffb2` corrects a hang: `ucinewgame` or `go` after a search that only `stop` can end waits for ever. The C++ engine of 11.2.0 hangs after `go infinite`, `go ponder`, `go`, `go mate N` and a clock of the opponent only, its Rust engine after the last three. Both engines of `master` are corrected (#108, #109). | #64, #67, #70, #89, #102 |

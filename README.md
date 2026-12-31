@@ -199,10 +199,11 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   up to `69c51ed5`, which `master` follows (#107). Four of them change the search: a new network,
   `nn-68c2eb0df1cd.nnue`, and three changes of the search and the move picker. The others are
   marked "No functional change" upstream; upstream measured some of them as making Stockfish
-  faster, and one closes a handle that the C++ engine of 11.2.0 leaves open on Windows when the
-  process lacks the right to lock pages in memory (the Rust engine closes it). 11.1.0 does not include the Stockfish
-  commits after `081a29c1`; one of them, `7974e961`, makes a search with `go movetime` run over less
-  often when the root position is in the tablebases, and is in 11.2.0.
+  faster, and five correct bugs of the C++ engine of 11.2.0: four in sharing, copying and loading
+  the network and in a handle left open on Windows, which the Rust engine does not have, and the
+  hang below. 11.1.0 does not include the Stockfish commits after `081a29c1`; one of them,
+  `7974e961`, makes a search with `go movetime` run over less often when the root position is in
+  the tablebases, and is in 11.2.0.
 - Both engines of 11.2.0 hang when `ucinewgame` or `go` follows a search that only `stop` can end:
   the C++ engine after `go infinite`, `go ponder`, `go`, `go mate N` or a clock of the opponent only,
   the Rust engine after the last three. Send `stop` first. `master` corrects it with Stockfish

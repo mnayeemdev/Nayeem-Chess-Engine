@@ -320,7 +320,8 @@ class TestUci(unittest.TestCase):
         # the clock of the opponent. The C++ engine of 11.2.0 hangs in every case, its
         # Rust engine after 'go', 'go mate 3' and 'go btime 1000'.
         with Engine() as engine:
-            for go in ("go infinite", "go ponder wtime 1000 btime 1000", "go", "go mate 3", "go btime 1000"):
+            for go in ("go infinite", "go ponder wtime 1000 btime 1000", "go", "go mate 3",
+                       "go btime 1000"):
                 for then, answers in (("ucinewgame", 1), ("go depth 1", 2)):
                     with self.subTest(go=go, then=then):
                         engine.send("position startpos", go)
