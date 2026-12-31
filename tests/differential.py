@@ -433,7 +433,7 @@ def test_strength(args):
 
 
 def test_options(args):
-    network = "nn-36f9fbc7c134.nnue"
+    network = "nn-68c2eb0df1cd.nnue"
     changes = [
         ["setoption name NumaPolicy value none"],
         ["setoption name NumaPolicy value auto"],
