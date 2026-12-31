@@ -223,7 +223,13 @@ impl Engine {
         self.verify_network();
         self.finish_search();
         self.dirty = true;
-        self.endless = limits.infinite;
+        // 'mate' alone does not end a search, and neither does the opponent's clock
+        let us = self.pos.side_to_move();
+        self.endless = limits.infinite
+            || (limits.depth == 0
+                && limits.nodes == 0
+                && limits.move_time == 0
+                && limits.time[us] == 0);
 
         // Leave the book when the position repeats, so that it cannot steer the
         // game into a draw. Searches of certain moves are an analysis.
