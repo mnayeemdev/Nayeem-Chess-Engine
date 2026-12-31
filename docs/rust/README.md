@@ -417,8 +417,8 @@ nothing about strength.
 - The network is not shared between several running engines.
 - Until Stockfish `69c51ed5` there were two more: after `go infinite` or `go ponder`, the C++
   engine waited in `go` or `ucinewgame` for a `stop` that could not arrive any more, and after a
-  damaged `EvalFile` it continued with a partly overwritten network. Stockfish corrected both
-  (`af27ffb2`, `46043880`, #108).
+  damaged `EvalFile` and a change back to the default network it continued with a partly
+  overwritten one. Stockfish corrected both (`af27ffb2`, `46043880`, #108).
 - On Linux, names of files must be valid UTF-8. On Windows, the code page of the system also
   works, as in C++.
 - `Available processors` shows the number of processors instead of a list.
