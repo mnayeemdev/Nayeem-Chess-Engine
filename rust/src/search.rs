@@ -1718,7 +1718,7 @@ impl<'a> Search<'a> {
                 && !self.seek_mate
             {
                 let singular_beta =
-                    tt.value - (947 * depth + 970 * (tt_pv && !pv_node) as i32 * depth) / 1024;
+                    tt.value - (947 + 970 * (tt_pv && !pv_node) as i32) * depth / 1024;
                 self.node_mut(ss).excluded_move = m;
                 let singular_depth = new_depth / 2;
                 value = self.search::<NON_PV>(
