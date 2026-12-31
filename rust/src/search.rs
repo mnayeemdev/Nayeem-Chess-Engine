@@ -1962,10 +1962,19 @@ impl<'a> Search<'a> {
             let last_move = previous.current_move;
             let bonus = (148 * depth - 83).min(1217) * scale.max(0);
             let pc = self.pos.piece_on(prev_sq);
-            self.update_continuation_histories(ss - 1, pc, prev_sq, bonus * 286 / 16384);
-            self.own.main[us ^ 1][last_move.0 as usize].add(bonus * 212 / 32768);
-            if type_of(pc) != PAWN && last_move.kind() != PROMOTION {
-                self.shared.pawn(self.pos)[piece_to(pc, prev_sq)].add(bonus * 329 / 8192);
+            // Without a bonus only the entry with the constant of its own changes. The others
+            // stay as they are, and what is not written stays in the caches of the other threads.
+            if bonus == 0 {
+                let node = self.node(ss - 2);
+                if node.current_move.is_ok() {
+                    self.shared.continuation(node.continuation)[piece_to(pc, prev_sq)].add(73);
+                }
+            } else {
+                self.update_continuation_histories(ss - 1, pc, prev_sq, bonus * 286 / 16384);
+                self.own.main[us ^ 1][last_move.0 as usize].add(bonus * 212 / 32768);
+                if type_of(pc) != PAWN && last_move.kind() != PROMOTION {
+                    self.shared.pawn(self.pos)[piece_to(pc, prev_sq)].add(bonus * 329 / 8192);
+                }
             }
         } else if prev_sq != SQ_NONE {
             // Bonus for the capture that led here
