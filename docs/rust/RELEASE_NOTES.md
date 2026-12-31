@@ -11,7 +11,30 @@ What builds of `master` contain after
 made from it; a release needs the decision of the owner.
 
 **Name.** Builds of `master` report "Nayeem 11.3.0-dev Chess Engine" (#104). The C++ reference
-keeps its Stockfish-style name. Otherwise the code is that of 11.2.0.
+keeps its Stockfish-style name.
+
+**Stockfish `69c51ed5`.** Both engines follow official Stockfish `69c51ed5` of 31 December 2026, with
+the network `nn-68c2eb0df1cd.nnue` (same size and architecture as that of 11.2.0) and bench 2753049
+(#107, #108, #109). Of the 20 Stockfish commits after `2d917461`, these were ported to Rust in
+their order, each with the bench of its upstream message:
+
+- `8af363cd`: the state no longer keeps a packed copy of the board; a match of the keys is
+  confirmed by taking the moves back on a copy of the board. History entries that an update with a
+  bonus of zero would not change are not written. No functional change.
+- `af27ffb2`: `ucinewgame` and `go` stop a search that only `stop` can end before they wait for
+  it. The Rust engine hung after `go`, `go mate N` or a clock of the opponent only, followed by
+  `ucinewgame` or `go`; it already stopped an infinite or ponder search. It also checks the network
+  only after the previous search has ended, as Stockfish does now. `tests/nayeem.py` tests these
+  cases. No functional change.
+- `99d500ca`: no bonus for quiet checks in the move picker (bench 2343405).
+- `19005847`: the network `nn-68c2eb0df1cd.nnue` (bench 2250770).
+- `a65010da`: one multiplication less for the singular beta. No functional change.
+- `c6aff5fb`: one threshold for the full depth search after a reduction (bench 2197946).
+- `69c51ed5`: history updates scaled by a formula instead of a table (bench 2753049).
+
+The other 13 concern only the C++ code, its build, its scripts or systems that the Rust engine does
+not support, see [UPSTREAM_SYNC.md](../UPSTREAM_SYNC.md). Upstream tested its search changes and the
+network in its own way; the strength of this version against 11.2.0 was not measured here.
 
 ## 11.2.0, 30 December 2026
 
