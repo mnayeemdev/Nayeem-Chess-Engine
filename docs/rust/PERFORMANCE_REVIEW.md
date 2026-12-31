@@ -3476,8 +3476,8 @@ no model of micro-operations, so instruction classes are reported instead.
 The network of the Rust engine executes slightly fewer instructions than Stockfish's. Outside the
 network the Rust engine executes 545 to 583 more instructions per node, more than the whole excess
 of 501 to 549, with the same shape on all three sets: there is no endgame-specific excess of
-instructions. About three quarters (72 to 76 %) of the extra memory accesses go to the stack. Where
-the excess lies (counts measured, causes inferred from the machine code):
+instructions. On end40 and glate43, about three quarters (72 to 76 %) of the extra memory accesses
+go to the stack. Where the excess lies (counts measured, causes inferred from the machine code):
 
 - the body of the search, +209 to +223: spills and values kept on the stack across the move loop,
   LLVM's register allocation of a large function, not one construct of the source;
@@ -3489,9 +3489,9 @@ the excess lies (counts measured, causes inferred from the machine code):
 The counts do not explain the time (inferred). The Rust engine executes 8 to 10 % more instructions
 per node, but with one thread it needs only 2.5 to 5.2 % more time per node on the timed bench,
 glate43 and end40 sets (end40 was timed with 100,000 nodes per position, not 20,000), so many of the
-extra instructions, such as stack loads and stores, cost little. How the time is divided per
-function cannot be read from emulated counts: it would need hardware counters of cycles and stalls
-(memory, store forwarding, mispredicted branches), which the emulator does not model.
+extra instructions probably cost little; which ones, the counts do not show. Sampled profiles give
+the time per function, but why a function takes longer would need hardware counters of cycles and
+stalls (memory, store forwarding, mispredicted branches), which the emulator does not model.
 
 ### The network and the machine code
 
@@ -3505,13 +3505,13 @@ from two measurements:
 Over the whole program, on end40 with 20,000 nodes per position, the Rust engine has per node:
 - 34.7 against 18.2 unconditional jumps;
 - 278 against 212 loads from the stack, and 200 against 153 stores to it; the search alone has 114
-  loads and 85 stores against 82 and 58.
+  loads and 85 stores against 82 and 58 (Stockfish's search includes its inlined move
+  selection).
 
-The stack accesses are spread over the move loop: no single stack site in the search runs more
-than 1.4 times per node. The move picker's jump table for its stages runs 1.86 times per node,
-against 1.66 for Stockfish's equivalent. Agent B
-found no source change worth 0.3 %. A Rust build with PGO is not a fair measure for #19: the
-project does not ship it, and its training is not deterministic.
+The stack accesses are spread over the move loop: no single stack site in the search runs more than
+1.4 times per node. The move picker's jump table for its stages runs 1.86 times per node, against
+1.66 for Stockfish's equivalent. Agent B found no source change worth 0.3 %. A Rust build with PGO
+is not a fair measure for #19: the project does not ship it, and its training is not deterministic.
 
 ### Eight threads
 
@@ -3602,9 +3602,9 @@ Load during the counted sets:
 - the clock was 124 to 141 % of nominal with one thread and 75 to 98 % with several.
 
 Before the last chunks of session 2, the pre-check refused six times from 00:06 to 00:14 on 1
-January: twice for the load of the virtual machine (a mean of 184 and 177 % over the window, against
-a limit of 150 %), then four times because less than 4,500 MB of memory was free (3,350 to
-4,497 MB).
+January: twice for the load of the virtual machine (a mean of 1.84 and 1.77 logical processors over
+the window, against a limit of 1.5) and four times because less than 4,500 MB of memory was free
+(3,350 to 4,497 MB).
 
 Round 15, with both pins older (the code of 11.2.0 against Stockfish `2d917461`), is shown beside,
 not pooled:
