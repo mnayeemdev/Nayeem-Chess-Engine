@@ -31,20 +31,22 @@ The Rust version is not faster than Stockfish: built for the same processor (AVX
 thread the code of 11.2.0 reaches 97.3 % of the speed of official Stockfish `2d917461` on the bench
 positions, 98.5 % on 40 positions outside the bench, 95.6 % on endgames and 96.1 % on positions of
 real games; Stockfish is built with profile-guided optimization. The packages of 11.2.0 were not
-timed. The goal of 1 % more speed than Stockfish (#19) is not reached. 11.1.0 reached 98 %, 100 %,
-96 % and 97 % of Stockfish `081a29c1` when it was released, and 98.3 % on the bench positions in the
-sessions that measured 11.2.0. On the bench positions, then, Stockfish's commits since `081a29c1`
-made it faster than their ports and #97 together made the Rust engine (inferred from these ratios);
-the port of `3c56285f`, for example, gained the Rust engine about 0.8 % less than the commit gained
-Stockfish. 11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had become
-faster with GCC, which does not apply to Rust, and 11.0.1 97 to 99 % of Stockfish `358d1948`.
-Since 11.0.1 the portable package uses SSSE3 code on processors without AVX2, if the processor
-has it, instead of the scalar code of 11.0.0: with one thread 3.4 times as fast in a test on one
-computer, where it was selected for the test. 11.0.0 was 3 to 10 % slower than the C++ version
-of this project; later versions were not measured against it. In a first match of 1,000 games
-with one thread, 11.0.0 scored −4.5 ± 10.5 Elo against the C++ version: not enough games to
-exclude a small loss, and no evidence that it is stronger. Nothing is claimed about the strength
-of 11.1.0 and 11.2.0: no games were played for it.
+timed. The goal of 1 % more speed than Stockfish (#19) is not reached. `master` (11.3.0-dev), after
+the sync with Stockfish `69c51ed5`, reaches 97.5 %, 98.6 %, 95.1 % and 96.0 % of that Stockfish on
+the same four sets and 98.2 to 98.9 % on four held-out sets (sixteenth round of #19). 11.1.0 reached
+98 %, 100 %, 96 % and 97 % of Stockfish `081a29c1` when it was released, and 98.3 % on the bench
+positions in the sessions that measured 11.2.0. On the bench positions, then, Stockfish's commits
+since `081a29c1` made it faster than their ports and #97 together made the Rust engine (inferred
+from these ratios); the port of `3c56285f`, for example, gained the Rust engine about 0.8 % less
+than the commit gained Stockfish. 11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had
+become faster with GCC, which does not apply to Rust, and 11.0.1 97 to 99 % of Stockfish `358d1948`.
+Since 11.0.1 the portable package uses SSSE3 code on processors without AVX2, if the processor has
+it, instead of the scalar code of 11.0.0: with one thread 3.4 times as fast in a test on one
+computer, where it was selected for the test. 11.0.0 was 3 to 10 % slower than the C++ version of
+this project; later versions were not measured against it. In a first match of 1,000 games with one
+thread, 11.0.0 scored −4.5 ± 10.5 Elo against the C++ version: not enough games to exclude a small
+loss, and no evidence that it is stronger. Nothing is claimed about the strength of 11.1.0 and
+11.2.0: no games were played for it.
 
 11.0.0 was released by decision of the owner without some planned tests: the long match that
 could exclude a loss of more than 3 Elo, the tests on AMD processors and on processors without
