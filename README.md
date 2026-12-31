@@ -146,7 +146,7 @@ make -j profile-build ARCH=native
 
 ## Network
 
-The engine needs the network `nn-36f9fbc7c134.nnue`. `make` downloads it from the
+The engine needs the network `nn-68c2eb0df1cd.nnue`. `make` downloads it from the
 Stockfish servers, checks it against the SHA-256 in its name and embeds it in the
 executable. A finished executable needs no other file. The network is not stored in this
 repository.
