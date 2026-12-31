@@ -1124,8 +1124,6 @@ impl<'a> Search<'a> {
 
     /// Updates the tables for the current move after moves of previous plies.
     fn update_continuation_histories(&self, ss: usize, pc: Piece, to: Square, bonus: i32) {
-        // Higher if the histories agree that the move is good
-        const MULTIPLIERS: [i32; 6] = [95, 98, 113, 108, 123, 119];
         let mut positive = 0;
         for (distance, weight) in [(1, 511), (2, 345), (3, 151), (4, 257), (6, 203)] {
             if self.node(ss).in_check && distance > 2 {
@@ -1134,9 +1132,11 @@ impl<'a> Search<'a> {
             let node = self.node(ss - distance);
             if node.current_move.is_ok() {
                 let entry = &self.shared.continuation(node.continuation)[piece_to(pc, to)];
-                positive += (entry.get() > 0) as usize;
+                positive += (entry.get() > 0) as i32;
+                // Scale up the update for consistently positive history
+                let multiplier = 96 + 5 * positive;
                 let near = 73 * (distance < 2) as i32;
-                entry.add(bonus * weight * MULTIPLIERS[positive] / 65536 + near);
+                entry.add(bonus * weight * multiplier / 65536 + near);
             }
         }
     }
