@@ -590,7 +590,12 @@ class TestBook(unittest.TestCase):
                 self.assertSearched(engine.until("bestmove"))
 
     def test_nodes_as_time(self):
-        # The increment of book moves is available to later searches
+        # The increment of book moves is available to later searches. With one thread,
+        # 'nodes as time' and the same position, the budget alone decides how far the
+        # search goes: without the credit for the book moves the second search would
+        # search exactly as many nodes as the first. How many more it searches with the
+        # credit depends on when the search stops (for Stockfish 2d917461 2.4 times as
+        # many, for 69c51ed5 1.27 times), so only the direction is tested.
         self.write((START_KEY, "h2h4", 1))
         clock = "go wtime 1000 btime 1000 winc 100 binc 100"
         nodes = []
@@ -604,7 +609,7 @@ class TestBook(unittest.TestCase):
                 engine.send("position startpos moves h2h4 e7e5", clock)
                 info = [line for line in engine.until("bestmove") if " nodes " in line][-1]
                 nodes.append(int(re.search(r" nodes (\d+)", info).group(1)))
-        self.assertGreater(nodes[1], 1.5 * nodes[0], nodes)
+        self.assertGreater(nodes[1], nodes[0], nodes)
 
     def test_commands_while_pondering_on_a_book_move(self):
         self.write((START_KEY, "h2h4", 1))
