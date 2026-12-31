@@ -36,7 +36,9 @@ timed. The goal of 1 % more speed than Stockfish (#19) is not reached. 11.1.0 re
 sessions that measured 11.2.0. On the bench positions, then, Stockfish's commits since `081a29c1`
 made it faster than their ports and #97 together made the Rust engine (inferred from these ratios);
 the port of `3c56285f`, for example, gained the Rust engine about 0.8 % less than the commit gained
-Stockfish. 11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had become
+Stockfish. `master` (11.3.0-dev), after the sync with Stockfish `69c51ed5`, reaches 97.5 %, 98.6 %,
+95.1 % and 96.0 % of that Stockfish on the same four sets and 98.2 to 98.9 % on four held-out sets
+(sixteenth round of #19). 11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had become
 faster with GCC, which does not apply to Rust, and 11.0.1 97 to 99 % of Stockfish `358d1948`.
 Since 11.0.1 the portable package uses SSSE3 code on processors without AVX2, if the processor
 has it, instead of the scalar code of 11.0.0: with one thread 3.4 times as fast in a test on one

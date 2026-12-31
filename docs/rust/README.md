@@ -331,23 +331,25 @@ and the
 **After 11.2.0** (`master`, 11.3.0-dev, not released). Builds of `master` report the version
 11.3.0-dev (#104). Since 31 December 2026 both engines follow Stockfish `69c51ed5` with the network
 `nn-68c2eb0df1cd.nnue` (#107), so `master` searches differently from 11.2.0 (bench 2753049). The
-fifteenth round (30 December 2026) measured the code of 11.2.0 again against official
-Stockfish `2d917461`, two sessions pooled, 95 % intervals, with three sets held out from all work
-of that round (two of opening positions, one of 40 middle games), and nothing was merged:
+sixteenth round (31 December 2026 and 1 January 2027) measured `master` after the sync against
+official Stockfish `69c51ed5`, two sessions pooled, 95 % intervals, with four sets held out from all
+work of the agents (three of opening positions, one of 40 middle games); nothing was merged for
+speed:
 
-| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 held-out sets |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 97.4 % (97.2 to 97.6 %) | 98.3 % (97.9 to 98.7 %) | 95.7 % (95.1 to 96.2 %) | 96.0 % (95.5 to 96.5 %) | 98.3 % (98.1 to 98.5 %; sessions 98.0 and 98.6 %) |
-| 4 | 96.4 % (95.8 to 97.1 %) | 97.5 % (96.9 to 98.0 %), one session | not measured | not measured | not measured |
-| 8, the engines sharing each core | 95.2 % (94.6 to 95.8 %) | 96.5 % (96.2 to 96.7 %) | not measured | not measured | not measured |
-| 8, each engine on four whole cores | 95.1 % (94.7 to 95.5 %) | 96.1 % (96.0 to 96.3 %) | not measured | not measured | not measured |
+| Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 real games, 100,000 nodes per move | 4 held-out sets |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 97.5 % (97.2 to 97.8 %) | 98.6 % (98.3 to 98.9 %) | 95.1 % (94.8 to 95.4 %) | 96.0 % (95.7 to 96.2 %) | 96.6 % (96.4 to 96.8 %) | 98.6 % (98.5 to 98.8 %) |
+| 4 | 97.3 % (96.6 to 98.0 %) | 98.0 % (97.6 to 98.4 %) | not measured | not measured | not measured | not measured |
+| 8, the engines sharing each core | 96.2 % (95.4 to 96.9 %) | 96.7 % (96.4 to 97.0 %) | not measured | not measured | not measured | not measured |
+| 8, each engine on four whole cores | 95.4 % (94.9 to 95.8 %) | 96.1 % (sessions 95.8 and 96.4 %) | not measured | not measured | not measured | not measured |
 
 With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
-each; they count now because the rule for the processor time of each run was corrected (it had
-kept mostly Stockfish's faster runs). Agent B's diagnostics under load place the fall from one to
-eight threads in two hyperthreads sharing a core, not in the third-level cache or the memory; the
-threading code costs at most about 1 %. That the Rust engine needs more micro-operations per node
-is inferred. See the
+each. Counted with Intel's emulator, the Rust engine executes 8 to 10 % more instructions per node
+than Stockfish, all of them outside the network, and the fall from one to eight threads appears when
+two threads share a core. The fifteenth round had measured the code of 11.2.0 against Stockfish
+`2d917461` with similar results. See the
+[sixteenth round](PERFORMANCE_REVIEW.md#sixteenth-round-stockfish-69c51ed5-instruction-counts-and-the-state-layout)
+and the
 [fifteenth round](PERFORMANCE_REVIEW.md#fifteenth-round-hyperthreads-the-load-rule-and-held-out-positions).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
