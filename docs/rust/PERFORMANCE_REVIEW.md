@@ -3443,11 +3443,14 @@ diagnostics; only the lead's paired runs decide.
 - **Real games.** The replay of three games at 100,000 nodes per move is part of the baseline
   again. Its nodes per second come from the harness (nodes divided by search time), not from the
   engine; the two engines searched the same nodes in every round.
-- **Agent D's review** found four blockers in the harness before any run, all fixed:
+- **Agent D's review** found four blockers before any run, two in the plan and two in the harness,
+  all fixed:
   - the hashes did not exist;
   - rules of round 15's addenda were missing from the copied plan;
   - sets could run across midnight, which loses their load record;
   - a failed set was logged as done, and a cut-off set could still count.
+
+  Its second review found a fifth, the time budget of the driver, also fixed before the first run.
 
   Further changes: a second, engine-specific load floor reported beside the first; the counts of
   each chunk logged before any of its ratios is read, with every reading of ratios logged too; and
@@ -3470,10 +3473,11 @@ no model of micro-operations, so instruction classes are reported instead.
 | end40, 20,000 nodes each | 5,510 | 5,009 | 1.100 | 2,589 / 2,633 | 2,922 / 2,377 (+23 %) |
 | glate43, 100,000 nodes each | 5,869 | 5,320 | 1.103 | 2,791 / 2,825 | 3,079 / 2,495 (+23 %) |
 
-The network of the Rust engine executes slightly fewer instructions than Stockfish's. The whole
-excess, 540 to 583 instructions per node, is outside it, with the same shape on all three sets, so
-there is no endgame-specific excess of instructions. About 70 % of the extra memory accesses go to
-the stack. Where the excess lies (counts measured, causes inferred from the machine code):
+The network of the Rust engine executes slightly fewer instructions than Stockfish's. Outside the
+network the Rust engine executes 545 to 583 more instructions per node, more than the whole excess
+of 501 to 549, with the same shape on all three sets: there is no endgame-specific excess of
+instructions. About three quarters (72 to 76 %) of the extra memory accesses go to the stack. Where
+the excess lies (counts measured, causes inferred from the machine code):
 
 - the body of the search, +209 to +223: spills and values kept on the stack across the move loop,
   LLVM's register allocation of a large function, not one construct of the source;
@@ -3482,25 +3486,30 @@ the stack. Where the excess lies (counts measured, causes inferred from the mach
 - `update_piece_threats`, about +37: two copies, called out of line about twice per node;
 - the history and correction updates +48 to +56, `gives_check` +19 to +24, the TT +23 to +26.
 
-The counts do not follow the time. Round 15 measured the search body about 3 ns per node slower
-than Stockfish's, against +212 instructions now, and move generation 4.3 ns slower, against +10
-instructions. So the Rust engine runs its extra
-instructions at a higher rate, and what remains of the time gap is probably stalls (memory, store
-forwarding, mispredicted branches), which the emulator cannot see (inferred).
+The counts do not explain the time (inferred). The Rust engine executes 8 to 10 % more instructions
+per node, but with one thread it needs only 2.5 to 5.2 % more time per node on the timed bench,
+glate43 and end40 sets (end40 was timed with 100,000 nodes per position, not 20,000), so many of the
+extra instructions, such as stack loads and stores, cost little. How the time is divided per
+function cannot be read from emulated counts: it would need hardware counters of cycles and stalls
+(memory, store forwarding, mispredicted branches), which the emulator does not model.
 
 ### The network and the machine code
 
-Agent B found the network at parity again with the new network, as in the seventh round:
+The network is at parity again with the new network, as in the seventh round. Agent B infers this
+from two measurements:
 - the inner loop of the accumulator update has 43 instructions per pair of rows in Rust and 42 in
   Stockfish, with the same loads, prefetches and no spills;
 - the network's share of the profile is equal within the noise on all four development sets
   (41.95 against 42.45 % on end40, for example).
 
-In the search code, the Rust engine has per node:
+Over the whole program, on end40 with 20,000 nodes per position, the Rust engine has per node:
 - 34.7 against 18.2 unconditional jumps;
-- 278 against 212 loads from the stack, and 200 against 153 stores to it.
+- 278 against 212 loads from the stack, and 200 against 153 stores to it; the search alone has 114
+  loads and 85 stores against 82 and 58.
 
-These are spread over the move loop; no single site runs more than 1.4 times per node. Agent B
+The stack accesses are spread over the move loop: no single stack site in the search runs more
+than 1.4 times per node. The move picker's jump table for its stages runs 1.86 times per node,
+against 1.66 for Stockfish's equivalent. Agent B
 found no source change worth 0.3 %. A Rust build with PGO is not a fair measure for #19: the
 project does not ship it, and its training is not deterministic.
 
@@ -3523,9 +3532,10 @@ inference that a busy sibling exposes the excess per node (inferred).
 
 One cost specific to Rust was found: each helper thread copies the 135 KB root position twice, while
 holding a lock, so the helpers start one after another. A search with eight threads starts about
-0.2 ms later than Stockfish's. A fix (copy once, without the lock) saves 0.19 ms per search. On the
-timed sets with eight threads it would give an estimated 0.1 to 0.25 %, below the screening line,
-and its fastest form needs an `unsafe` `Sync`; it was not screened.
+0.2 ms later than Stockfish's. A fix (copy once, under a shared read lock, so the helpers copy at
+the same time) saves 0.19 ms per search. On the timed sets with eight threads it would give an
+estimated 0.1 to 0.25 % on ho40 and 0.05 to 0.13 % on bench12 (inferred), below the screening line,
+and it needs an `unsafe` `Sync`; it was not screened.
 
 ### The candidate: the state in four cache lines
 
@@ -3587,12 +3597,14 @@ On ho40 on whole cores the sessions differ by more than the interval; the range 
 set.
 
 Load during the counted sets:
-- the owner's virtual machine used 0.6 to 3.7 logical processors on average, with peaks up to 6.5;
+- the owner's virtual machine used 0.6 to 3.5 logical processors on average, with peaks up to 6.5;
 - other programs, the virtual machine included, used 3.8 to 9.2;
 - the clock was 124 to 141 % of nominal with one thread and 75 to 98 % with several.
 
-Before the last chunks of session 2, the pre-check waited from 00:06 to 00:15 on 1 January while
-the free memory stayed below 4,500 MB.
+Before the last chunks of session 2, the pre-check refused six times from 00:06 to 00:14 on 1
+January: twice for the load of the virtual machine (a mean of 184 and 177 % over the window, against
+a limit of 150 %), then four times because less than 4,500 MB of memory was free (3,350 to
+4,497 MB).
 
 Round 15, with both pins older (the code of 11.2.0 against Stockfish `2d917461`), is shown beside,
 not pooled:
@@ -3600,8 +3612,9 @@ not pooled:
 - four threads: bench12 0.9643 and ho40 0.9746 (one session);
 - eight threads: 0.9522 and 0.9648 with shared cores, 0.9508 and 0.9610 on whole cores.
 
-Most sets agree within half a point. Two moved by more:
-- bench12 with four and eight threads (shared cores) is about 0.9 points closer to Stockfish;
+The other sets differ by 0.5 points or less. Three moved by more:
+- bench12 with four threads and with eight threads on shared cores is about 0.9 points closer to
+  Stockfish;
 - end40 is 0.6 points further away.
 
 Both programs changed between the rounds, so these differences are not gains or losses of the Rust
@@ -3611,23 +3624,24 @@ code.
 
 Nothing was merged for speed; the merged sync changed both engines. The Rust engine is slower than
 the matching Stockfish on every set:
-- with one thread, by 1.2 to 1.9 % on the four held-out sets, 1.4 % on ho40 and 2.5 % on the bench
+- with one thread, by 1.1 to 1.8 % on the four held-out sets, 1.4 % on ho40 and 2.5 % on the bench
   positions; by 3.4 % in real games, 4.0 % on positions of real games after move 30 and 4.9 % on
   endgames;
 - by 2.7 and 2.0 % with four threads (bench12 and ho40);
 - by 3.3 to 4.6 % with eight.
 
 The goal of #19 needs:
-- with one thread, 2.2 to 2.9 % more speed on the held-out sets, 2.4 % on ho40, 3.5 % on the bench
+- with one thread, 2.2 to 2.9 % more speed on the held-out sets, 2.4 % on ho40, 3.6 % on the bench
   positions, 4.6 % in real games, 5.2 % on glate43 and 6.2 % on endgames;
 - 3.8 and 3.1 % with four threads;
 - 4.4 to 5.9 % with eight.
 
 The instruction counts now say where the excess is: all of it outside the network, mostly spills in
-the search and the out-of-line move picker. They also say that the time does not follow the
-instructions. Removing 47 instructions per node of cheap arithmetic gained nothing measurable.
-Without hardware counters (not available without administrator rights, or without installing a
-profiler), the stalls that make up the rest of the gap cannot be measured here.
+the search and the out-of-line move picker. They also suggest that the time does not follow the
+instructions (inferred): removing 47 instructions per node of cheap arithmetic gained nothing
+measurable. Without hardware counters (not available without administrator rights, or without
+installing a profiler), the stalls that probably make up the rest of the gap cannot be measured
+here.
 
 ## What remains
 
@@ -3641,7 +3655,7 @@ profiler), the stalls that make up the rest of the gap cannot be measured here.
 - **Against official Stockfish with GCC PGO** at Stockfish `69c51ed5` after the sixteenth round,
   with the code of `master` after the sync (`e4893940`, 11.3.0-dev): 2.5 % slower on the bench
   positions, 1.4 % on ho40, 4.9 % on endgames, 4.0 % on positions of real games and 3.4 % in real
-  games with one thread, and 1.2 to 1.9 % on the four held-out sets; 2.7 % on bench12 and 2.0 % on
+  games with one thread, and 1.1 to 1.8 % on the four held-out sets; 2.7 % on bench12 and 2.0 % on
   ho40 with four threads; with eight, 3.8 and 3.3 % with the engines sharing each core and 4.6 and
   3.9 % on whole cores (bench12 and ho40). At Stockfish `2d917461` after the fifteenth round, with
   the code of 11.2.0: 2.6 % slower on the bench positions, 1.7 % on ho40,
@@ -3676,7 +3690,7 @@ profiler), the stalls that make up the rest of the gap cannot be measured here.
   bench12 with four threads (one session) and 3.1 to 4.9 % on ho40 with four and eight; after the
   fifteenth round, 3.7 %, 2.8 %, 5.6 % and 5.2 % with one thread, 2.3 to 3.2 % on the held-out sets,
   4.7 and 3.6 % with four threads (bench12, and ho40 in one session) and 4.7 to 6.2 % with eight;
-  after the sixteenth round, at Stockfish `69c51ed5`, 3.5 %, 2.4 %, 6.2 % and 5.2 % with one thread
+  after the sixteenth round, at Stockfish `69c51ed5`, 3.6 %, 2.4 %, 6.2 % and 5.2 % with one thread
   (bench, ho40, end40 and glate43), 4.6 % in real games, 2.2 to 2.9 % on the held-out sets, 3.8 and
   3.1 % with four threads and 4.4 to 5.9 % with eight.
   The tenth to twelfth rounds, at `081a29c1`, gave about 0.8 to 1.8 % on the held-out positions with
@@ -3832,7 +3846,7 @@ profiler), the stalls that make up the rest of the gap cannot be measured here.
   virtual machine alone at 0.8 to 3.5 logical processors over 16 s (median 1.3); afterwards it used
   0.7 to 3.5 on average during the baseline sets that counted, and ten attempts of the baseline and
   controls (four of the candidate) did not count. In the sixteenth round the virtual machine used
-  0.6 to 3.7 logical processors on average during the counted sets; one attempt of the baseline did
+  0.6 to 3.5 logical processors on average during the counted sets; one attempt of the baseline did
   not count (four threads, ho40), and its repeat did.
 
 Limits of this review:

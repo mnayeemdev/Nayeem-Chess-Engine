@@ -339,9 +339,9 @@ speed:
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 real games, 100,000 nodes per move | 4 held-out sets |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 97.5 % (97.2 to 97.8 %) | 98.6 % (98.3 to 98.9 %) | 95.1 % (94.8 to 95.4 %) | 96.0 % (95.7 to 96.2 %) | 96.6 % (96.4 to 96.8 %) | 98.6 % (98.5 to 98.8 %) |
-| 4 | 97.3 % (96.7 to 98.0 %) | 98.0 % (97.6 to 98.4 %) | not measured | not measured | not measured | not measured |
+| 4 | 97.3 % (96.6 to 98.0 %) | 98.0 % (97.6 to 98.4 %) | not measured | not measured | not measured | not measured |
 | 8, the engines sharing each core | 96.2 % (95.4 to 96.9 %) | 96.7 % (96.4 to 97.0 %) | not measured | not measured | not measured | not measured |
-| 8, each engine on four whole cores | 95.4 % (94.9 to 95.8 %) | 96.1 % (95.9 to 96.4 %) | not measured | not measured | not measured | not measured |
+| 8, each engine on four whole cores | 95.4 % (94.9 to 95.8 %) | 96.1 % (sessions 95.8 and 96.4 %) | not measured | not measured | not measured | not measured |
 
 With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
 each. Counted with Intel's emulator, the Rust engine executes 8 to 10 % more instructions per node
