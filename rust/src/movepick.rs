@@ -7,7 +7,6 @@
 
 use core::mem::MaybeUninit;
 
-use crate::bitboard::*;
 use crate::history::*;
 use crate::movegen::*;
 use crate::position::Position;
@@ -255,9 +254,6 @@ impl MovePicker {
                 value += 20 * piece_value(pt) * escape;
                 if let Some(low_ply) = low_ply {
                     value += 8 * low_ply[mv.0 as usize].get() / (1 + self.ply);
-                }
-                if pos.check_squares(pt) & bb(to) != 0 && pos.see_ge(mv, -75) {
-                    value += 16384;
                 }
                 out.write(ScoredMove { value, mv });
             }
