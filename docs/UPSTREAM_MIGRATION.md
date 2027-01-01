@@ -8,10 +8,10 @@ repeat the update later.
 | | |
 | --- | --- |
 | Repository | https://github.com/official-stockfish/Stockfish, branch `master` |
-| Commit | `69c51ed57190ebea7076a33e1caa447cf8fcb9bf` |
-| Commit date | 2026-12-31 09:06:15 +0100 |
-| Subject | Simplify history consistency multipliers |
-| Bench | 2753049, from the pin itself |
+| Commit | `f520c97ee70bf4051529a365d5eee2303d0da3a9` |
+| Commit date | 2027-01-01 10:08:12 +0100 |
+| Subject | Prefetch quiet move histories before ProbCut |
+| Bench | 2828018, from `885b970b`, the newest commit with a functional change |
 | Network | `nn-68c2eb0df1cd.nnue` |
 
 This is a development version newer than Stockfish 19, not a release. The migration of
@@ -26,7 +26,8 @@ day, with the network `nn-36f9fbc7c134.nnue` and bench 2753196, the Stockfish of
 29 December 2026 it moved to `bdd7e18e`, the tip of `master` on 27 December, and then to
 `2d917461`, the tip of `master` on 28 December, with the same network and bench, the Stockfish of
 11.2.0. On 31 December 2026 it moved to `69c51ed5`, the tip of `master` that day, with the network
-`nn-68c2eb0df1cd.nnue` and bench 2753049. See [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+`nn-68c2eb0df1cd.nnue` and bench 2753049, and on 2 January 2027 to `f520c97e`, the tip of `master`
+on 1 January, with the same network and bench 2828018. See [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 
 The previous baseline was Stockfish `a0fca67d` of 31 July 2021. See
 [LEGACY_CUSTOMIZATION_AUDIT.md](LEGACY_CUSTOMIZATION_AUDIT.md).
@@ -57,7 +58,7 @@ The directory `Srcs/` is replaced by the upstream layout with `src/`, `tests/` a
 To list them at any time:
 
 ```bash
-git diff --stat 69c51ed57190ebea7076a33e1caa447cf8fcb9bf HEAD
+git diff --stat f520c97ee70bf4051529a365d5eee2303d0da3a9 HEAD
 ```
 
 | Files | Change |

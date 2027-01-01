@@ -3,9 +3,9 @@
 How new commits of [Stockfish](https://github.com/official-stockfish/Stockfish) are found,
 judged and brought into the C++ and the Rust engine.
 
-- Integrated commit: `69c51ed57190ebea7076a33e1caa447cf8fcb9bf`
-- Date and bench: 2026-12-31, 2753049
-- Ledger complete up to: `69c51ed5` (2026-12-31)
+- Integrated commit: `f520c97ee70bf4051529a365d5eee2303d0da3a9`
+- Date and bench: 2027-01-01, 2828018
+- Ledger complete up to: `f520c97e` (2027-01-01)
 
 The first line is read by the workflow and by the packaging script. Change it only when a
 newer commit is merged into `master`, tested, and contained in the C++ engine.
@@ -96,6 +96,11 @@ class from the names of the files until the commit has a line in the ledger.
 | `a65010da` | 2026-12-31 | Eliminating one multiplication | search | Ported | Ported | `search.cpp`. The singular beta multiplies the depth once, `(947 + 970 * (ttPv && !PvNode)) * depth / 1024`, the same integer as before. No functional change, bench unchanged. C++: #108, merge `d833a2c7`. Rust: #109, `1c0dbd91`. |
 | `c6aff5fb` | 2026-12-31 | Use one threshold for full depth reductions | search | Ported | Ported | `search.cpp`. After a reduced search that failed high and an expected reduction above 5210, the full depth search is one ply shallower, two if also `newDepth > 2` (before: one ply above 5114, one more above 5309 with `newDepth > 2`). New bench 2197946. C++: #108, merge `d833a2c7`. Rust: #109, `5f7007f4`. |
 | `69c51ed5` | 2026-12-31 | Simplify history consistency multipliers | search | Ported | Ported | `search.cpp`. An update of a continuation history is scaled by `96 + 5 * positiveCount` instead of the table `{95, 98, 113, 108, 123, 119}`. New bench 2753049. C++: #108, merge `d833a2c7`. Rust: #109, `bb023059`. |
+| `6eb009e9` | 2027-01-01 | Reject a NumaPolicy value with a malformed entry | correctness | Ported | In progress | `misc.cpp`, `numa.h`, `AUTHORS`, tests in `tests/instrumented.py`. A custom `NumaPolicy` with an entry that is neither an index nor a range, such as `0,zzz`, `0:zzz`, `0 zzz`, `0,3-1` or `0,1-2-3`, is now invalid, a critical error; empty entries as in `0,,1` are still skipped. No functional change, bench unchanged. C++: #112, merge `19e7058b`; the options differential uses `0::1` instead of `0:zzz` (`ef2ddeba`). |
+| `d7cc41f6` | 2027-01-01 | Remove redundant AccumulatorStack::reset() call | NNUE | Ported | In progress | `nnue/nnue_misc.cpp`. The trace of `eval` no longer resets the accumulators a second time after the constructor. No functional change, bench unchanged. C++: #112, merge `19e7058b`. |
+| `885b970b` | 2027-01-01 | Simplify the multi-cut correction history bonus | search | Ported | In progress | `search.cpp`. The correction history bonus of a multi-cut is `min((value - staticEval) * 755 / 1024, 274)` instead of a clamp of `* 704 / 1024` scaled by 1098/1024; it differs by at most one. New bench 2828018. C++: #112, merge `19e7058b`. |
+| `b5c93a99` | 2027-01-01 | Consolidate NEON dot product helpers | NNUE | Ported | In progress | `nnue/layers/affine_transform*.h`, `nnue/simd.h`. Code for ARM NEON only. No functional change, bench unchanged. C++: #112, merge `19e7058b`. |
+| `f520c97e` | 2027-01-01 | Prefetch quiet move histories before ProbCut | performance | Ported | In progress | `search.cpp`. Before ProbCut, the entries of the pieces of the side to move in the pawn history and the continuation histories of the two previous plies are prefetched (two cache lines per piece type). Upstream measured +0.67 % on Apple silicon and passed an STC test. No functional change, bench unchanged. C++: #112, merge `19e7058b`. |
 
 Everything up to the integrated commit is contained in the C++ engine, and in the Rust engine
 with the differences listed in its [description](rust/README.md).
