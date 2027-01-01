@@ -426,10 +426,11 @@ nothing about strength.
 - On Linux, names of files must be valid UTF-8. On Windows, the code page of the system also
   works, as in C++.
 - `Available processors` shows the number of processors instead of a list.
-- `NumaPolicy` checks the processor numbers against the processors available to the process (the
-  processor affinity and, on Windows, one processor group), the C++ engine against all processors
-  of the system. With a narrower affinity, for example under `taskset`, the Rust engine can reject
-  a value that the C++ engine accepts.
+- `NumaPolicy` checks only that each processor number is below the count that Rust's
+  `available_parallelism` gives: on Linux the processors of the affinity mask, reduced by cgroup
+  quotas; on Windows at most one processor group, without the affinity. The C++ engine checks that
+  each number is a processor of the system. On a computer with 8 processors under `taskset -c 4-7`,
+  the Rust engine rejects `4-7` and accepts `0-3`; the C++ engine accepts both.
 - On x86-64 Linux the Rust executable is position independent, the C++ engine no longer is
   (Stockfish `2d204f96`, #108). Whether `-C relocation-model=static` would make the Rust engine
   faster there was not measured (#19).
