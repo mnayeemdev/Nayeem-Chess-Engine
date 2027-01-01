@@ -1539,6 +1539,19 @@ impl<'a> Search<'a> {
                 depth -= 1;
             }
 
+            // Load the histories that the quiet moves of our pieces will need
+            let pawn = self.shared.pawn(self.pos);
+            let history1 = self.shared.continuation(self.node(ss - 1).continuation);
+            let history2 = self.shared.continuation(self.node(ss - 2).continuation);
+            for pt in PAWN..=KING {
+                for s in [SQ_A1, SQ_A5] {
+                    let i = piece_to(make_piece(us, pt), s);
+                    prefetch(&pawn[i]);
+                    prefetch(&history1[i]);
+                    prefetch(&history2[i]);
+                }
+            }
+
             // Step 12. ProbCut: a capture that reaches much more than beta with a
             // reduced search
             let cut_beta = beta + 242 - 66 * improving as i32;

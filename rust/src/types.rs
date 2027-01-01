@@ -170,6 +170,7 @@ pub const SQ_D1: Square = 3;
 pub const SQ_F1: Square = 5;
 pub const SQ_G1: Square = 6;
 pub const SQ_H1: Square = 7;
+pub const SQ_A5: Square = 32;
 pub const SQ_A8: Square = 56;
 pub const SQ_NONE: Square = 64;
 
