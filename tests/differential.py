@@ -437,7 +437,7 @@ def test_options(args):
     changes = [
         ["setoption name NumaPolicy value none"],
         ["setoption name NumaPolicy value auto"],
-        ["setoption name NumaPolicy value 0:zzz"],
+        ["setoption name NumaPolicy value 0::1"],
         [f"setoption name EvalFile value {network}"],
         ["setoption name EvalFile value missing.nnue", f"setoption name EvalFile value {network}"],
         ["setoption name Threads value 1"],

@@ -67,13 +67,16 @@ fn is_numa_policy(policy: &str, processors: usize) -> bool {
     let mut used = vec![false; processors];
     let mut any = false;
     for part in policy.split([':', ',']) {
-        // What is not a number or a range has no effect
-        let (first, last) = part.split_once('-').unwrap_or((part, part));
-        let (Ok(first), Ok(last)) = (first.parse::<usize>(), last.parse::<usize>()) else {
+        // Empty entries are skipped, any other entry must be a number or a range
+        if part.is_empty() {
             continue;
+        }
+        let (first, last) = part.split_once('-').unwrap_or((part, part));
+        let (Some(first), Some(last)) = (processor_index(first), processor_index(last)) else {
+            return false;
         };
         if last < first || last - first >= 1 << 20 {
-            continue;
+            return false;
         }
         // Each processor must exist and can only be used once
         match used.get_mut(first..=last) {
@@ -83,6 +86,18 @@ fn is_numa_policy(policy: &str, processors: usize) -> bool {
         any = true;
     }
     any
+}
+
+/// A processor number as the C++ engine reads it (`str_to_size_t`): blanks
+/// before and after, an optional plus sign and at least one digit.
+fn processor_index(s: &str) -> Option<usize> {
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r');
+    let s = s.trim_matches(blank);
+    let digits = s.strip_prefix('+').unwrap_or(s);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse().ok()
 }
 
 fn plural(n: usize, what: &str) -> String {
@@ -549,14 +564,38 @@ mod tests {
             "0-7",
             "0-3:4-7",
             "0,2:1,3-5",
-            "0:zzz",
-            "0,3-1",
+            "0, 1",
+            "0,,1",
+            "0::1",
+            "0:",
+            "0-1:2-3",
+            "0:1:2:3",
+            " 1 ",
+            "+1",
+            "0 - 3",
         ] {
             assert!(is_numa_policy(valid, 8), "{valid}");
         }
-        for invalid in
-            ["", "zzz", "0-", "-1", "8", "0-8", "3-1", "0:0", "0-3,2", "9999999999999999999999"]
-        {
+        for invalid in [
+            "",
+            "zzz",
+            "0-",
+            "-1",
+            "8",
+            "0-8",
+            "3-1",
+            "0:0",
+            "0-3,2",
+            "9999999999999999999999",
+            "0,zzz",
+            "0:zzz",
+            "0 zzz",
+            "0,3-1",
+            "0,1-2-3",
+            "0, ,1",
+            "+",
+            ":",
+        ] {
             assert!(!is_numa_policy(invalid, 8), "{invalid}");
         }
     }
