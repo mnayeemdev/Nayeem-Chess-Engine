@@ -13,10 +13,23 @@ made from it; a release needs the decision of the owner.
 **Name.** Builds of `master` report "Nayeem 11.3.0-dev Chess Engine" (#104). The C++ reference
 keeps its Stockfish-style name.
 
-**Stockfish `69c51ed5`.** Both engines follow official Stockfish `69c51ed5` of 31 December 2026, with
-the network `nn-68c2eb0df1cd.nnue` (same size and architecture as that of 11.2.0) and bench 2753049
-(#107, #108, #109). Of the 20 Stockfish commits after `2d917461`, these were ported to Rust in
-their order, each with the bench of its upstream message:
+**Stockfish `f520c97e`.** Since 2 January 2027 both engines follow official Stockfish `f520c97e` of
+1 January 2027, with the same network and bench 2828018 (#111, #112, #113). Of the 5 Stockfish
+commits after `69c51ed5`, these were ported to Rust in their order:
+
+- `6eb009e9`: a `NumaPolicy` with a malformed entry, such as `0,zzz`, `0:zzz` or `0,3-1`, is
+  invalid, a critical error; both engines of 11.2.0 accepted it and ignored the entry. The Rust
+  engine now reads the numbers as the C++ engine does, with blanks around them: before, it stopped
+  with a critical error on `0 - 3` and ignored the second processor of `0, 1`. No functional change.
+- `885b970b`: a simpler correction history bonus after a multi-cut (bench 2828018).
+- `f520c97e`: the histories of the quiet moves are prefetched before ProbCut. No functional change.
+
+The other two concern only the C++ code of `eval` and ARM processors.
+
+**Stockfish `69c51ed5`.** On 31 December 2026 both engines moved to official Stockfish `69c51ed5` of
+31 December 2026, with the network `nn-68c2eb0df1cd.nnue` (same size and architecture as that of
+11.2.0) and bench 2753049 (#107, #108, #109). Of the 20 Stockfish commits after `2d917461`, these
+were ported to Rust in their order, each with the bench of its upstream message:
 
 - `8af363cd`: the state no longer keeps a packed copy of the board; a match of the keys is
   confirmed by taking the moves back on a copy of the board. History entries that an update with a
