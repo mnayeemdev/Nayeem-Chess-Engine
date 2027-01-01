@@ -36,14 +36,14 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `69c51ed5` with the network `nn-68c2eb0df1cd.nnue`
-(#67, #70, #76, #77, #84, #85, #93 to #96, #107 to #109). 11.2.0 was made from it at Stockfish
-`2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/` of the tag `v11.2.0`.
-11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag `v11.1.0`. 11.0.2
-was made from the reference at Stockfish `a41917b9` (#54), tag `nayeem-cpp-baseline-20261224`.
-11.0.0 and 11.0.1 were made from the earlier reference, Stockfish `358d1948`, tag
-`nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier reference,
-Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
+The reference is the C++ engine at Stockfish `f520c97e` with the network `nn-68c2eb0df1cd.nnue`
+(#67, #70, #76, #77, #84, #85, #93 to #96, #107 to #109, #111 to #113). 11.2.0 was made from it at
+Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/` of the tag
+`v11.2.0`. 11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag
+`v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
+`nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish
+`358d1948`, tag `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier
+reference, Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
 [CPP_BASELINE.md](CPP_BASELINE.md). Changes of Stockfish are collected in the
 [ledger](../UPSTREAM_SYNC.md).
 
@@ -95,12 +95,13 @@ difference and the same numbers of positions and searches (#102). For the update
 `69c51ed5` they were run on 31 December 2026 with the AVX-VNNI build against the merged C++ engine,
 with no difference: perft, 21,606 positions, the FENs, `eval` of 5,308 positions, 400 searches, 394
 with clocks, 100 with Skill Level, the option changes and 2,000 positions with tablebases of up to 4
-pieces (#107).
+pieces (#107). For the update to Stockfish `f520c97e` they were run on 2 January 2027 in the same
+way, with no difference and the same numbers (#111).
 
 | Check | Result |
 | --- | --- |
-| `bench` | 2753049 nodes, as in C++, on Windows and Linux (2753196 from `ab8e6a6d` to `2d917461`, 2812857 from `9cc0b3d5` to `eddeb1ef`, 2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
-| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2753049 each |
+| `bench` | 2828018 nodes, as in C++, on Windows and Linux (2753049 at `69c51ed5`, 2753196 from `ab8e6a6d` to `2d917461`, 2812857 from `9cc0b3d5` to `eddeb1ef`, 2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
+| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2828018 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
@@ -330,8 +331,9 @@ and the
 
 **After 11.2.0** (`master`, 11.3.0-dev, not released). Builds of `master` report the version
 11.3.0-dev (#104). Since 31 December 2026 both engines follow Stockfish `69c51ed5` with the network
-`nn-68c2eb0df1cd.nnue` (#107), so `master` searches differently from 11.2.0 (bench 2753049). The
-sixteenth round (31 December 2026 and 1 January 2027) measured `master` after the sync against
+`nn-68c2eb0df1cd.nnue` (#107), and since 2 January 2027 `f520c97e` (#111, bench 2828018), so
+`master` searches differently from 11.2.0. The sixteenth round (31 December 2026 and 1 January 2027)
+measured `master` `e4893940`, after the sync with `69c51ed5`, against
 official Stockfish `69c51ed5`, two sessions pooled, 95 % intervals, with four sets held out from all
 work of the agents (three of opening positions, one of 40 middle games); nothing was merged for
 speed:
