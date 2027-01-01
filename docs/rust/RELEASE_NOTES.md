@@ -17,8 +17,10 @@ keeps its Stockfish-style name.
 1 January 2027, with the same network and bench 2828018 (#111, #112, #113). Of the 5 Stockfish
 commits after `69c51ed5`, these were ported to Rust in their order:
 
-- `6eb009e9`: a `NumaPolicy` with a malformed entry, such as `0,zzz`, `0 zzz` or `0,3-1`, is
-  invalid, a critical error; both engines of 11.2.0 accepted it. No functional change.
+- `6eb009e9`: a `NumaPolicy` with a malformed entry, such as `0,zzz`, `0:zzz` or `0,3-1`, is
+  invalid, a critical error; both engines of 11.2.0 accepted it and ignored the entry. The Rust
+  engine now reads the numbers as the C++ engine does, with blanks around them: before, it stopped
+  with a critical error on `0 - 3` and ignored the second processor of `0, 1`. No functional change.
 - `885b970b`: a simpler correction history bonus after a multi-cut (bench 2828018).
 - `f520c97e`: the histories of the quiet moves are prefetched before ProbCut. No functional change.
 
