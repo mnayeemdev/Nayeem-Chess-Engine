@@ -1751,9 +1751,8 @@ impl<'a> Search<'a> {
                     // Several moves fail high, so this node most likely does
                     self.own.tt_move.add(-396 - 102 * depth);
                     if !in_check && value > static_eval {
-                        let limit = CORRECTION_LIMIT / 4;
-                        let bonus = ((value - static_eval) * 704 / 1024).clamp(-limit, limit);
-                        self.update_correction_history(ss, 1098 * bonus / 1024);
+                        let bonus = ((value - static_eval) * 755 / 1024).min(274);
+                        self.update_correction_history(ss, bonus);
                     }
                     return value;
                 } else if tt.value >= beta || cut_node {
