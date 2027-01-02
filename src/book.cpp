@@ -1,6 +1,6 @@
 /*
   Nayeem Chess Engine, a UCI chess playing engine derived from Stockfish
-  Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+  Copyright (C) 2004-2027 The Stockfish developers (see AUTHORS file)
   Copyright (C) 2016-2026 Mohamed Nayeem
 
   Nayeem Chess Engine is free software: you can redistribute it and/or modify
