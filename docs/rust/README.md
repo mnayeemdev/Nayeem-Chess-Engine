@@ -332,27 +332,30 @@ and the
 **After 11.2.0** (`master`, 11.3.0-dev, not released). Builds of `master` report the version
 11.3.0-dev (#104). Since 31 December 2026 both engines follow Stockfish `69c51ed5` with the network
 `nn-68c2eb0df1cd.nnue` (#107), and since 2 January 2027 `f520c97e` (#111, bench 2828018), so
-`master` searches differently from 11.2.0. The sixteenth round (31 December 2026 and 1 January 2027)
-measured `master` `e4893940`, after the sync with `69c51ed5`, against
-official Stockfish `69c51ed5`, two sessions pooled, 95 % intervals, with four sets held out from all
-work of the agents (three of opening positions, one of 40 middle games); nothing was merged for
-speed:
+`master` searches differently from 11.2.0. The seventeenth round (2 January 2027) measured
+`master` `bcfbd132`, after the sync with `f520c97e`, against official Stockfish `f520c97e`, two
+sessions pooled, 95 % intervals, with four sets held out from all work of the agents (three of
+opening positions, one of 40 middle games); nothing was merged for speed:
 
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 real games, 100,000 nodes per move | 4 held-out sets |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 97.5 % (97.2 to 97.8 %) | 98.6 % (98.3 to 98.9 %) | 95.1 % (94.8 to 95.4 %) | 96.0 % (95.7 to 96.2 %) | 96.6 % (96.4 to 96.8 %) | 98.6 % (98.5 to 98.8 %) |
-| 4 | 97.3 % (96.6 to 98.0 %) | 98.0 % (97.6 to 98.4 %) | not measured | not measured | not measured | not measured |
-| 8, the engines sharing each core | 96.2 % (95.4 to 96.9 %) | 96.7 % (96.4 to 97.0 %) | not measured | not measured | not measured | not measured |
-| 8, each engine on four whole cores | 95.4 % (94.9 to 95.8 %) | 96.1 % (sessions 95.8 and 96.4 %) | not measured | not measured | not measured | not measured |
+| 1 | 97.3 % (97.1 to 97.4 %) | 98.5 % (98.2 to 98.8 %) | 95.4 % (95.2 to 95.6 %) | 96.2 % (96.0 to 96.5 %) | 96.3 % (96.1 to 96.5 %) | 98.0 % (97.9 to 98.1 %) |
+| 1, the two engines on the two hyperthreads of one core | 94.8 % (94.6 to 95.0 %) | 95.3 % (95.1 to 95.5 %) | not measured | not measured | not measured | not measured |
+| 4 | 96.4 % (95.7 to 97.1 %) | 98.1 % (97.6 to 98.5 %) | not measured | not measured | not measured | not measured |
+| 8, the engines sharing each core | 96.2 % (95.8 to 96.6 %) | 96.1 % (95.9 to 96.4 %) | not measured | not measured | not measured | not measured |
+| 8, each engine on four whole cores | 94.5 % (94.1 to 95.0 %) | 95.5 % (95.4 to 95.7 %) | not measured | not measured | not measured | not measured |
 
 With four and eight threads the bench positions are 12 positions of the bench with 1,000,000 nodes
-each. Counted with Intel's emulator, the Rust engine executes 8 to 10 % more instructions per node
-than Stockfish, all of them outside the network, and the fall from one to eight threads appears when
-two threads share a core. The fifteenth round had measured the code of 11.2.0 against Stockfish
-`2d917461` with similar results. See the
-[sixteenth round](PERFORMANCE_REVIEW.md#sixteenth-round-stockfish-69c51ed5-instruction-counts-and-the-state-layout)
+each. Where the two engines share a core, a copy of the engine that ends first keeps its core busy
+until the other ends; without it, as in earlier rounds, the engine that ends last has the core to
+itself at the end, which moves the ratio toward 1. Counted with Intel's emulator, the Rust engine
+executes 8 to 11 % more instructions per node than Stockfish, all of them outside the network.
+Intel VTune, which could measure the stalls, needs administrator rights and was not installed. The
+sixteenth round had measured `master` `e4893940` against Stockfish `69c51ed5` with similar results
+on one thread. See the
+[seventeenth round](PERFORMANCE_REVIEW.md#seventeenth-round-stockfish-f520c97e-shared-cores-with-a-filler-and-no-hardware-counters)
 and the
-[fifteenth round](PERFORMANCE_REVIEW.md#fifteenth-round-hyperthreads-the-load-rule-and-held-out-positions).
+[sixteenth round](PERFORMANCE_REVIEW.md#sixteenth-round-stockfish-69c51ed5-instruction-counts-and-the-state-layout).
 
 **Processors without AVX2.** Up to 11.0.0 the portable package used the scalar code of the
 network on processors without AVX2. 11.0.1 uses SSSE3 code there, with the same results. On this
