@@ -13,7 +13,23 @@ made from it; a release needs the decision of the owner.
 **Name.** Builds of `master` report "Nayeem 11.3.0-dev Chess Engine" (#104). The C++ reference
 keeps its Stockfish-style name.
 
-**Stockfish `f520c97e`.** Since 2 January 2027 both engines follow official Stockfish `f520c97e` of
+**Stockfish `2f36050f`.** Later on 2 January 2027 both engines moved to official Stockfish
+`2f36050f` of 1 January 2027, with the same network and bench 2565935 (#115, #116, #117). Of the 5
+Stockfish commits after `f520c97e`, these were ported to Rust in their order:
+
+- `fb24882f`: the notice of the Stockfish developers says 2004-2027. No functional change.
+- `d356aa2b`: a new WDL model. The same evaluation is shown about 10 % higher in centipawns (the
+  pawn value for normalization falls from about 304 to 277), and the WDL statistics change. The
+  search does not use them.
+- `ac27bd57`: a null move search that fails high without verification returns at least the static
+  evaluation (bench 3151426).
+- `2f36050f`: the gain in static evaluation of a quiet move is judged against the running average
+  of its siblings, and also updates the continuation history of the move two plies earlier (bench
+  2565935).
+
+The other one changes only the script `pyshbench.py` of the C++ code.
+
+**Stockfish `f520c97e`.** On 2 January 2027 both engines moved to official Stockfish `f520c97e` of
 1 January 2027, with the same network and bench 2828018 (#111, #112, #113). Of the 5 Stockfish
 commits after `69c51ed5`, these were ported to Rust in their order:
 
