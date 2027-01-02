@@ -3668,8 +3668,9 @@ without elevation:
   stalls, cache and branch misses), needs administrator rights to install; without it VTune offers
   only user-mode sampling (about 10 ms, software timers) and threading analyses;
 - virtualization-based security with memory integrity (hypervisor-enforced code integrity) runs on
-  this computer, and Intel documents that it blocks the non-architectural events; Intel's
-  workaround turns it off, which the owner's rules exclude.
+  this computer, and Intel documents that with it the non-architectural counter registers (for
+  example offcore and uncore events) fault; Intel's workaround turns it off, which the owner's rules
+  exclude.
 
 So VTune was not installed: not by unpacking the installer, and not by starting it in a way that
 skips its request for elevation, because both would bypass the supported installation. The
@@ -3696,9 +3697,10 @@ unpacked into the scratch folder) for static throughput estimates of hot blocks.
   separate cores (one and four threads, eight threads on whole cores) do not, as the engines share
   only the L3 cache, memory and package power there.
 - **The start of the runs** is not corrected. Both benches start their clocks after their setup,
-  and Stockfish's setup takes longer with eight threads (about 0.95 s against 0.50 s), so one engine
-  searches for a while next to the other's setup, not its search. Each shared-core set reports its
-  start offsets and agent D's upper bound beside its ratio.
+  and the setups differ: in the timed sets with eight threads, Stockfish's wall time exceeds its
+  bench time by 0.35 to 0.37 s, the Rust engine's by 0.18 to 0.19 s; with one thread it is the other
+  way round. So one engine searches for a while next to the other's setup, not its search. Each
+  shared-core set reports these start offsets and agent D's upper bound beside its ratio.
 - **New sets.** One thread each, on the two hyperthreads of one core (bench and ho40), reported
   alone and not part of the goal, with a control of identical programs on the same two
   hyperthreads.
@@ -3708,11 +3710,14 @@ unpacked into the scratch folder) for static throughput estimates of hot blocks.
 
 ### Agent A: where the time goes outside the network
 
-Agent A combined sampled time shares per region (six runs per engine and set) with the time per
-node of paired cycle runs and with SDE's instruction counts per region, using one map of regions
-for both engines. Instructions per node, Rust/Stockfish (measured): bench 6,886/6,354 (1.084),
-end40 5,248/4,732 (1.109), glate43 5,968/5,428 (1.099); the network 0.986 to 0.995, the rest 1.205
-to 1.231. The Rust engine spends less time per instruction than Stockfish on every set.
+Agent A combined sampled time shares per region (six runs per engine and set) with the time per node
+of paired cycle runs and with SDE's instruction counts per region, using one map of regions for both
+engines. Instructions per node, Rust/Stockfish (measured): bench 6,886/6,354 (1.084), end40
+5,248/4,732 (1.109), glate43 5,968/5,428 (1.099); the network 0.986 to 0.995, the rest 1.205 to
+1.231. The Rust engine spends less time per instruction than Stockfish on every set. In agent A's
+paired cycle runs (diagnostics under load) it needed 2.5, 3.0 and 3.1 % more time per node than
+Stockfish on bench, end40 and glate43; the timed baseline below gives 2.8, 4.8 and 3.9 %, so the
+table divides agent A's gap, not the larger timed gap on the endgame sets.
 
 The time excess per region, in % of Stockfish's time per node (bench / end40 / glate43; inferred
 from measured shares and times, diagnostics under load):
@@ -3762,9 +3767,9 @@ On end40 (measured with SDE, per node, Rust against Stockfish):
 Without counters these counts cannot be turned into cycles. Agent B infers that the front end (the
 first-level instruction cache, the micro-operation cache, decoding) is the most plausible source of
 stalls that the counts point to: both engines' code per node exceeds the instruction cache, and the
-Rust engine needs 12 to 16 % more lines and 18 % more bytes. Splitting hot and cold code was
-rejected in round 15 (0.9987 and 0.9971), and the other items were already rejected or are below
-0.1 %. No candidate.
+Rust engine needs 12 to 16 % more lines and 18 % more bytes. LLVM's hot/cold splitting, the
+closest step tested so far, was undecided and not accepted in round 15 (0.9987 and 0.9971 on the two
+sets that counted); the other items were already rejected or are below 0.1 %. No candidate.
 
 ### Agent C: eight threads and memory
 
@@ -3830,21 +3835,23 @@ speed on bench and 0.9528 on ho40 when the two engines share one core, against 0
 separate cores: next to Stockfish on the same core, it loses 2.5 and 3.3 % more than on a core of
 its own (the quotients 0.9748 and 0.9674, inferred from two measured sets; the start offsets below
 may move them by up to 0.6 to 0.8 %). Round 16's diagnostic without the filler had given 0.9693 on
-ho40; agent D's correction of it (about 0.952, inferred) agrees with the measured 0.9528. With eight
-threads on sibling hyperthreads, the sets with the filler gave 0.9621 and 0.9615; round 16's sets
-without it gave 0.9616 and 0.9674, with other pins, so the two do not measure the filler.
+ho40 with round 16's pins; agent D's correction of it (about 0.952, inferred) agrees with the
+measured 0.9528. With eight threads on sibling hyperthreads, the sets with the filler gave 0.9621
+and 0.9615; round 16's sets without it gave 0.9616 and 0.9674, with other pins, so the two do not
+measure the filler.
 
 The start offsets (wall time minus bench time, means over the rounds) and agent D's upper bound of
 their effect (assuming an idle partner; the real effect is smaller, because the partner is busy with
 its setup):
-- one thread on one core: the Rust engine needs 0.042 to 0.057 s longer to start than Stockfish, so
-  Stockfish searches first next to the Rust engine's setup; the bound, 0.6 to 0.8 %, works against
-  the Rust engine;
+- one thread on one core: the Rust engine's offset (setup and exit) is 0.042 to 0.057 s longer than
+  Stockfish's, so Stockfish probably searches first next to the Rust engine's setup; the bound, 0.6
+  to 0.8 %, works against the Rust engine;
 - eight threads on siblings: Stockfish needs 0.163 to 0.181 s longer, so the bound works for the
   Rust engine: 3.0 and 3.1 % on bench12 (3.3 s of search per run), 1.3 and 1.4 % on ho40 (7.0 s);
 - the controls of identical programs: no difference.
 
-In every round the filler started 0.2 to 0.4 ms after the first engine's exit.
+The filler started 0.1 to 0.4 ms after the first engine's exit. In 3 of the 20 rounds of each
+control set on one core in session 2, both engines ended together and no filler ran.
 
 Load during the counted sets:
 - the owner's virtual machine used 0.4 to 2.6 logical processors on average, with peaks up to 5.2;
@@ -3852,12 +3859,15 @@ Load during the counted sets:
 - the clock was 100 to 153 % of nominal with one thread and 89 to 105 % with several;
 - free memory stayed at 3,390 MB or more.
 
-Before chunks, between 03:50 and 07:02, the pre-check refused 124 times because less than 4,500 MB
-of memory was free (down to 458 MB), 26 times because the total load was 30 % or more (up to 39 %),
+Before chunks, between 03:50 and 05:15, the pre-check refused 124 times because less than 4,500 MB
+of memory was free (down to 458 MB), 25 times because the total load was 30 % or more (up to 39 %),
 and once because of the owner's virtual machine (a mean of 1.96 logical processors, a peak of 3.38).
-At 05:13, with less than 1 GB free, Claude Code stopped the waiting driver; no chunk was running,
-and the driver was started again when memory was free. Most of the memory was held by the owner's
-virtual machine and by a browser of another program; neither was touched.
+At about 05:15, with less than 1 GB free, Claude Code stopped the waiting driver; no chunk was
+running. After that, the driver was called only when at least 4,700 MB were free and the load was
+low (a wait that decides nothing; the driver's own pre-check and gate still decided), so no further
+refusal was logged; programs of others, which were not touched, held the memory meanwhile. The
+ratios of session 1 were read at 06:23, after all its counts and before session 2 began (reads.log);
+nothing was changed after that reading.
 
 Round 16, with both pins older (`69c51ed5`), is shown beside, not pooled:
 - one thread: the development pool 0.9679 against 0.9683 now, every set within 0.5 points;
@@ -3887,7 +3897,8 @@ The goal of #19 needs:
 - 5.0 % on both sets with the engines sharing each core, 6.8 and 5.7 % on whole cores.
 
 With the filler, sharing a core is measured without the advantage that the engine ending last had
-before, and it costs the Rust engine 2.5 to 3.3 % more than Stockfish. The agents' counts point to
+before, and it costs the Rust engine 2.5 to 3.3 % more than Stockfish (the start offsets could move
+this by up to 0.6 to 0.8 %). The agents' counts point to
 the same cause as in round 16: more instructions and more code per node, all outside the network,
 and stalls on the reloads of copied state that earlier fixes did not turn into speed. Without
 hardware counters, whether the front end, the store buffer or the copies limit the Rust engine
@@ -4047,8 +4058,9 @@ cannot be measured on this computer.
   - a bundle of the small instruction excesses (pointers to the history tables in the stack nodes,
     as in Stockfish, stack nodes by pointer, precomputed masks), estimated by agent A at 0.2 to
     0.4 % together, a wide change of the kind that gained nothing before (`r12b-stoffsq`, 1.0002);
-  - a Rust build that orders hot code by use without PGO, the only untested way to the denser hot
-    code that agent B counted;
+  - a Rust build that orders hot code by use without PGO, toward the denser hot code that agent B
+    counted; LLVM's hot/cold splitting, the closest step tested, is still undecided from the
+    fifteenth round;
   - the start of the helper threads with eight threads (`exp/r17c-start2` and `exp/r17c-start3`),
     about 0.05 to 0.2 % on the timed sets, below the screening line;
   - the start offset of the runs, which a harness could remove by timing from the first searched
