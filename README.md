@@ -23,9 +23,9 @@ searches like the tag `nayeem-cpp-baseline-20261221`.
 | Version | Status | |
 | --- | --- | --- |
 | **Nayeem 11.2.0 Chess Engine** | Latest release | Written in Rust, in [`rust/`](rust). Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`, bench 2753196. [Download][releases] · [Results and limits](docs/rust/README.md) · [Changes](docs/rust/RELEASE_NOTES.md) |
-| Nayeem 11.3.0-dev Chess Engine | Development, not released | What builds of `master` report: Stockfish `f520c97e` with the network `nn-68c2eb0df1cd.nnue`, bench 2828018 (#107, #111). No packages; [changes since 11.2.0](docs/rust/RELEASE_NOTES.md). |
+| Nayeem 11.3.0-dev Chess Engine | Development, not released | What builds of `master` report: Stockfish `2f36050f` with the network `nn-68c2eb0df1cd.nnue`, bench 2565935 (#107, #111, #115). No packages; [changes since 11.2.0](docs/rust/RELEASE_NOTES.md). |
 | Nayeem 11.1.0 Chess Engine | Previous release | Stockfish `081a29c1` with the same network and bench. [Download](https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases/tag/v11.1.0) |
-| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `f520c97e` (#107, #111). The C++ source of 11.2.0 is `src/` of the tag `v11.2.0` (Stockfish `2d917461`). The C++ source of 11.1.0 is `src/` of the tag `v11.1.0` (Stockfish `081a29c1`). The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
+| C++ engine | Reference and fallback | In [`src/`](src), at Stockfish `2f36050f` (#107, #111, #115). The C++ source of 11.2.0 is `src/` of the tag `v11.2.0` (Stockfish `2d917461`). The C++ source of 11.1.0 is `src/` of the tag `v11.1.0` (Stockfish `081a29c1`). The C++ source of 11.0.2 is tag `nayeem-cpp-baseline-20261224` (Stockfish `a41917b9`). The C++ source of 11.0.0 and 11.0.1 is tag `nayeem-cpp-baseline-20261222` (before: `nayeem-cpp-baseline-20261221`). Build it as described below. |
 
 The Rust version is not faster than Stockfish: built for the same processor (AVX-VNNI), with one
 thread the code of 11.2.0 reaches 97.3 % of the speed of official Stockfish `2d917461` on the bench
@@ -57,10 +57,10 @@ missing. See [Before a stable release](docs/rust/README.md#before-a-stable-relea
 
 | | |
 | --- | --- |
-| Based on Stockfish commit | [`f520c97ee70bf4051529a365d5eee2303d0da3a9`][pin] (`master`; 11.2.0: `2d917461`; 11.1.0: `081a29c1`) |
+| Based on Stockfish commit | [`2f36050f95eae1cc32ddbf0fc9be7adbbf536a2f`][pin] (`master`; 11.2.0: `2d917461`; 11.1.0: `081a29c1`) |
 | Commit date | 2027-01-01 (development version after Stockfish 19) |
 | Network | `nn-68c2eb0df1cd.nnue` |
-| Bench | 2828018, identical to upstream |
+| Bench | 2565935, identical to upstream |
 
 The packages of 11.2.0 were built from Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`
 and bench 2753196 (C++ source: tag `v11.2.0`). Those of 11.1.0 were built from Stockfish `081a29c1` with the same network and bench
@@ -197,10 +197,11 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   blitz games of the C++ version and 20 of the Rust preview against Stockfish, all ended by
   Fritz with agreed draws. 11.0.0, 11.0.1, 11.0.2, 11.1.0 and 11.2.0 were not run in Fritz, and a
   second program was not tested (#29). All other tests used the UCI protocol directly.
-- 11.2.0 does not include the 25 Stockfish commits from 29 December 2026 to 1 January 2027 after
-  `2d917461`, up to `f520c97e`, which `master` follows (#107, #111). Five of them change the search:
-  a new network, `nn-68c2eb0df1cd.nnue`, and four changes of the search and the move picker. The
-  others are marked "No functional change" upstream; upstream measured some of them as making
+- 11.2.0 does not include the 30 Stockfish commits from 29 December 2026 to 1 January 2027 after
+  `2d917461`, up to `2f36050f`, which `master` follows (#107, #111, #115). Seven of them change the
+  search: a new network, `nn-68c2eb0df1cd.nnue`, and six changes of the search and the move picker;
+  one more, `d356aa2b`, changes the scores shown in centipawns and the WDL statistics. The others
+  are marked "No functional change" upstream; upstream measured some of them as making
   Stockfish faster, and six correct bugs of the C++ engine of 11.2.0: four in sharing, copying and
   loading the network and in a handle left open on Windows, which the Rust engine does not have, the
   hang below, and the acceptance of a `NumaPolicy` with a malformed entry, which the Rust engine of
@@ -246,7 +247,7 @@ contributors, listed in [AUTHORS](AUTHORS). Its networks are trained on
 
 [stockfish]: https://github.com/official-stockfish/Stockfish
 [releases]: https://github.com/mnayeemdev/Nayeem-Chess-Engine/releases
-[pin]: https://github.com/official-stockfish/Stockfish/commit/f520c97ee70bf4051529a365d5eee2303d0da3a9
+[pin]: https://github.com/official-stockfish/Stockfish/commit/2f36050f95eae1cc32ddbf0fc9be7adbbf536a2f
 [wiki-uci]: https://github.com/official-stockfish/Stockfish/wiki/UCI-&-Commands
 [lc0]: https://storage.lczero.org/files/training_data
 [odbl]: https://opendatacommons.org/licenses/odbl/odbl-10.txt
