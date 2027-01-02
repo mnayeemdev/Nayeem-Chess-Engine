@@ -1,6 +1,6 @@
 /*
   Stockfish, a UCI chess playing engine derived from Glaurung 2.1
-  Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+  Copyright (C) 2004-2027 The Stockfish developers (see AUTHORS file)
 
   Stockfish is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -930,6 +930,7 @@ Value Search::Worker::search(
     (ss + 2)->cutoffCnt = 0;
     (ss + 1)->priorNMPFailHigh = 0;
     ss->evalRecord             = VALUE_NONE;
+    ss->siblingGain            = (ss - 2)->siblingGain;
 
     bestValue = -VALUE_INFINITE;
     maxValue  = VALUE_INFINITE;
@@ -1103,6 +1104,17 @@ Value Search::Worker::search(
     if ((ss - 1)->currentMove.is_ok() && !(ss - 1)->inCheck && !priorCapture)
     {
         int evalDiff = std::clamp(-staticEvalDiff, -191, 177) + 60;
+
+        // Judge the move against its siblings, as a pending threat can make every
+        // move lose eval. The running average of the siblings starts from the one
+        // two plies earlier.
+        const int baseline = (ss - 1)->siblingGain;
+        (ss - 1)->siblingGain += (evalDiff - baseline) / 4;
+        evalDiff -= baseline;
+
+        if ((ss - 2)->currentMove.is_ok())
+            (*(ss - 2)->continuationHistory)[pos.piece_on(prevSq)][prevSq] << evalDiff * 4 + 112;
+
         mainHistory[~us][(ss - 1)->currentMove.raw()] << evalDiff * 10;
         if (!ttHit && type_of(pos.piece_on(prevSq)) != PAWN
             && (ss - 1)->currentMove.type_of() != PROMOTION)
@@ -1155,7 +1167,7 @@ Value Search::Worker::search(
             if (nmpMinPly || depth < 16)
             {
                 ++ss->priorNMPFailHigh;
-                return nullValue;
+                return std::max(nullValue, ss->staticEval);
             }
 
             // Recursive verification is not allowed
