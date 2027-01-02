@@ -1515,7 +1515,8 @@ impl<'a> Search<'a> {
                 if null_value >= beta && !is_win(null_value) {
                     if self.null_min_ply != 0 || depth < 16 {
                         self.node_mut(ss).prior_null_fail_high += 1;
-                        return null_value;
+                        // Our side to move is probably worth at least the static evaluation
+                        return null_value.max(static_eval);
                     }
                     // Verify at high depth, without null moves for some plies
                     self.null_min_ply = ply + 3 * (depth - r) / 4;
