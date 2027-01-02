@@ -18,9 +18,10 @@ keeps its Stockfish-style name.
 Stockfish commits after `f520c97e`, these were ported to Rust in their order:
 
 - `fb24882f`: the notice of the Stockfish developers says 2004-2027. No functional change.
-- `d356aa2b`: a new WDL model. The same evaluation is shown about 10 % higher in centipawns (the
-  pawn value for normalization falls from about 304 to 277), and the WDL statistics change. The
-  search does not use them.
+- `d356aa2b`: a new WDL model. The same evaluation is shown 3 to 18 % higher in centipawns,
+  depending on the material on the board: 3 % in the starting position, about 10 % at the reference
+  material of 58 (the pawn value for normalization falls from about 304 to 277), 18 % with little
+  material. The WDL statistics change too. The search does not use them.
 - `ac27bd57`: a null move search that fails high without verification returns at least the static
   evaluation (bench 3151426).
 - `2f36050f`: the gain in static evaluation of a quiet move is judged against the running average

@@ -36,10 +36,11 @@ timed. The goal of 1 % more speed than Stockfish (#19) is not reached. 11.1.0 re
 sessions that measured 11.2.0. On the bench positions, then, Stockfish's commits since `081a29c1`
 made it faster than their ports and #97 together made the Rust engine (inferred from these ratios);
 the port of `3c56285f`, for example, gained the Rust engine about 0.8 % less than the commit gained
-Stockfish. `master` (11.3.0-dev), after the sync with Stockfish `f520c97e`, reaches 97.3 %, 98.5 %,
-95.4 % and 96.2 % of that Stockfish on the same four sets and 97.6 to 98.3 % on four held-out sets
-(seventeenth round of #19). 11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had become
-faster with GCC, which does not apply to Rust, and 11.0.1 97 to 99 % of Stockfish `358d1948`.
+Stockfish. `master` `bcfbd132` (11.3.0-dev), after the sync with Stockfish `f520c97e`, reached
+97.3 %, 98.5 %, 95.4 % and 96.2 % of that Stockfish on the same four sets and 97.6 to 98.3 % on four
+held-out sets (seventeenth round of #19); `master` at Stockfish `2f36050f` was not measured yet.
+11.0.2 reached 95 to 97 % of Stockfish `a41917b9`, whose code had become faster with GCC, which
+does not apply to Rust, and 11.0.1 97 to 99 % of Stockfish `358d1948`.
 Since 11.0.1 the portable package uses SSSE3 code on processors without AVX2, if the processor
 has it, instead of the scalar code of 11.0.0: with one thread 3.4 times as fast in a test on one
 computer, where it was selected for the test. 11.0.0 was 3 to 10 % slower than the C++ version
@@ -199,10 +200,10 @@ For the C++ version. The Rust version is tested on Windows 11 and Linux, x86-64.
   second program was not tested (#29). All other tests used the UCI protocol directly.
 - 11.2.0 does not include the 30 Stockfish commits from 29 December 2026 to 1 January 2027 after
   `2d917461`, up to `2f36050f`, which `master` follows (#107, #111, #115). Seven of them change the
-  search: a new network, `nn-68c2eb0df1cd.nnue`, and six changes of the search and the move picker;
-  one more, `d356aa2b`, changes the scores shown in centipawns and the WDL statistics. The others
-  are marked "No functional change" upstream; upstream measured some of them as making
-  Stockfish faster, and six correct bugs of the C++ engine of 11.2.0: four in sharing, copying and
+  search: a new network, `nn-68c2eb0df1cd.nnue`, and six changes of the search and the move picker.
+  The others are marked "No functional change" upstream. Of these, `d356aa2b` changes the scores
+  shown in centipawns and the WDL statistics, upstream measured some as making Stockfish faster,
+  and six correct bugs of the C++ engine of 11.2.0: four in sharing, copying and
   loading the network and in a handle left open on Windows, which the Rust engine does not have, the
   hang below, and the acceptance of a `NumaPolicy` with a malformed entry, which the Rust engine of
   11.2.0 shares. 11.1.0 does not include the Stockfish commits after `081a29c1`; one of them,
