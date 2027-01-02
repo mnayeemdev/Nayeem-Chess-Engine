@@ -1,5 +1,5 @@
 // Nayeem Chess Engine, Rust port. Derived from Stockfish.
-// Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+// Copyright (C) 2004-2027 The Stockfish developers (see AUTHORS file)
 // Copyright (C) 2026 Mohamed Nayeem
 // Licensed under the GNU General Public License, version 3 or later. See Copying.txt.
 
@@ -97,6 +97,9 @@ struct Node {
     prior_null_fail_high: i32,
     /// The best gain in static evaluation of a reduced successor so far
     eval_record: Value,
+    /// Running average of the gains in static evaluation of the quiet moves
+    /// searched from this node
+    sibling_gain: i32,
     in_check: bool,
     tt_pv: bool,
     tt_hit: bool,
@@ -116,6 +119,7 @@ const EMPTY_NODE: Node = Node {
     reduction: 0,
     prior_null_fail_high: 0,
     eval_record: VALUE_ZERO,
+    sibling_gain: 0,
     in_check: false,
     tt_pv: false,
     tt_hit: false,
@@ -1306,6 +1310,7 @@ impl<'a> Search<'a> {
         self.node_mut(ss + 2).cutoff_count = 0;
         self.node_mut(ss + 1).prior_null_fail_high = 0;
         self.node_mut(ss).eval_record = VALUE_NONE;
+        self.node_mut(ss).sibling_gain = self.node(ss - 2).sibling_gain;
 
         let mut best_value = -VALUE_INFINITE;
         let mut max_value = VALUE_INFINITE;
@@ -1462,9 +1467,23 @@ impl<'a> Search<'a> {
         if !in_check {
             // Improve the order of quiet moves by the change of the evaluation
             if previous.current_move.is_ok() && !previous.in_check && !prior_capture {
-                let change = (-eval_change).clamp(-191, 177) + 60;
-                self.own.main[us ^ 1][previous.current_move.0 as usize].add(change * 10);
+                let mut change = (-eval_change).clamp(-191, 177) + 60;
+
+                // Judge the move against its siblings, as a pending threat can make
+                // every move lose eval. The running average of the siblings starts
+                // from the one two plies earlier.
+                let baseline = self.node(ss - 1).sibling_gain;
+                self.node_mut(ss - 1).sibling_gain += (change - baseline) / 4;
+                change -= baseline;
+
                 let pc = self.pos.piece_on(prev_sq);
+                let grandparent = self.node(ss - 2);
+                if grandparent.current_move.is_ok() {
+                    self.shared.continuation(grandparent.continuation)[piece_to(pc, prev_sq)]
+                        .add(change * 4 + 112);
+                }
+
+                self.own.main[us ^ 1][previous.current_move.0 as usize].add(change * 10);
                 if !tt_hit && type_of(pc) != PAWN && previous.current_move.kind() != PROMOTION {
                     self.shared.pawn(self.pos)[piece_to(pc, prev_sq)].add(change * 14);
                 }
@@ -1515,7 +1534,8 @@ impl<'a> Search<'a> {
                 if null_value >= beta && !is_win(null_value) {
                     if self.null_min_ply != 0 || depth < 16 {
                         self.node_mut(ss).prior_null_fail_high += 1;
-                        return null_value;
+                        // Our side to move is probably worth at least the static evaluation
+                        return null_value.max(static_eval);
                     }
                     // Verify at high depth, without null moves for some plies
                     self.null_min_ply = ply + 3 * (depth - r) / 4;

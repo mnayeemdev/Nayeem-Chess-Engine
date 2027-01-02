@@ -1,5 +1,5 @@
 // Nayeem Chess Engine, Rust port. Derived from Stockfish.
-// Copyright (C) 2004-2026 The Stockfish developers (see AUTHORS file)
+// Copyright (C) 2004-2027 The Stockfish developers (see AUTHORS file)
 // Copyright (C) 2026 Mohamed Nayeem
 // Licensed under the GNU General Public License, version 3 or later. See Copying.txt.
 
@@ -21,8 +21,8 @@ fn win_rate_params(pos: &Position) -> (f64, f64) {
     let m = material.clamp(17, 78) as f64 / 58.0;
     let polynomial = |c: [f64; 4]| ((c[0] * m + c[1]) * m + c[2]) * m + c[3];
     (
-        polynomial([-142.72052667, 372.35176398, -340.71073572, 415.23490212]),
-        polynomial([5.93832785, 15.61267078, -30.57816876, 69.63866711]),
+        polynomial([-85.96829413, 237.32268191, -207.41320246, 333.29807553]),
+        polynomial([0.43678099, 26.81627726, -41.00334539, 62.52021364]),
     )
 }
 

@@ -36,11 +36,11 @@ and is embedded unchanged.
 | `syzygy` | `syzygy/tbprobe` |
 | `uci`, `options`, `engine`, `book`, `bench` | `uci`, `ucioption`, `engine`, `book`, `benchmark` |
 
-The reference is the C++ engine at Stockfish `f520c97e` with the network `nn-68c2eb0df1cd.nnue`
-(#67, #70, #76, #77, #84, #85, #93 to #96, #107 to #109, #111 to #113). 11.2.0 was made from it at
-Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/` of the tag
-`v11.2.0`. 11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the tag
-`v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
+The reference is the C++ engine at Stockfish `2f36050f` with the network `nn-68c2eb0df1cd.nnue`
+(#67, #70, #76, #77, #84, #85, #93 to #96, #107 to #109, #111 to #113, #115 to #117). 11.2.0 was
+made from it at Stockfish `2d917461` with the network `nn-36f9fbc7c134.nnue`; its source is `src/`
+of the tag `v11.2.0`. 11.1.0 was made from it at Stockfish `081a29c1`; its source is `src/` of the
+tag `v11.1.0`. 11.0.2 was made from the reference at Stockfish `a41917b9` (#54), tag
 `nayeem-cpp-baseline-20261224`. 11.0.0 and 11.0.1 were made from the earlier reference, Stockfish
 `358d1948`, tag `nayeem-cpp-baseline-20261222`. The preview v11.0.0-rc.1 was made from the earlier
 reference, Stockfish `10aa82cd`, tag `nayeem-cpp-baseline-20261221`, described in
@@ -95,13 +95,13 @@ difference and the same numbers of positions and searches (#102). For the update
 `69c51ed5` they were run on 31 December 2026 with the AVX-VNNI build against the merged C++ engine,
 with no difference: perft, 21,606 positions, the FENs, `eval` of 5,308 positions, 400 searches, 394
 with clocks, 100 with Skill Level, the option changes and 2,000 positions with tablebases of up to 4
-pieces (#107). For the update to Stockfish `f520c97e` they were run on 2 January 2027 in the same
-way, with no difference and the same numbers (#111).
+pieces (#107). For the updates to Stockfish `f520c97e` and `2f36050f` they were run on 2 January
+2027 in the same way, with no difference and the same numbers (#111, #115).
 
 | Check | Result |
 | --- | --- |
-| `bench` | 2828018 nodes, as in C++, on Windows and Linux (2753049 at `69c51ed5`, 2753196 from `ab8e6a6d` to `2d917461`, 2812857 from `9cc0b3d5` to `eddeb1ef`, 2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
-| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2828018 each |
+| `bench` | 2565935 nodes, as in C++, on Windows and Linux (2828018 from `885b970b` to `f520c97e`, 2753049 at `69c51ed5`, 2753196 from `ab8e6a6d` to `2d917461`, 2812857 from `9cc0b3d5` to `eddeb1ef`, 2363272 up to `358d1948`, 2253975 up to `10aa82cd`) |
+| The same with scalar, SSSE3, AVX2 and AVX-VNNI code | 2565935 each |
 | Perft, 7 standard and 13 Chess960 positions | Equal, 13,237,177,237 nodes |
 | Positions of random games, standard and Chess960: moves, FEN, keys, repetitions, `d` | Equal, 5,412 positions |
 | 18 valid and 24 invalid FENs | Equal, also the error exits |
@@ -331,11 +331,12 @@ and the
 
 **After 11.2.0** (`master`, 11.3.0-dev, not released). Builds of `master` report the version
 11.3.0-dev (#104). Since 31 December 2026 both engines follow Stockfish `69c51ed5` with the network
-`nn-68c2eb0df1cd.nnue` (#107), and since 2 January 2027 `f520c97e` (#111, bench 2828018), so
-`master` searches differently from 11.2.0. The seventeenth round (2 January 2027) measured
-`master` `bcfbd132`, after the sync with `f520c97e`, against official Stockfish `f520c97e`, two
-sessions pooled, 95 % intervals, with four sets held out from all work of the agents (three of
-opening positions, one of 40 middle games); nothing was merged for speed:
+`nn-68c2eb0df1cd.nnue` (#107), and since 2 January 2027 `f520c97e` (#111, bench 2828018) and then
+`2f36050f` (#115, bench 2565935), so `master` searches differently from 11.2.0. The seventeenth
+round (2 January 2027) measured `master` `bcfbd132`, after the sync with `f520c97e`, against
+official Stockfish `f520c97e`, two sessions pooled, 95 % intervals, with four sets held out from all
+work of the agents (three of opening positions, one of 40 middle games); nothing was merged for
+speed:
 
 | Threads | Bench positions | 40 positions outside the bench | 40 endgames | 43 positions of real games after move 30 | 3 real games, 100,000 nodes per move | 4 held-out sets |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -544,4 +545,4 @@ release it as a stable minor version nevertheless. Up to 31 December there are 2
 | 3. Tables with 5 pieces | Met: 24 tables; 10,000 positions, about half from these tables, without difference | #15 |
 | 4. Without AVX2 and AMD | Not tested, deferred by the owner. No such computer was available. | #17 |
 | 5. Long stability test | Not met, deferred by the owner. 20 minutes passed, see [Validation](#validation) | #28 |
-| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the Stockfish commits after `2d917461` are not in it, nine at its release, 20 up to `69c51ed5` (31 December 2026, #107) and 25 up to `f520c97e` (1 January 2027, #111). Six of them correct bugs of the C++ engine of 11.2.0: `18e20e16` (a network shared with a different build at the same path), `7a1e84b3` (a data race in the copies of the network for NUMA nodes), `46043880` (the state after a failed load of a network), `fac16825` (a handle left open on Windows when the process lacks the right to lock pages in memory), `af27ffb2` and `6eb009e9`. The Rust engine has none of the first four. `af27ffb2` corrects a hang: `ucinewgame` or `go` after a search that only `stop` can end waits for ever. The C++ engine of 11.2.0 hangs after `go infinite`, `go ponder`, `go`, `go mate N` and a clock of the opponent only, its Rust engine after the last three. Both engines of `master` are corrected (#108, #109). `6eb009e9` rejects a `NumaPolicy` with a malformed entry, such as `0,zzz`, `0:zzz` or `0,3-1`, which both engines of 11.2.0 accepted while ignoring the entry; both engines of `master` reject it (#112, #113). | #64, #67, #70, #89, #102 |
+| 6. No open bug | Met for 11.0.1. For 11.0.2 with one reservation: three bugs that Stockfish corrected after `a41917b9` are in both engines of 11.0.2. A search with a node limit can search a few hundred nodes more than asked if another search came before it (648 instead of 1 after `go movetime 50`); repeated spaces in option values such as paths are lost; `export_net` uses only the first word of a file name. Fixed in both engines of 11.1.0. For 11.1.0 with one reservation: Stockfish commits after `081a29c1` are not in it. One of them, `7974e961`, keeps `go movetime` from running over when the root position is in the tablebases; with 50 ms per move and tables not yet in memory, 88 of 2,809 moves of Stockfish took more than 100 ms before it and 26 after. It is in 11.2.0. For 11.2.0 with one reservation: the Stockfish commits after `2d917461` are not in it, nine at its release, 20 up to `69c51ed5` (31 December 2026, #107), 25 up to `f520c97e` (1 January 2027, #111) and 30 up to `2f36050f` (1 January 2027, #115). Six of them correct bugs of the C++ engine of 11.2.0: `18e20e16` (a network shared with a different build at the same path), `7a1e84b3` (a data race in the copies of the network for NUMA nodes), `46043880` (the state after a failed load of a network), `fac16825` (a handle left open on Windows when the process lacks the right to lock pages in memory), `af27ffb2` and `6eb009e9`. The Rust engine has none of the first four. `af27ffb2` corrects a hang: `ucinewgame` or `go` after a search that only `stop` can end waits for ever. The C++ engine of 11.2.0 hangs after `go infinite`, `go ponder`, `go`, `go mate N` and a clock of the opponent only, its Rust engine after the last three. Both engines of `master` are corrected (#108, #109). `6eb009e9` rejects a `NumaPolicy` with a malformed entry, such as `0,zzz`, `0:zzz` or `0,3-1`, which both engines of 11.2.0 accepted while ignoring the entry; both engines of `master` reject it (#112, #113). | #64, #67, #70, #89, #102 |
